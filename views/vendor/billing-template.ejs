@@ -95,21 +95,20 @@
             <div>
               <h2 class="h2" style="margin:0;"><%= shop.name %></h2>
               <p class="muted small" style="margin:4px 0 0;">
-                <% if (config.mappingFrozen && config.activeUsable) { %>
-                  Active template v<%= config.version %>. Field positions are frozen; upload a replacement to change them.
-                <% } else if (config.mappingFrozen) { %>
+                <% if (config.editorMode === "active-readonly" && config.activeUsable) { %>
+                  Active template v<%= config.version %>. Field positions are frozen; click "Update Template" to create an editable draft.
+                <% } else if (config.editorMode === "active-readonly") { %>
                   Template v<%= config.version %> is marked active but unusable (<%= config.activeIssue %>). No custom invoice will be issued until the stored PDF and mapping are valid.
                 <% } else if (!config.versionId) { %>
                   No template uploaded yet. Students see the default order bill.
+                <% } else if (config.editorMode === "draft") { %>
+                  <%= config.status === "uploaded" ? "Template" : "Draft" %> v<%= config.version %> — configure every required field, generate a sample, then activate.
                 <% } else { %>
-                  Draft v<%= config.version %> — configure every required field, generate a sample, then activate.
+                  Template v<%= config.version %> — configure every required field, generate a sample, then activate.
                 <% } %>
               </p>
             </div>
             <div class="billing-actions">
-              <% if (config.versionId && !config.mappingFrozen) { %>
-                <button class="btn" type="button" id="billing-activate">Activate template</button>
-              <% } %>
               <% if (config.versionId) { %>
                 <form method="post" action="/vendor/menu/billing-template/remove" onsubmit="return confirm('Remove the billing template? Students will see the default order bill and already-issued invoices stay available.');">
                   <button class="btn btn--ghost" type="submit">Remove template</button>
@@ -234,20 +233,16 @@
               <p class="muted small" id="billing-table-width-text">Place the table to see its width.</p>
               <p class="muted small" id="billing-table-info">No item table placed.</p>
               <p class="muted small" style="margin:4px 0 0;">Row height must hold the wrapped item text: 22 pt fits two 9 pt lines, 16 pt fits one.</p>
-
               <hr style="margin:16px 0; border-color: var(--border);" />
-
               <h3 class="h2" style="font-size:16px;">Step 2 · ITEM TABLE → COLUMNS</h3>
               <p class="muted small" style="margin:0 0 8px;">
                 Build the table one column at a time. Each column prints one data field in the order shown;
                 widths and gaps are PDF points, so the sample invoice matches this preview exactly.
                 Your PDF's printed headings are never changed or covered.
               </p>
-
               <p class="muted small" id="billing-columns-empty">No columns added yet.</p>
               <div id="billing-column-config-list"></div>
               <p class="billing-note" id="billing-column-warning" hidden></p>
-
               <div class="billing-actions" style="margin-top:12px;">
                 <button class="btn btn--small" type="button" id="billing-add-column">+ Add Column</button>
                 <button class="btn btn--small btn--ghost" type="button" id="billing-reset-columns">Distribute widths evenly</button>
@@ -255,12 +250,22 @@
               <div class="billing-grid" style="margin-top:10px;">
                 <label><span>Gap after every column (pt)</span><input id="billing-column-gap" type="number" min="0" max="200" step="1" value="4" /></label>
               </div>
-
               <h3 class="h2" style="font-size:16px;">Activation</h3>
-              <div class="billing-actions">
-                <button class="btn btn--small" type="button" id="billing-save">Save positions</button>
-                <button class="btn btn--small" type="button" id="billing-preview">Save + sample invoice</button>
-              </div>
+              <% if (config.editorMode === "active-readonly") { %>
+                <p class="muted small" style="margin:0 0 8px;">
+                  This version is processing new orders. Create an editable draft to change the layout;
+                  the active version keeps working until you activate the draft.
+                </p>
+                <div class="billing-actions">
+                  <button class="btn btn--small" type="button" id="billing-update">Update Template</button>
+                </div>
+              <% } else { %>
+                <div class="billing-actions">
+                  <button class="btn btn--small" type="button" id="billing-save">Save positions</button>
+                  <button class="btn btn--small" type="button" id="billing-preview">Save + sample invoice</button>
+                  <button class="btn btn--small" type="button" id="billing-activate">Activate template</button>
+                </div>
+              <% } %>
               <p class="billing-status" id="billing-feedback" hidden></p>
             </div>
           </div>

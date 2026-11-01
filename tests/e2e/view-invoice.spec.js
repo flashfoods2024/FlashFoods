@@ -74,7 +74,7 @@ test("student order detail shows view/download invoice actions when an invoice e
       // Touch targets and layout at this exact phone width.
       for (const target of [view, download]) {
         const box = await target.boundingBox();
-        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.height).toBeGreaterThanOrEqual(43.99);
       }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

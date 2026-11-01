@@ -74,6 +74,35 @@ function init(config) {
     savedWidths: {},
   };
 
+  // The version every write targets. The server renders `editorMode`:
+  //   "active-readonly" — the page shows only "Update Template"; no write is
+  //                        possible until the vendor creates a draft.
+  //   "draft"           — this page IS the working draft, so every save, sample
+  //                        and activation must target this exact version.
+  // `draftVersionId` starts as the rendered draft and is refreshed from every
+  // response, so a version id can never drift back to the old active template.
+  let draftVersionId =
+    config.editorMode === "draft" && config.versionId ? config.versionId : null;
+
+  // Adopt the server's canonical mapping and keep both ids in sync. Used by
+  // every write path that persists a mapping.
+  function adoptSavedVersion(payload) {
+    if (payload?.versionId) {
+      draftVersionId = payload.versionId;
+      config.versionId = payload.versionId;
+    }
+    config.mappingFrozen = false;
+    if (payload?.mapping) {
+      state.mapping = payload.mapping;
+      normalizeTableForEditor();
+      state.savedWidths = Object.fromEntries(
+        (state.mapping.itemTable?.columns || []).map((column) => [column.id, column.width]),
+      );
+      renderColumnList();
+      renderFieldList();
+    }
+  }
+
   const setFeedback = (text, kind) => {
     if (!feedback) return;
     feedback.hidden = false;
@@ -1416,7 +1445,10 @@ function init(config) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ versionId: config.versionId, mapping }),
+      body: JSON.stringify({
+        versionId: draftVersionId || config.versionId,
+        mapping,
+      }),
     });
     config.mappingFrozen = wasFrozen;
     const payload = await response.json().catch(() => ({}));
@@ -1424,28 +1456,14 @@ function init(config) {
       showError(payload, "Could not save the layout.");
       return null;
     }
-    // Adopt the server's materialised columns: one geometry, not two.
-    if (payload.mapping) {
-      state.mapping = payload.mapping;
-      normalizeTableForEditor();
-      state.savedWidths = Object.fromEntries(
-        (state.mapping.itemTable?.columns || []).map((column) => [column.id, column.width]),
-      );
-      renderColumnList();
-      renderFieldList();
-    }
+    // Adopt the server's materialised mapping and keep the draft id in sync.
+    adoptSavedVersion(payload);
     if (!silent) setFeedback("Layout saved.", "ok");
-    return payload;
-  }
-
-  async function post(url) {
-    const response = await fetch(url, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ versionId: config.versionId }),
-    });
-    return response.json().catch(() => ({}));
+    return {
+      ok: true,
+      versionId: payload.versionId || draftVersionId || config.versionId,
+      mapping: payload.mapping || state.mapping,
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -1688,10 +1706,40 @@ function init(config) {
   bind("billing-words-style", "change", applyControls);
   bind("billing-save", "click", () => saveMapping());
   bind("billing-preview", "click", async () => {
+    const btn = document.getElementById("billing-preview");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Saving + generating…";
+    }
+
     const saved = await saveMapping({ silent: true });
-    if (!saved) return;
-    const result = await post(config.previewUrl);
-    if (!result.ok) {
+    if (!saved) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Save + sample invoice";
+      }
+      return;
+    }
+
+    // Generate the sample from the exact version we just persisted. Do not fall
+    // back to a page-load version id that may still point at the old active
+    // template.
+    const targetVersionId = saved.versionId || draftVersionId || config.versionId;
+    const response = await fetch(config.previewUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ versionId: targetVersionId }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Save + sample invoice";
+    }
+    if (!response.ok || !result.ok) {
       showError(result, "Could not generate the sample invoice.");
       return;
     }
@@ -1702,16 +1750,90 @@ function init(config) {
     setFeedback("Sample invoice generated. Opening it in a new tab.", "ok");
     window.open(result.sampleUrl || config.sampleUrl, "_blank", "noopener");
   });
+
   bind("billing-activate", "click", async () => {
+    if (!config.activateUrl) return;
+    const btn = document.getElementById("billing-activate");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Activating…";
+    }
+
     const saved = await saveMapping({ silent: true });
-    if (!saved) return;
-    const result = await post(config.activateUrl);
-    if (!result.ok) {
+    if (!saved) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Activate template";
+      }
+      return;
+    }
+
+    const targetVersionId = saved.versionId || draftVersionId || config.versionId;
+    const response = await fetch(config.activateUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ versionId: targetVersionId, mapping: state.mapping }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Activate template";
+    }
+    if (!response.ok || !result.ok) {
       showError(result, "Could not activate the template.");
       return;
     }
     setFeedback("Template activated. Invoices will use your design.", "ok");
     setTimeout(() => window.location.reload(), 800);
+  });
+
+  bind("billing-update", "click", async () => {
+    if (!config.updateUrl) return;
+    const btn = document.getElementById("billing-update");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Updating…";
+    }
+
+    const mapping = ensureMappingDefaults();
+    materializeColumns();
+
+    setFeedback("Switching to editable draft…", "ok");
+    const result = await fetch(config.updateUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ versionId: config.versionId, mapping }),
+    });
+    const payload = await result.json().catch(() => ({}));
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Update Template";
+    }
+    if (!result.ok || !payload.ok) {
+      showError(payload, "Could not create update template.");
+      return;
+    }
+
+    // The transition already persisted the mapping that was on screen. Adopt
+    // the returned draft id, then reload so the editor re-renders in draft mode
+    // around that exact version (Save positions, sample, activate). Reloading
+    // is safe: nothing typed is lost because the server just saved it.
+    adoptSavedVersion(payload);
+    setFeedback(
+      payload.duplicate
+        ? "Draft already exists. Continuing editing."
+        : "Update template created. Edit the layout and save when ready.",
+      "ok",
+    );
+    window.location.reload();
   });
 
   for (const id of ["billing-align", "billing-fontsize", "billing-maxwidth", "billing-maxlines"]) {

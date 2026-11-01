@@ -291,6 +291,108 @@ export async function measureTemplateHeaders({ shopId, versionId, geometry = nul
   };
 }
 
+/**
+ * The editable draft for a shop: the newest revision that is neither the
+ * active version, nor superseded, nor archived, nor a merely uploaded file
+ * awaiting its first configuration.
+ *
+ * There is at most one working draft per shop; `transitionToEditableDraft()`
+ * reuses this exact revision instead of creating a new one on every click.
+ */
+export function findWorkingDraft(template) {
+  return (
+    [...(template?.versions || [])]
+      .reverse()
+      .find((entry) =>
+        ["uploaded", "configured", "previewed"].includes(entry.status),
+      ) || null
+  );
+}
+
+/**
+ * Transition the currently active template into an editable working draft.
+ *
+ * This never mutates the old active version. It finds or creates the single
+ * working draft for this shop, saves the vendor's current mapping into it,
+ * and returns the exact draft version id plus the canonical saved mapping so
+ * the frontend can adopt it without losing any in-flight edits.
+ *
+ * The request must already contain a valid mapping. Validation and
+ * materialization are delegated to `saveMapping()`, which is the only write
+ * path that keeps the frontend and backend geometry in sync.
+ */
+export async function transitionToEditableDraft({ shopId, incomingMapping }) {
+  const template = await InvoiceTemplate.findOne({ shop: shopId });
+  if (!template) return { ok: false, reason: "template_not_found" };
+
+  // The vendor is trying to edit from the active template, so there must be
+  // one usable active version to copy the original PDF from.
+  const activeVersion = getActiveVersion(template);
+  if (!activeVersion) return { ok: false, reason: "no_active_template" };
+
+  // Prefer an existing draft for this active PDF so repeated clicks do not
+  // create duplicate revisions. Match on the original PDF and the current
+  // editable state, not on the active mapping hash (the incoming mapping may
+  // already differ from the active one).
+  const existingDraft = template.versions.find(
+    (v) =>
+      v.status !== "active" &&
+      v.status !== "superseded" &&
+      v.status !== "archived" &&
+      v.originalFileKey === activeVersion.originalFileKey,
+  );
+
+  let workingVersion;
+  if (existingDraft) {
+    workingVersion = existingDraft;
+  } else {
+    const versionNumber = template.nextVersion || 1;
+    const draft = {
+      version: versionNumber,
+      originalFileKey: activeVersion.originalFileKey,
+      originalFileName: activeVersion.originalFileName,
+      byteSize: activeVersion.byteSize,
+      sha256: activeVersion.sha256,
+      pageCount: activeVersion.pageCount,
+      pageSizes: activeVersion.pageSizes,
+      mapping: null,
+      mappingHash: "",
+      previewMappingHash: "",
+      previewedAt: null,
+      status: "configured",
+      createdAt: new Date(),
+      activatedAt: null,
+      supersededAt: null,
+      archivedAt: null,
+    };
+    template.versions.push(draft);
+    // Mongo assigns the subdocument id on push, so read the persisted
+    // subdocument back rather than the plain object that was pushed.
+    workingVersion = template.versions[template.versions.length - 1];
+    template.nextVersion = versionNumber + 1;
+    await template.save();
+  }
+
+  // Persist the vendor's current mapping into the working draft. This is the
+  // authoritative write: it validates, materializes, and returns the canonical
+  // mapping the frontend should adopt.
+  const saved = await saveMapping({
+    shopId,
+    versionId: workingVersion._id,
+    rawMapping: incomingMapping,
+  });
+  if (!saved.ok) return saved;
+
+  return {
+    ok: true,
+    template,
+    versionId: saved.versionId,
+    mapping: saved.mapping,
+    mappingHash: saved.mappingHash,
+    duplicate: Boolean(existingDraft),
+  };
+}
+
 export async function activateVersion({ shopId, versionId }) {
   const template = await InvoiceTemplate.findOne({ shop: shopId });
   if (!template) return { ok: false, reason: "template_not_found" };

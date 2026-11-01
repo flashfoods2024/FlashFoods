@@ -345,6 +345,9 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     const versionId = config.versionId;
     expect(versionId).toHaveLength(24);
 
+    // In case the update-to-draft flow left the preview button out of view after
+    // the page adopted the new working draft, make sure it is clickable.
+    await vendorPage.locator("#billing-preview").scrollIntoViewIfNeeded();
     await vendorPage.click("#billing-preview");
     await expect(vendorPage.locator("#billing-feedback")).toContainText(
       "Sample invoice generated",
@@ -422,6 +425,90 @@ test.describe.serial("custom billing template on the Testing shop", () => {
       null,
       { timeout: 20_000 },
     );
+
+    // 6a. The activated template is read-only: it offers Update Template and
+    // nothing that could write to the frozen version.
+    await vendorPage.goto("/vendor/menu/billing-template");
+    await waitForCanvas(vendorPage);
+    await expect(vendorPage.locator("#billing-update")).toBeVisible();
+    await expect(vendorPage.locator("#billing-save")).toHaveCount(0);
+    await expect(vendorPage.locator("#billing-preview")).toHaveCount(0);
+    await expect(vendorPage.locator("#billing-activate")).toHaveCount(0);
+
+    // 6b. Update Template persists the CURRENT editor state (row height 21 ->
+    // 19) into one editable draft, then reopens that exact draft.
+    await vendorPage.fill("#billing-rowheight", "19");
+    await vendorPage.locator("#billing-rowheight").dispatchEvent("change");
+    await expect(vendorPage.locator("#billing-table-info")).toContainText("rows of 19 pt");
+
+    const updateRequestPromise = vendorPage.waitForRequest((request) =>
+      request.url().endsWith("/billing-template/update"),
+    );
+    const updateResponsePromise = vendorPage.waitForResponse((response) =>
+      response.url().endsWith("/billing-template/update"),
+    );
+    await vendorPage.click("#billing-update");
+    const updateRequest = await updateRequestPromise;
+    const updateResponse = await updateResponsePromise;
+    const updateResult = await updateResponse.json();
+    const updatePayload = updateRequest.postDataJSON();
+    expect(updateResult.ok).toBe(true);
+    expect(updatePayload.mapping.itemTable.rowHeight).toBe(19);
+    const draftVersionId = updateResult.versionId;
+    expect(draftVersionId).toHaveLength(24);
+
+    // The reloaded editor is the draft: same version id, same row height, same
+    // columns, and all draft actions available.
+    await vendorPage.waitForFunction(
+      () => document.getElementById("billing-save") !== null,
+      null,
+      { timeout: 20_000 },
+    );
+    await waitForCanvas(vendorPage);
+    await expect(vendorPage.locator("#billing-rowheight")).toHaveValue("19");
+    await expect(vendorPage.locator("#billing-update")).toHaveCount(0);
+    const draftConfig = JSON.parse(
+      await vendorPage.locator("#billing-config").innerText(),
+    );
+    expect(draftConfig.editorMode).toBe("draft");
+    expect(draftConfig.versionId).toBe(draftVersionId);
+    expect(draftConfig.mapping.itemTable.rowHeight).toBe(19);
+    expect(draftConfig.mapping.itemTable.columns.map((column) => column.width)).toEqual([
+      35, 190, 45, 65, 75,
+    ]);
+
+    // 6c. Save positions writes to the same draft and survives a reload.
+    await vendorPage.click("#billing-save");
+    await expect(vendorPage.locator("#billing-feedback")).toContainText("Layout saved.");
+    await vendorPage.reload();
+    await waitForCanvas(vendorPage);
+    await expect(vendorPage.locator("#billing-rowheight")).toHaveValue("19");
+    const savedDraft = JSON.parse(
+      await vendorPage.locator("#billing-config").innerText(),
+    );
+    expect(savedDraft.versionId).toBe(draftVersionId);
+    expect(savedDraft.mapping.itemTable.rowHeight).toBe(19);
+
+    // 6d. The draft needs a sample before it can replace the live template.
+    await vendorPage.click("#billing-preview");
+    await expect(vendorPage.locator("#billing-feedback")).toContainText(
+      "Sample invoice generated",
+    );
+    await vendorPage.click("#billing-activate");
+    await vendorPage.waitForFunction(
+      () => document.body.innerText.includes("Active template v"),
+      null,
+      { timeout: 20_000 },
+    );
+    await vendorPage.goto("/vendor/menu/billing-template");
+    await waitForCanvas(vendorPage);
+    await expect(vendorPage.locator("#billing-rowheight")).toHaveValue("19");
+    const reactivated = JSON.parse(
+      await vendorPage.locator("#billing-config").innerText(),
+    );
+    expect(reactivated.editorMode).toBe("active-readonly");
+    expect(reactivated.versionId).toBe(draftVersionId);
+    expect(reactivated.mapping.itemTable.rowHeight).toBe(19);
 
     // 7. Student places an order with the application's restricted mock checkout.
     const studentContext = await browser.newContext({ viewport: { width: 393, height: 852 } });

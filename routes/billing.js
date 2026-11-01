@@ -14,6 +14,7 @@ import { FIELD_LABELS } from "../utils/invoice/mapping.js";
 import {
   activateVersion,
   createTemplateVersion,
+  findWorkingDraft,
   getActiveVersion,
   getTemplate,
   getVersionById,
@@ -23,6 +24,7 @@ import {
   renderSampleInvoice,
   resetTemplate,
   saveMapping,
+  transitionToEditableDraft,
 } from "../utils/invoice/template-service.js";
 import { getFile } from "../utils/invoice/storage.js";
 import {
@@ -183,10 +185,18 @@ function streamPdf(res, bytes, filename) {
   return res.send(bytes);
 }
 
-function selectedVersion(req, template) {
+function selectedVersion(req, template, { preferBodyVersion = true } = {}) {
   if (!template) return null;
-  const requested = req.query?.version || req.body?.versionId;
-  if (requested) return getVersionById(template, requested);
+  const explicit = preferBodyVersion ? req.body?.versionId : undefined;
+  if (explicit) {
+    const version = getVersionById(template, explicit);
+    if (version) return version;
+  }
+  const requested = req.query?.version;
+  if (requested) {
+    const version = getVersionById(template, requested);
+    if (version) return version;
+  }
   return getActiveVersion(template) || latestVersion(template);
 }
 
@@ -194,7 +204,8 @@ function selectedVersion(req, template) {
 // Vendor billing template pages
 // ---------------------------------------------------------------------------
 
-billingRouter.get("/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, res) => {
+billingRouter.get(
+  "/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, res) => {
   const shop = await Shop.findById(req.vendorShopId).select("name slug").lean();
   if (!shop) {
     req.flash("error", "Shop not found.");
@@ -202,7 +213,31 @@ billingRouter.get("/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, 
   }
 
   const template = await getTemplate(req.vendorShopId);
-  const version = selectedVersion(req, template);
+
+  // Version resolution is explicit so every action agrees on what the editor
+  // is showing:
+  //   1. an explicit ?version= wins (audit/inspection of an older revision),
+  //   2. otherwise the single working draft is the editor's target, so a
+  //      page reload after "Update Template" reopens that exact draft,
+  //   3. otherwise the active version (read-only),
+  //   4. otherwise the newest revision (a freshly uploaded, unconfigured PDF).
+  const requested = req.query?.version
+    ? getVersionById(template, req.query.version)
+    : null;
+  const workingDraft = findWorkingDraft(template);
+  const effectiveVersion =
+    requested ||
+    workingDraft ||
+    (template ? getActiveVersion(template) : null) ||
+    (template ? latestVersion(template) : null);
+
+  // `editorMode` is the single authoritative state the frontend renders from.
+  // It replaces guessing the lifecycle from several independent flags.
+  const editorMode = !effectiveVersion
+    ? "none"
+    : effectiveVersion.status === "active"
+      ? "active-readonly"
+      : "draft";
 
   // The badge and the resolver must agree: a version flagged active whose
   // mapping or stored PDF is unusable is reported as unusable, never Active.
@@ -211,26 +246,29 @@ billingRouter.get("/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, 
     : { ok: false, reason: "no_active_template" };
 
   const config = {
-    versionId: version ? String(version._id) : "",
-    version: version ? version.version : null,
-    pageSizes: version ? version.pageSizes : [],
-    mapping: version ? version.mapping : null,
-    status: version ? version.status : "none",
-    mappingFrozen: Boolean(version && version.status === "active"),
+    editorMode,
+    versionId: effectiveVersion ? String(effectiveVersion._id) : "",
+    version: effectiveVersion ? effectiveVersion.version : null,
+    pageSizes: effectiveVersion ? effectiveVersion.pageSizes : [],
+    mapping: effectiveVersion ? effectiveVersion.mapping : null,
+    status: effectiveVersion ? effectiveVersion.status : "none",
+    mappingFrozen: editorMode === "active-readonly",
     activeUsable: resolution.ok,
     activeIssue: resolution.ok ? null : resolution.reason,
     previewReady: Boolean(
-      version && version.mappingHash && version.previewMappingHash === version.mappingHash,
+      effectiveVersion && effectiveVersion.mappingHash &&
+      effectiveVersion.previewMappingHash === effectiveVersion.mappingHash,
     ),
-    fileUrl: version
-      ? `/vendor/menu/billing-template/file?version=${version._id}`
+    fileUrl: effectiveVersion
+      ? `/vendor/menu/billing-template/file?version=${effectiveVersion._id}`
       : "",
     saveUrl: "/vendor/menu/billing-template/mapping",
     previewUrl: "/vendor/menu/billing-template/preview",
-    sampleUrl: version
-      ? `/vendor/menu/billing-template/sample.pdf?version=${version._id}`
+    sampleUrl: effectiveVersion
+      ? `/vendor/menu/billing-template/sample.pdf?version=${effectiveVersion._id}`
       : "",
     activateUrl: "/vendor/menu/billing-template/activate",
+    updateUrl: "/vendor/menu/billing-template/update",
     uploadUrl: "/vendor/menu/billing-template/upload",
     measureHeadersUrl: "/vendor/menu/billing-template/measure-headers",
   };
@@ -248,12 +286,16 @@ billingRouter.get("/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, 
     createdAt: entry.createdAt,
   }));
 
+  const activeVersionId = template?.currentVersionId
+    ? String(template.currentVersionId)
+    : null;
+
   return res.render("vendor/billing-template", {
     pageTitle: "Billing Template",
     shop,
     config,
     versions,
-    activeVersionId: template?.currentVersionId ? String(template.currentVersionId) : null,
+    activeVersionId,
   });
 });
 
@@ -344,7 +386,19 @@ billingRouter.post(
       rawMapping,
     });
 
-    return sendResult(req, res, result, {
+    if (!result.ok) {
+      return sendResult(req, res, result, {
+        redirectPath: "/vendor/menu/billing-template",
+      });
+    }
+
+    return sendResult(req, res, {
+      ok: true,
+      versionId: result.versionId,
+      mapping: result.mapping,
+      mappingHash: result.mappingHash,
+      geometry: result.geometry,
+    }, {
       okMessage: "Field positions saved.",
       redirectPath: "/vendor/menu/billing-template",
     });
@@ -357,7 +411,7 @@ billingRouter.post(
   async (req, res) => {
     const shop = await Shop.findById(req.vendorShopId).select("name slug").lean();
     const template = await getTemplate(req.vendorShopId);
-    const version = selectedVersion(req, template);
+    const version = selectedVersion(req, template, { preferBodyVersion: true });
     if (!version) {
       return sendResult(req, res, { ok: false, reason: "template_not_found" }, {
         redirectPath: "/vendor/menu",
@@ -417,7 +471,7 @@ billingRouter.post(
   ...VENDOR_CHAIN,
   async (req, res) => {
     const template = await getTemplate(req.vendorShopId);
-    const version = selectedVersion(req, template);
+    const version = selectedVersion(req, template, { preferBodyVersion: true });
     if (!version) {
       return res.json({ ok: false, reason: "template_not_found" });
     }
@@ -451,18 +505,93 @@ billingRouter.post(
   ...VENDOR_CHAIN,
   async (req, res) => {
     const template = await getTemplate(req.vendorShopId);
-    const version = selectedVersion(req, template);
+    const version = selectedVersion(req, template, { preferBodyVersion: true });
     if (!version) {
       return sendResult(req, res, { ok: false, reason: "template_not_found" }, {
         redirectPath: "/vendor/menu",
       });
     }
-    const result = await activateVersion({
+
+    // The editor always saves immediately before activating, so activation
+    // must persist the mapping it receives rather than reviving an older one.
+    // A non-JSON (form) request has no mapping body and activates as-is.
+    let rawMapping = req.body?.mapping;
+    if (typeof rawMapping === "string") {
+      try {
+        rawMapping = JSON.parse(rawMapping);
+      } catch {
+        rawMapping = null;
+      }
+    }
+
+    let versionId = version._id;
+    if (rawMapping && typeof rawMapping === "object") {
+      const saved = await saveMapping({
+        shopId: req.vendorShopId,
+        versionId,
+        rawMapping,
+      });
+      if (!saved.ok) {
+        return sendResult(req, res, saved, {
+          redirectPath: "/vendor/menu/billing-template",
+        });
+      }
+      versionId = saved.versionId;
+    }
+
+    const activation = await activateVersion({
       shopId: req.vendorShopId,
-      versionId: version._id,
+      versionId,
     });
-    return sendResult(req, res, result, {
+    return sendResult(req, res, activation, {
       okMessage: "Billing template activated. Invoices will use your design.",
+      redirectPath: "/vendor/menu/billing-template",
+    });
+  },
+);
+
+billingRouter.post(
+  "/vendor/menu/billing-template/update",
+  ...VENDOR_CHAIN,
+  async (req, res) => {
+    // The editor now performs the active-to-draft transition as one atomic
+    // save-and-transition operation: it sends the current editor mapping and
+    // expects the backend to persist it into the single working draft and
+    // return the exact draft version id plus the canonical saved mapping.
+    let rawMapping = req.body?.mapping;
+    if (typeof rawMapping === "string") {
+      try {
+        rawMapping = JSON.parse(rawMapping);
+      } catch {
+        rawMapping = null;
+      }
+    }
+    if (!rawMapping || typeof rawMapping !== "object") {
+      return sendResult(req, res, { ok: false, reason: "invalid_mapping" }, {
+        redirectPath: "/vendor/menu/billing-template",
+      });
+    }
+
+    const result = await transitionToEditableDraft({
+      shopId: req.vendorShopId,
+      incomingMapping: rawMapping,
+    });
+    if (!result.ok) {
+      return sendResult(req, res, result, {
+        redirectPath: "/vendor/menu/billing-template",
+      });
+    }
+
+    return sendResult(req, res, {
+      ok: true,
+      versionId: result.versionId,
+      mapping: result.mapping,
+      mappingHash: result.mappingHash,
+      duplicate: Boolean(result.duplicate),
+    }, {
+      okMessage: result.duplicate
+        ? "Draft already exists. Continuing editing."
+        : "Update template created. Edit the layout and save when ready.",
       redirectPath: "/vendor/menu/billing-template",
     });
   },
@@ -581,3 +710,4 @@ billingRouter.get(
     return streamPdf(res, bytes, `invoice-${invoice.number || "order"}.pdf`);
   },
 );
+
