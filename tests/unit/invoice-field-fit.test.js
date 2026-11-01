@@ -216,7 +216,7 @@ test("item cells are capped to the lines their row height holds", () => {
       ],
     },
   });
-  const description = mapping.itemTable.columns.find((c) => c.key === "description");
+  const description = mapping.itemTable.columns.find((c) => c.field === "description");
   assert.equal(description.maxLines, 1, "16 pt holds one 9 pt line");
 
   const roomy = buildMapping({
@@ -231,7 +231,7 @@ test("item cells are capped to the lines their row height holds", () => {
     },
   });
   assert.equal(
-    roomy.itemTable.columns.find((c) => c.key === "description").maxLines,
+    roomy.itemTable.columns.find((c) => c.field === "description").maxLines,
     2,
     "22 pt holds two 9 pt lines",
   );
@@ -242,7 +242,7 @@ test("a raw mapping can never print a cell past its row height", async () => {
   // Simulate a mapping stored before the row-height cap existed.
   mapping.itemTable.rowHeight = 16;
   mapping.itemTable.columns = mapping.itemTable.columns.map((column) =>
-    column.key === "unitRate" ? { ...column, width: 30, maxLines: 2 } : column,
+    column.field === "unitRate" ? { ...column, width: 30, maxLines: 2 } : column,
   );
   const data = buildSampleData({ shop, mapping });
   data.lines[0] = { ...data.lines[0], unitRateText: "\u20B91,23,456.00" };

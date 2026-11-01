@@ -4,6 +4,7 @@ import { validateTemplatePdf } from "./pdf-validate.js";
 import {
   validateMapping,
   mappingHash,
+  itemTableGeometry,
 } from "./mapping.js";
 import {
   getFile,
@@ -18,6 +19,7 @@ import { buildSampleData } from "./invoice-data.js";
 import { generateInvoicePdf } from "./invoice-generator.js";
 import { resolveActiveTemplate } from "./invoice-resolver.js";
 import { resolveAmountWordsStyle } from "./template-text.js";
+import { measureTableHeaders, buildColumnsFromMeasured } from "./header-measure.js";
 
 export async function getTemplate(shopId) {
   return InvoiceTemplate.findOne({ shop: shopId });
@@ -144,6 +146,9 @@ export async function saveMapping({ shopId, versionId, rawMapping }) {
     mapping: validation.mapping,
     mappingHash: version.mappingHash,
     versionId: String(version._id),
+    // The editor reconciles its preview against the geometry the server just
+    // materialised, so both always agree on column positions.
+    geometry: itemTableGeometry(validation.mapping),
   };
 }
 
@@ -212,6 +217,80 @@ export async function renderSampleInvoice({ shopId, versionId, shop }) {
   return { ok: true, bytes: rendered.bytes, storageKey: key, pageCount: rendered.pageCount };
 }
 
+/**
+ * Measure table header positions from the template PDF for a specific version.
+ * Returns measured header X positions and suggested column configuration.
+ * This helps the vendor editor snap column guides to the actual printed headers.
+ *
+ * @param {object} options
+ * @param {string|import("mongoose").Types.ObjectId} options.shopId
+ * @param {string|import("mongoose").Types.ObjectId} options.versionId
+ * @returns {Promise<{ok: boolean, headers?: Record<string, number>, columns?: Array<object>, pageWidth?: number, pageHeight?: number, reason?: string}>}
+ */
+export async function measureTemplateHeaders({ shopId, versionId, geometry = null }) {
+  const template = await InvoiceTemplate.findOne({ shop: shopId });
+  if (!template) return { ok: false, reason: "template_not_found" };
+
+  const version = getVersionById(template, versionId);
+  if (!version) return { ok: false, reason: "version_not_found" };
+
+  let bytes;
+  try {
+    bytes = await getFile(version.originalFileKey);
+  } catch {
+    return { ok: false, reason: "template_file_missing" };
+  }
+
+  // Measurement is a suggestion for the geometry the vendor has on screen right
+  // now. It must therefore work before the first save: the editor posts the
+  // table it is currently editing, falling back to whatever is stored.
+  const stored = version.mapping || null;
+  const storedTable = stored?.itemTable || null;
+  const pageIndex = Number.isInteger(Number(geometry?.page))
+    ? Number(geometry.page)
+    : stored?.page || 0;
+  const pageSizes = version.pageSizes || [];
+  const pageSize = pageSizes[pageIndex] || { width: 595, height: 842 };
+
+  const originX = Number.isFinite(Number(geometry?.originX))
+    ? Number(geometry.originX)
+    : storedTable?.originX;
+  const originY = Number.isFinite(Number(geometry?.originY))
+    ? Number(geometry.originY)
+    : storedTable?.originY;
+  const rowHeight = Number.isFinite(Number(geometry?.rowHeight))
+    ? Number(geometry.rowHeight)
+    : storedTable?.rowHeight;
+  const tableWidth = Number.isFinite(Number(geometry?.tableWidth))
+    ? Number(geometry.tableWidth)
+    : storedTable?.tableWidth;
+
+  if (!Number.isFinite(originX) || !Number.isFinite(originY) || !Number.isFinite(rowHeight)) {
+    return { ok: false, reason: "missing_item_table" };
+  }
+
+  const result = await measureTableHeaders(bytes, pageIndex, originY, rowHeight);
+
+  if (!result.ok) {
+    return { ok: false, reason: result.reason };
+  }
+
+  const suggestion = buildColumnsFromMeasured(result.headers, originX, pageSize.width, {
+    tableWidth,
+  });
+
+  return {
+    ok: true,
+    headers: result.headers,
+    columns: suggestion.columns,
+    tableWidth: suggestion.tableWidth,
+    usedWidth: suggestion.usedWidth,
+    pageWidth: pageSize.width,
+    pageHeight: pageSize.height,
+    partial: result.partial,
+  };
+}
+
 export async function activateVersion({ shopId, versionId }) {
   const template = await InvoiceTemplate.findOne({ shop: shopId });
   if (!template) return { ok: false, reason: "template_not_found" };
@@ -219,6 +298,12 @@ export async function activateVersion({ shopId, versionId }) {
   const version = getVersionById(template, versionId);
   if (!version) return { ok: false, reason: "version_not_found" };
   if (!version.mapping) return { ok: false, reason: "missing_mapping" };
+  // An item table with no columns prints no item rows, so a template cannot be
+  // activated until the vendor has built at least one column.
+  const enabledColumns = (version.mapping.itemTable?.columns || []).filter(
+    (column) => column.enabled !== false,
+  );
+  if (!enabledColumns.length) return { ok: false, reason: "no_columns" };
   if (!version.previewMappingHash || version.previewMappingHash !== version.mappingHash) {
     return { ok: false, reason: "preview_required" };
   }

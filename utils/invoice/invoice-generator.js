@@ -57,14 +57,38 @@ const FIELD_VALUES = {
   sampleWatermark: (data) => (data.mode === "sample" ? "SAMPLE" : ""),
 };
 
+// The only item data a column may print. A column selects one of these with
+// its `field` (legacy mappings stored the same value in `key`), so a table is
+// any number of columns over these sources — never a fixed five-column shape.
 const COLUMN_VALUES = {
   description: (line) => line.description,
   quantity: (line) => String(line.quantity),
   unitRate: (line) => line.unitRateText,
   lineAmount: (line) => line.lineAmountText,
   serial: (line) => String(line.index),
-  foodType: (line) => line.foodType || "",
 };
+
+function columnField(column) {
+  return column?.field || column?.key || "";
+}
+
+function columnPadding(column) {
+  const left = Number(column?.paddingLeft ?? column?.leftPadding);
+  const right = Number(column?.paddingRight ?? column?.rightPadding);
+  return {
+    left: Number.isFinite(left) ? left : 0,
+    right: Number.isFinite(right) ? right : 0,
+  };
+}
+
+/** The editor's configured name, falling back to the field's own label. */
+function columnHeading(column) {
+  const label = String(column?.label ?? "").trim();
+  if (label) return label;
+  return columnField(column)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^./, (char) => char.toUpperCase());
+}
 
 let fontCache = null;
 
@@ -254,7 +278,9 @@ function drawTemplateFields(page, mapping, data, fonts, skipKeys) {
 function drawItemRow(page, columns, line, rowTop, mapping, fonts) {
   const baseline = rowTop - mapping.itemTable.baselineOffsetFromRowTop;
   for (const column of columns) {
-    const getter = COLUMN_VALUES[column.key];
+    // A disabled column keeps its place in the editor but prints nothing.
+    if (column.enabled === false) continue;
+    const getter = COLUMN_VALUES[columnField(column)];
     if (!getter) continue;
     const text = getter(line);
     if (!text) continue;
@@ -266,21 +292,38 @@ function drawItemRow(page, columns, line, rowTop, mapping, fonts) {
       1,
       Math.floor((Number(mapping.itemTable.rowHeight) + 0.001) / (column.fontSize * 1.2)),
     );
+    // Account for cell padding in available text width. Text can never extend
+    // past the column, so neighbouring columns cannot overlap.
+    const { left: leftPad, right: rightPad } = columnPadding(column);
+    const textWidth = Math.max(10, column.width - leftPad - rightPad);
+    const field = columnField(column);
     const lines = layoutText({
       text,
       font,
       size: column.fontSize,
-      maxWidth: column.width,
+      maxWidth: textWidth,
       maxLines: Math.min(column.maxLines, capacity),
-      truncate: column.key === "description",
+      // Descriptions wrap and then ellipsize; other columns fail closed with
+      // their exact name so the vendor knows which width to raise.
+      truncate: column.truncate === true || field === "description",
       reason: "text_overflow",
-      context: { column: column.key },
+      context: { column: field, columnLabel: column.label || null },
     });
+    const alignment = column.align || column.alignment || "left";
+    // Calculate anchor X based on alignment and the column's own padding.
+    let anchorX;
+    if (alignment === "right") {
+      anchorX = column.x + column.width - rightPad;
+    } else if (alignment === "center") {
+      anchorX = column.x + column.width / 2;
+    } else {
+      anchorX = column.x + leftPad;
+    }
     drawLines(page, font, lines, {
-      anchorX: column.x,
+      anchorX,
       y: baseline,
       size: column.fontSize,
-      align: column.align,
+      align: alignment,
       lineHeight: column.fontSize * 1.2,
     });
   }
@@ -384,14 +427,28 @@ export async function generateInvoicePdf({ templateBytes, mapping, data }) {
         totalPages: table.continuation.showPageNumbers ? totalPages : 0,
         font: fonts.regular,
       });
+      // Continuation pages are added by us and contain no vendor artwork, so
+      // printing the vendor's own column names here never covers a printed
+      // heading. Page 1 stays untouched: its headings belong to the PDF.
       for (const column of table.columns) {
-        const label = column.key === "unitRate" ? "Rate" : column.key === "lineAmount" ? "Amount" : column.key === "serial" ? "#" : column.key.charAt(0).toUpperCase() + column.key.slice(1);
+        if (column.enabled === false) continue;
+        const label = columnHeading(column);
         const font = fonts.medium;
+        const alignment = column.align || column.alignment || "left";
+        const { left: leftPad, right: rightPad } = columnPadding(column);
+        let anchorX;
+        if (alignment === "right") {
+          anchorX = column.x + column.width - rightPad;
+        } else if (alignment === "center") {
+          anchorX = column.x + column.width / 2;
+        } else {
+          anchorX = column.x + leftPad;
+        }
         drawLines(page, font, [label], {
-          anchorX: column.x,
+          anchorX,
           y: table.continuation.originY + 14,
           size: column.fontSize,
-          align: column.align,
+          align: alignment,
           lineHeight: column.fontSize * 1.2,
         });
       }

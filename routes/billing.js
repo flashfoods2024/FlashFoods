@@ -18,6 +18,7 @@ import {
   getTemplate,
   getVersionById,
   latestVersion,
+  measureTemplateHeaders,
   removeTemplate,
   renderSampleInvoice,
   resetTemplate,
@@ -61,6 +62,19 @@ const REASON_MESSAGES = {
   invalid_page: "Select a valid page for the invoice fields.",
   missing_item_table: "Place the item table before saving.",
   invalid_columns: "The item table columns are invalid.",
+  invalid_column:
+    "A column configuration is invalid. Check its width, gap and data field.",
+  invalid_column_field:
+    "A column uses a data field this invoice cannot print. Choose a supported field.",
+  invalid_column_width: "Every column needs a width of at least 10 pt.",
+  invalid_column_gap: "A column gap cannot be negative.",
+  invalid_column_font_size: "Column font size must be between 6 and 24 pt.",
+  duplicate_column_id: "Two columns share the same identity. Remove one and retry.",
+  too_many_columns: "This table has too many columns.",
+  table_exceeds_page:
+    "The table is wider than the page. Reduce the table width or move its left edge.",
+  no_columns:
+    "Add at least one item column before activating this template.",
   invalid_tax_config: "Tax settings are invalid.",
   storage_failed: "Could not store the PDF. Try again.",
   render_failed: "The invoice could not be rendered.",
@@ -92,7 +106,7 @@ function overflowMessage(details) {
   if (!key || !Number.isFinite(details?.requiredLines)) {
     return REASON_MESSAGES.text_overflow;
   }
-  const label = FIELD_LABELS[key] || key;
+  const label = details.columnLabel || FIELD_LABELS[key] || key;
   const scope = details.column ? `${label} column` : label;
   const lines = details.requiredLines;
   const configured = details.maxLines;
@@ -107,17 +121,33 @@ function overflowMessage(details) {
   return `${base} Increase Max lines or Max width.`;
 }
 
+/** Name the exact column that no longer fits inside the table. */
+function columnsOverflowMessage(details) {
+  const name = details?.columnLabel || details?.columnId;
+  const overflow = Number(details?.overflow);
+  const used = Number(details?.usedWidth);
+  const width = Number(details?.tableWidth);
+  if (!name) return REASON_MESSAGES.columns_exceed_table_width;
+  const range =
+    Number.isFinite(used) && Number.isFinite(width)
+      ? ` Columns use ${used} pt of ${width} pt.`
+      : "";
+  const excess = Number.isFinite(overflow) ? ` It overflows by ${overflow} pt.` : "";
+  return `${name}: this column does not fit inside the table.${range}${excess} Reduce a width or a gap.`;
+}
+
 function reasonMessage(reason, details) {
   if (reason === "text_overflow" && details) return overflowMessage(details);
+  if (reason === "columns_exceed_table_width") {
+    return columnsOverflowMessage(details);
+  }
   return (
     REASON_MESSAGES[reason] ||
     (String(reason || "").startsWith("invalid_field:")
       ? "A field position is invalid. Re-place it."
       : String(reason || "").startsWith("missing_field:")
         ? "Map all required fields before activating."
-        : String(reason || "").startsWith("missing_column:")
-          ? "The item table is missing a required column."
-          : "Billing template request failed.")
+        : "Billing template request failed.")
   );
 }
 
@@ -133,6 +163,8 @@ function sendResult(req, res, result, { okMessage, redirectPath }) {
       error: result.ok ? undefined : reasonMessage(result.reason, result.details),
       ...(result.details ? { details: result.details } : {}),
       ...(result.mappingHash ? { mappingHash: result.mappingHash } : {}),
+      ...(result.mapping ? { mapping: result.mapping } : {}),
+      ...(result.geometry ? { geometry: result.geometry } : {}),
       ...(result.pageCount ? { pageCount: result.pageCount } : {}),
     });
   }
@@ -200,6 +232,7 @@ billingRouter.get("/vendor/menu/billing-template", ...VENDOR_CHAIN, async (req, 
       : "",
     activateUrl: "/vendor/menu/billing-template/activate",
     uploadUrl: "/vendor/menu/billing-template/upload",
+    measureHeadersUrl: "/vendor/menu/billing-template/measure-headers",
   };
 
   // Archived revisions are kept only for audit; they are not part of the
@@ -376,6 +409,40 @@ billingRouter.get(
       return res.redirect("/vendor/menu/billing-template");
     }
     return streamPdf(res, result.bytes, "sample-invoice.pdf");
+  },
+);
+
+billingRouter.post(
+  "/vendor/menu/billing-template/measure-headers",
+  ...VENDOR_CHAIN,
+  async (req, res) => {
+    const template = await getTemplate(req.vendorShopId);
+    const version = selectedVersion(req, template);
+    if (!version) {
+      return res.json({ ok: false, reason: "template_not_found" });
+    }
+
+    // The editor sends the geometry currently on screen so the suggestion is
+    // measured against the table being built, not only a previously saved one.
+    const result = await measureTemplateHeaders({
+      shopId: req.vendorShopId,
+      versionId: version._id,
+      geometry: req.body?.geometry || null,
+    });
+
+    if (!result.ok) {
+      return res.json({ ok: false, reason: result.reason });
+    }
+
+    return res.json({
+      ok: true,
+      headers: result.headers,
+      columns: result.columns,
+      tableWidth: result.tableWidth,
+      pageWidth: result.pageWidth,
+      pageHeight: result.pageHeight,
+      partial: result.partial,
+    });
   },
 );
 

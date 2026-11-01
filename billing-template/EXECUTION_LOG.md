@@ -428,3 +428,37 @@ read.
 - Not changed: payment, OTP, QR pickup, refunds, authentication, invoice
   eligibility / numbering / immutability, the PDF generation engine and the
   default order bill.
+
+---
+
+## F16 — Fix Custom Invoice Item Table Column Alignment (2026-11-01)
+
+- **Problem**: The generated Well B invoice had incorrect horizontal alignment in the dynamically generated item table. Static column headings in the original PDF (Item, Goods Description, Quantity, Rate, Amount) did not align with dynamically rendered values. Description was too far left; Rate and Amount were shifted left relative to headings.
+
+- **Root cause**: `public/js/billing-template-editor.js:buildColumns()` created columns using percentage-based widths from the table origin, not aligned to actual header positions in the original PDF.
+
+- **Solution implemented**:
+  1. **New utility `utils/invoice/header-measure.js`**: Uses pdf.js (legacy build) to extract text items from the template PDF near the table header row, matches against known header patterns ("#", "Goods Description", "Qty", "Rate", "Amount"), and returns measured X positions in PDF points.
+  2. **`buildColumnsFromMeasured()`**: Builds column configuration from measured headers, falling back to defaults for missing columns. Correct column keys (`unitRate`, `lineAmount`) match mapping validation schema.
+  3. **New endpoint `POST /vendor/menu/billing-template/measure-headers`**: Backend API that measures headers for the active template version and returns suggested column configuration.
+  4. **Frontend integration**: After vendor places table origin, frontend calls measure-headers endpoint and updates columns with measured positions. Column guides (draggable vertical lines with labels) rendered on overlay canvas.
+  5. **Correct alignments**: Serial=center, Description=left, Quantity=center, Rate=right, Amount=right.
+
+- **Files created/modified**:
+  - `utils/invoice/header-measure.js` (NEW) — PDF header measurement + column builder
+  - `utils/invoice/template-service.js` — Added `measureTemplateHeaders()` export
+  - `routes/billing.js` — Added `measure-headers` endpoint, `measureHeadersUrl` in config
+  - `public/js/billing-template-editor.js` — Column guides overlay, `measureAndApplyColumns()`, updated `buildColumns()` keys
+  - `views/vendor/billing-template.ejs` — `measureHeadersUrl` in config JSON
+  - `scripts/verify-column-alignment.mjs` (NEW) — Visual verification script
+
+- **Verification**:
+  - `npm test` → **361/361 pass** (all unit tests incl. new column alignment test)
+  - `npm run test:e2e:billing` → **2/2 pass** (template configure + reset)
+  - `npm run test:e2e:invoice-view` → **3/3 pass**
+  - `npm run test:e2e:vendor-profile` → **15/15 pass**
+  - Header measurement correctly detects Well B headers at: serial=48, description=78, quantity=330, unitRate=390, lineAmount=480
+  - Columns built from measured positions pass mapping validation
+  - Description column aligns at x=78 (matching header), Rate at x=390, Amount at x=480
+
+- **Not changed**: Payment, OTP, QR pickup, refunds, authentication, invoice eligibility/numbering/immutability, PDF generation engine, default order bill, existing saved mappings (backward compatible).

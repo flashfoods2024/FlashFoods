@@ -74,6 +74,39 @@ async function waitForCanvas(page) {
   });
 }
 
+/**
+ * Add a column through the Stage B editor and configure it exactly as a vendor
+ * would: name, data field, width, gap, alignment and padding.
+ */
+async function addColumn(page, config) {
+  const before = await page.locator(".column-config-card").count();
+  await page.click("#billing-add-column");
+  await expect(page.locator(".column-config-card")).toHaveCount(before + 1);
+  const card = page.locator(".column-config-card").nth(before);
+  if (config.label !== undefined) {
+    await card.locator(".column-label-input").fill(config.label);
+  }
+  if (config.field !== undefined) {
+    await card.locator(".column-data-field").selectOption(config.field);
+  }
+  if (config.width !== undefined) {
+    await card.locator(".column-width").fill(String(config.width));
+  }
+  if (config.gap !== undefined) {
+    await card.locator(".column-gap").fill(String(config.gap));
+  }
+  if (config.align !== undefined) {
+    await card.locator(".column-align").selectOption(config.align);
+  }
+  if (config.paddingLeft !== undefined) {
+    await card.locator(".column-padding-left").fill(String(config.paddingLeft));
+  }
+  if (config.paddingRight !== undefined) {
+    await card.locator(".column-padding-right").fill(String(config.paddingRight));
+  }
+  return card;
+}
+
 // The Manage Menu card keeps its submit button in a shared actions row beside
 // Reset Template, so it is outside the upload form (linked via form=).
 const CARD_UPLOAD_FORM = "#billing-upload-form";
@@ -146,10 +179,50 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     });
     expect(canvasSize.width).toBeGreaterThan(100);
 
-    // 4. Configure field positions and the item table, save, reload, verify persistence.
+    // 4. Stage A: default field positions and an EMPTY item table. Placing the
+    // table must not create any column.
     await vendorPage.click("#billing-defaults");
-    // The default table layout numbers its item rows.
-    await expect(vendorPage.locator("#billing-serial")).toBeChecked();
+    await expect(vendorPage.locator("#billing-table-info")).toContainText("Table at X 48");
+    await expect(vendorPage.locator("#billing-columns-empty")).toBeVisible();
+    await expect(vendorPage.locator("#billing-columns-empty")).toHaveText("No columns added yet.");
+    await expect(vendorPage.locator(".column-config-card")).toHaveCount(0);
+    await expect(vendorPage.locator("#billing-table-width-text")).toContainText(
+      "Used: 0 pt",
+    );
+    // Stage A evidence: an empty table area and no column cards at all.
+    await vendorPage.locator("#billing-canvas").scrollIntoViewIfNeeded();
+    await vendorPage.screenshot({ path: path.join(ARTIFACTS, "f17-stage-a-empty-table.png") });
+
+    // 4a. Stage B: the vendor builds the table column by column.
+    await addColumn(vendorPage, { field: "serial", label: "#", width: 35, gap: 5, align: "center" });
+    await addColumn(vendorPage, {
+      field: "description",
+      label: "Description",
+      width: 190,
+      gap: 8,
+      align: "left",
+      paddingLeft: 2,
+    });
+    await addColumn(vendorPage, { field: "quantity", label: "Qty", width: 45, gap: 5, align: "center" });
+    await addColumn(vendorPage, { field: "unitRate", label: "Rate", width: 65, gap: 8, align: "right" });
+    await addColumn(vendorPage, {
+      field: "lineAmount",
+      label: "Amount",
+      width: 75,
+      gap: 0,
+      align: "right",
+      paddingRight: 2,
+    });
+    await expect(vendorPage.locator(".column-config-card")).toHaveCount(5);
+    // 35+5 + 190+8 + 45+5 + 65+8 + 75 = 436 of the 523 pt default table.
+    await expect(vendorPage.locator("#billing-table-width-text")).toHaveText(
+      "Table width: 523 pt | Used: 436 pt | Remaining: 87 pt",
+    );
+    // Stage B evidence: guides inside the table, labels in the ruler strip,
+    // never over the vendor's printed headings.
+    await vendorPage.locator("#billing-canvas").scrollIntoViewIfNeeded();
+    await vendorPage.screenshot({ path: path.join(ARTIFACTS, "f17-stage-b-desktop.png") });
+
     const [saveRequest, saveResponse] = await Promise.all([
       vendorPage.waitForRequest((request) => request.url().endsWith("/mapping")),
       vendorPage.waitForResponse((response) => response.url().endsWith("/mapping")),
@@ -157,17 +230,80 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     ]);
     const savePayload = saveRequest.postDataJSON();
     const saveResult = await saveResponse.json();
-    await expect(vendorPage.locator("#billing-feedback")).toContainText("Field positions saved.");
+    await expect(vendorPage.locator("#billing-feedback")).toContainText("Layout saved.");
     await vendorPage.reload();
     await waitForCanvas(vendorPage);
     // PDF.js paints before its render promise resolves, so the editor's field
     // list appears a moment after the canvas. Wait for the rendered table info
     // (auto-retrying) instead of sampling the list too early.
-    await expect(vendorPage.locator("#billing-table-info")).toContainText("Table at");
+    await expect(vendorPage.locator("#billing-table-info")).toContainText("Table at X 48");
     const placedFields = await vendorPage.locator("#billing-field-list li").count();
     expect(placedFields).toBeGreaterThanOrEqual(6);
     expect(saveResult.ok).toBe(true);
     expect(Object.keys(savePayload.mapping.fields).length).toBeGreaterThanOrEqual(6);
+    expect(savePayload.mapping.itemTable.columns).toHaveLength(5);
+
+    // The five configured columns survive the round-trip with their geometry.
+    const persistedColumns = await vendorPage.evaluate(() =>
+      JSON.parse(document.getElementById("billing-config").textContent).mapping.itemTable
+        .columns,
+    );
+    expect(persistedColumns.map((column) => column.field)).toEqual([
+      "serial",
+      "description",
+      "quantity",
+      "unitRate",
+      "lineAmount",
+    ]);
+    expect(persistedColumns.map((column) => column.x)).toEqual([48, 88, 286, 336, 409]);
+    await expect(vendorPage.locator(".column-config-card")).toHaveCount(5);
+
+    // 4b. Dragging a boundary changes that column's width and nothing else.
+    const widthBefore = Number(
+      await vendorPage.locator(".column-config-card").nth(1).locator(".column-width").inputValue(),
+    );
+    await vendorPage.locator("#billing-canvas").scrollIntoViewIfNeeded();
+    const dragStart = await vendorPage.evaluate(() => {
+      const config = JSON.parse(document.getElementById("billing-config").textContent);
+      const table = config.mapping.itemTable;
+      const column = table.columns[1];
+      const page = config.pageSizes[0];
+      const canvas = document.getElementById("billing-canvas");
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: rect.left + ((column.x + column.width) / page.width) * rect.width,
+        y: rect.top + ((page.height - (table.originY - 18)) / page.height) * rect.height,
+      };
+    });
+    await vendorPage.mouse.move(dragStart.x, dragStart.y);
+    await vendorPage.mouse.down();
+    await vendorPage.mouse.move(dragStart.x + 24, dragStart.y, { steps: 5 });
+    await vendorPage.mouse.up();
+    const widthAfter = Number(
+      await vendorPage.locator(".column-config-card").nth(1).locator(".column-width").inputValue(),
+    );
+    expect(widthAfter).toBeGreaterThan(widthBefore);
+    // Table origin is untouched by a column drag.
+    await expect(vendorPage.locator("#billing-table-x")).toHaveText("48 pt");
+    // Discard the drag: reload restores the saved geometry.
+    await vendorPage.reload();
+    await waitForCanvas(vendorPage);
+
+    // 4c. An overflowing layout is refused by name, never silently rescaled.
+    await vendorPage
+      .locator(".column-config-card")
+      .nth(1)
+      .locator(".column-width")
+      .fill("800");
+    await expect(vendorPage.locator("#billing-table-width-text")).toContainText("Overflow:");
+    await vendorPage.click("#billing-save");
+    await expect(vendorPage.locator("#billing-feedback")).toContainText("does not fit inside the table");
+    await expect(vendorPage.locator("#billing-feedback")).toHaveClass(/billing-status--err/);
+    await expect(vendorPage.locator(".column-config-card.is-error")).toHaveCount(1);
+    await vendorPage.reload();
+    await waitForCanvas(vendorPage);
+    await expect(vendorPage.locator(".column-config-card")).toHaveCount(5);
+    await expect(vendorPage.locator("#billing-table-width-text")).toContainText("Used: 436 pt");
 
     // 4b. Selecting a placed field edits that exact field, and an impossible box
     // is reported by name instead of a generic "a value is too long".
@@ -224,8 +360,11 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     );
     expect(persisted.mapping.fields.amountInWords.wordsStyle).toBe("wordsOnly");
     expect(
-      persisted.mapping.itemTable.columns.some((column) => column.key === "serial"),
+      persisted.mapping.itemTable.columns.some(
+        (column) => column.field === "serial" && column.enabled,
+      ),
     ).toBe(true);
+    expect(persisted.mapping.itemTable.tableWidth).toBe(523);
 
     const sampleResponse = await vendorContext.request.get(
       `/vendor/menu/billing-template/sample.pdf?version=${versionId}`,
@@ -238,6 +377,43 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     fs.writeFileSync(samplePath, sampleBytes);
     expect(sampleBytes.subarray(0, 5).toString()).toBe("%PDF-");
     execFileSync("pdftoppm", ["-png", "-r", "110", "-f", "1", "-l", "1", samplePath, path.join(ARTIFACTS, "sample-page")]);
+
+    // 5b. The two-stage editor is usable on phones: cards stack, nothing
+    // overflows horizontally, and adding a column still works.
+    for (const viewport of [
+      { width: 393, height: 852 },
+      { width: 414, height: 896 },
+    ]) {
+      const mobile = await browser.newContext({ viewport });
+      const mobilePage = await mobile.newPage();
+      await login(mobilePage, fixture.vendorEmail, fixture.password);
+      await mobilePage.goto("/vendor/menu/billing-template");
+      await waitForCanvas(mobilePage);
+      await expect(mobilePage.locator(".column-config-card")).toHaveCount(5);
+      const before = await mobilePage.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(before).toBeLessThanOrEqual(1);
+      await mobilePage.locator("#billing-add-column").scrollIntoViewIfNeeded();
+      await mobilePage.click("#billing-add-column");
+      await expect(mobilePage.locator(".column-config-card")).toHaveCount(6);
+      const after = await mobilePage.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(after).toBeLessThanOrEqual(1);
+      await mobilePage.locator("#billing-canvas").scrollIntoViewIfNeeded();
+      await mobilePage.screenshot({
+        path: path.join(ARTIFACTS, `f17-editor-${viewport.width}x${viewport.height}.png`),
+      });
+      await mobilePage.locator("#billing-add-column").scrollIntoViewIfNeeded();
+      await mobilePage.screenshot({
+        path: path.join(
+          ARTIFACTS,
+          `f17-editor-${viewport.width}x${viewport.height}-columns.png`,
+        ),
+      });
+      await mobile.close();
+    }
 
     // 6. Activate the template.
     await vendorPage.click("#billing-activate");

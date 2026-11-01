@@ -1,7 +1,12 @@
 import { canonicalJson, hashJson } from "./canonical.js";
 import { AMOUNT_WORDS_STYLES } from "./format.js";
 
-export const MAPPING_SCHEMA_VERSION = 1;
+// v3 adds a manual column builder: columns carry a stable `id` independent of
+// their data field, a per-column `gapAfter`, explicit padding, an `enabled`
+// flag that survives a save, and a table width that is authoritative for the
+// whole layout. v1/v2 payloads are upgraded in memory on read/save; nothing in
+// the database is rewritten except by a vendor saving their own draft.
+export const MAPPING_SCHEMA_VERSION = 3;
 export const ALIGNMENTS = ["left", "center", "right"];
 export const FONT_ALIASES = ["regular", "medium", "bold"];
 
@@ -59,8 +64,31 @@ export const FIELD_LABELS = {
   unitRate: "Unit rate",
   lineAmount: "Line amount",
   serial: "Serial number",
-  foodType: "Food type",
 };
+
+// The complete set of item-table data sources the snapshot + renderer support
+// (`COLUMN_VALUES` in invoice-generator.js). A column's data field must be one
+// of these; nothing else is invented or faked.
+export const COLUMN_FIELDS = [
+  "serial",
+  "description",
+  "quantity",
+  "unitRate",
+  "lineAmount",
+];
+
+export const COLUMN_FIELD_LABELS = {
+  serial: "Serial number",
+  description: "Item description",
+  quantity: "Quantity",
+  unitRate: "Unit rate",
+  lineAmount: "Line amount",
+};
+
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_GAP = 200;
+export const MAX_COLUMNS = 24;
+const MAX_COLUMN_PADDING = 20;
 
 const PAGE_MARGIN = 24;
 
@@ -77,9 +105,6 @@ export function availableRoom(align, x, pageWidth) {
   if (align === "center") return Math.max(10, Math.min(leftRoom, rightRoom) * 2);
   return rightRoom;
 }
-
-const REQUIRED_COLUMNS = ["description", "quantity", "unitRate", "lineAmount"];
-const OPTIONAL_COLUMNS = ["serial", "foodType"];
 
 /** How many text lines of `fontSize` fit inside one item row. */
 export function rowLineCapacity(rowHeight, fontSize) {
@@ -148,30 +173,135 @@ function normalizeField(raw, pageSize) {
   };
 }
 
-function normalizeColumn(raw, pageSize, rowHeight) {
-  if (!raw || typeof raw !== "object") return null;
-  if (![...REQUIRED_COLUMNS, ...OPTIONAL_COLUMNS].includes(raw.key)) return null;
-  if (!isFiniteNumber(raw.x) || !isFiniteNumber(raw.width)) return null;
-  if (raw.x < 0 || raw.width < 10) return null;
-  if (raw.x + raw.width > pageSize.width + 0.01) return null;
+/**
+ * Validate one vendor-configured column. Returns { ok, column } or
+ * { ok:false, reason, details } so the editor can name the exact control.
+ *
+ * Legacy shapes are accepted: `key` is read when `field` is absent, `alignment`
+ * when `align` is absent, and a missing `gapAfter` falls back to the gap the old
+ * layout already had (passed in as `legacyGap`), so upgrading never moves a
+ * column.
+ */
+function normalizeColumn(raw, { rowHeight, index, legacyGap }) {
+  const where = `column ${index + 1}`;
+  if (!raw || typeof raw !== "object") {
+    return { ok: false, reason: "invalid_column", details: { index, message: where } };
+  }
 
-  const fontSize = Number(raw.fontSize);
-  if (!isFiniteNumber(fontSize) || fontSize < 6 || fontSize > 24) return null;
+  const field = raw.field || raw.key;
+  if (!COLUMN_FIELDS.includes(field)) {
+    return {
+      ok: false,
+      reason: "invalid_column_field",
+      details: { index, column: where, field: field ?? null },
+    };
+  }
+
+  const width = Number(raw.width);
+  if (!isFiniteNumber(width) || width < MIN_COLUMN_WIDTH) {
+    return {
+      ok: false,
+      reason: "invalid_column_width",
+      details: { index, column: where, field, width: raw.width ?? null },
+    };
+  }
+
+  const fontSize = Number(raw.fontSize ?? 9);
+  if (!isFiniteNumber(fontSize) || fontSize < 6 || fontSize > 24) {
+    return {
+      ok: false,
+      reason: "invalid_column_font_size",
+      details: { index, column: where, field },
+    };
+  }
+
+  let gapAfter = Number(raw.gapAfter);
+  if (raw.gapAfter === undefined || raw.gapAfter === null || !isFiniteNumber(gapAfter)) {
+    gapAfter = Number.isFinite(Number(legacyGap)) ? Math.max(0, Number(legacyGap)) : 0;
+  }
+  if (!isFiniteNumber(gapAfter) || gapAfter < 0) {
+    return {
+      ok: false,
+      reason: "invalid_column_gap",
+      details: { index, column: where, field },
+    };
+  }
+
+  const align = normalizeAlign(raw.align || raw.alignment);
+  // Absent padding means the legacy layout had none; defaulting to an inset
+  // would shift every existing column by 2 pt when the mapping is upgraded.
+  const padding = (value) =>
+    isFiniteNumber(Number(value))
+      ? round3(Math.max(0, Math.min(MAX_COLUMN_PADDING, Number(value))))
+      : 0;
+
+  const capacity = rowLineCapacity(rowHeight, fontSize);
+  const maxLines = Number.isFinite(Number(raw.maxLines))
+    ? Math.max(1, Math.min(3, capacity, Math.round(Number(raw.maxLines))))
+    : 1;
+
+  const label = String(raw.label ?? raw.name ?? "").trim() || COLUMN_FIELD_LABELS[field];
+  const id = String(raw.id ?? "").trim();
 
   return {
-    key: raw.key,
-    x: round3(raw.x),
-    width: round3(raw.width),
-    align: normalizeAlign(raw.align),
-    fontSize: round3(fontSize),
-    // A cell can never print more lines than its row height holds: wrapping
-    // past that point printed over the next row instead of inside its cell.
-    maxLines: Number.isFinite(Number(raw.maxLines))
-      ? Math.max(
-          1,
-          Math.min(3, rowLineCapacity(rowHeight, fontSize), Math.round(Number(raw.maxLines))),
-        )
-      : 1,
+    ok: true,
+    column: {
+      id,
+      field,
+      label: label.slice(0, 40),
+      width: round3(width),
+      gapAfter: round3(Math.min(gapAfter, MAX_COLUMN_GAP)),
+      align,
+      paddingLeft: padding(raw.paddingLeft ?? raw.leftPadding),
+      paddingRight: padding(raw.paddingRight ?? raw.rightPadding),
+      fontSize: round3(fontSize),
+      font: normalizeFont(raw.font),
+      maxLines,
+      // Long descriptions wrap and then ellipsize; every other column fails
+      // closed with the exact column name when its value cannot fit.
+      truncate: raw.truncate === true || field === "description",
+      enabled: raw.enabled !== false,
+      x: 0, // materialised by layoutColumns()
+    },
+  };
+}
+
+/**
+ * The one authoritative horizontal layout. Column 1 starts at the table's left
+ * edge; every later column starts after the previous width plus its gap. The
+ * final column contributes no trailing gap to the used width, so a vendor can
+ * deliberately leave unused space inside the table.
+ */
+export function layoutColumns({ originX, tableWidth, columns }) {
+  const enabled = columns.filter((column) => column.enabled !== false);
+  let cursor = originX;
+  let usedWidth = 0;
+
+  for (let i = 0; i < enabled.length; i += 1) {
+    const column = enabled[i];
+    column.x = round3(cursor);
+    cursor = round3(cursor + column.width);
+    usedWidth = round3(usedWidth + column.width);
+    if (i < enabled.length - 1) {
+      cursor = round3(cursor + column.gapAfter);
+      usedWidth = round3(usedWidth + column.gapAfter);
+    }
+  }
+
+  const remainingWidth = round3(tableWidth - usedWidth);
+  const overflowColumn =
+    remainingWidth < -0.001
+      ? enabled.find(
+          (column) => column.x + column.width > originX + tableWidth + 0.001,
+        ) || enabled[enabled.length - 1]
+      : null;
+
+  return {
+    usedWidth,
+    remainingWidth,
+    overflow: remainingWidth < -0.001,
+    overflowColumn,
+    columns: enabled.map((column) => ({ ...column })),
   };
 }
 
@@ -192,7 +322,10 @@ function normalizeTax(raw) {
 /**
  * Validate and normalize a vendor-submitted mapping. Coordinates are PDF user
  * space points relative to the mapped page. Returns { ok, mapping } or
- * { ok:false, reason }.
+ * { ok:false, reason, details }.
+ *
+ * The item table is valid with zero columns while the vendor is still building
+ * it; activation (not saving) is what requires at least one column.
  */
 export function validateMapping(raw, { pageSizes = [], page = 0 } = {}) {
   if (!raw || typeof raw !== "object") return { ok: false, reason: "invalid_mapping" };
@@ -253,20 +386,150 @@ export function validateMapping(raw, { pageSizes = [], page = 0 } = {}) {
     return { ok: false, reason: "invalid_baseline_offset" };
   }
 
+  // Table width is authoritative. Legacy payloads always stored a value, but a
+  // hand-written one may not; derive a sensible default from the page and the
+  // widest configured column so an upgrade can never invent an overflow.
   const rawColumns = Array.isArray(tableRaw.columns) ? tableRaw.columns : [];
+  if (rawColumns.length > MAX_COLUMNS) {
+    return { ok: false, reason: "too_many_columns", details: { count: rawColumns.length } };
+  }
+  // Legacy mappings stored a separate order integer; respect it once so an
+  // upgrade does not reorder the vendor's columns.
+  const orderedRawColumns = rawColumns
+    .map((column, index) => ({ column, index }))
+    .sort((a, b) => {
+      const aOrder = Number.isInteger(a.column?.order) ? a.column.order : a.index;
+      const bOrder = Number.isInteger(b.column?.order) ? b.column.order : b.index;
+      return aOrder - bOrder || a.index - b.index;
+    })
+    .map((entry) => entry.column);
+
+  const legacyColumnGap = isFiniteNumber(Number(tableRaw.columnGap))
+    ? Math.max(0, Number(tableRaw.columnGap))
+    : 0;
+
+  // Percentage widths were stored as a share of the table. Resolve them before
+  // deriving gaps, otherwise the gap is measured against the raw percentage and
+  // the upgraded layout shifts.
+  const resolveWidthUnit = (column, width) =>
+    column?.widthUnit === "%" && isFiniteNumber(Number(column?.width))
+      ? { ...column, width: round3((width * Number(column.width)) / 100) }
+      : column;
+
+  let tableWidth = Number(tableRaw.tableWidth);
+  if (!isFiniteNumber(tableWidth) || tableWidth < MIN_COLUMN_WIDTH) {
+    const rightmost = orderedRawColumns.reduce((max, column) => {
+      const x = Number(column?.x);
+      const width = Number(column?.width);
+      return Number.isFinite(x) && Number.isFinite(width) ? Math.max(max, x + width) : max;
+    }, tableRaw.originX);
+    tableWidth = Math.max(
+      MIN_COLUMN_WIDTH,
+      rightmost - tableRaw.originX,
+      pageSize.width - tableRaw.originX - PAGE_MARGIN,
+    );
+  }
+  tableWidth = round3(tableWidth);
+  const resolvedRawColumns = orderedRawColumns.map((column) =>
+    resolveWidthUnit(column, tableWidth),
+  );
+  if (tableRaw.originX + tableWidth > pageSize.width + 0.01) {
+    return {
+      ok: false,
+      reason: "table_exceeds_page",
+      details: {
+        originX: round3(tableRaw.originX),
+        tableWidth,
+        pageWidth: pageSize.width,
+        maxWidth: round3(pageSize.width - tableRaw.originX),
+      },
+    };
+  }
+
   const columns = [];
-  const seen = new Set();
-  for (const col of rawColumns) {
-    const normalized = normalizeColumn(col, pageSize, rowHeight);
-    if (!normalized) return { ok: false, reason: "invalid_column" };
-    if (seen.has(normalized.key)) return { ok: false, reason: "duplicate_column" };
-    seen.add(normalized.key);
-    columns.push(normalized);
+  const seenIds = new Set();
+  // Ids stored explicitly anywhere in the payload reserve their name first, so
+  // a generated id can never collide with one that appears later.
+  const reservedIds = new Set(
+    resolvedRawColumns
+      .map((column) => String(column?.id ?? "").trim())
+      .filter(Boolean),
+  );
+  for (let index = 0; index < resolvedRawColumns.length; index += 1) {
+    const previous = resolvedRawColumns[index - 1];
+    const current = resolvedRawColumns[index];
+    // Reproduce the gap a legacy layout already had between these two columns.
+    // Without this an upgrade would collapse every gap to zero and shift text.
+    const legacyGap =
+      isFiniteNumber(Number(previous?.x)) &&
+      isFiniteNumber(Number(previous?.width)) &&
+      isFiniteNumber(Number(current?.x))
+        ? Math.max(0, Number(current.x) - (Number(previous.x) + Number(previous.width)))
+        : legacyColumnGap;
+
+    const normalized = normalizeColumn(current, {
+      rowHeight,
+      index,
+      legacyGap,
+    });
+    if (!normalized.ok) return normalized;
+
+    const column = normalized.column;
+    if (!column.id) {
+      // Older payloads carried no ids. Generate one that cannot collide with an
+      // id that was stored explicitly by the editor.
+      let candidate = `c${index + 1}`;
+      let suffix = 2;
+      while (seenIds.has(candidate) || reservedIds.has(candidate)) {
+        candidate = `c${index + 1}-${suffix}`;
+        suffix += 1;
+      }
+      column.id = candidate;
+      reservedIds.add(candidate);
+    }
+    if (seenIds.has(column.id)) {
+      return {
+        ok: false,
+        reason: "duplicate_column_id",
+        details: { index, column: `column ${index + 1}`, id: column.id },
+      };
+    }
+    seenIds.add(column.id);
+    if (column.enabled && column.width > tableWidth + 0.001) {
+      return {
+        ok: false,
+        reason: "columns_exceed_table_width",
+        details: {
+          index,
+          columnId: column.id,
+          columnLabel: column.label,
+          usedWidth: round3(column.width),
+          tableWidth,
+          overflow: round3(column.width - tableWidth),
+        },
+      };
+    }
+    columns.push(column);
   }
-  for (const key of REQUIRED_COLUMNS) {
-    if (!seen.has(key)) return { ok: false, reason: `missing_column:${key}` };
+
+  const layout = layoutColumns({
+    originX: tableRaw.originX,
+    tableWidth,
+    columns,
+  });
+  if (layout.overflow) {
+    return {
+      ok: false,
+      reason: "columns_exceed_table_width",
+      details: {
+        columnId: layout.overflowColumn?.id,
+        columnLabel: layout.overflowColumn?.label,
+        usedWidth: layout.usedWidth,
+        tableWidth,
+        overflow: round3(Math.abs(layout.remainingWidth)),
+      },
+    };
   }
-  columns.sort((a, b) => a.x - b.x);
 
   const continuationRaw =
     tableRaw.continuation && typeof tableRaw.continuation === "object"
@@ -310,9 +573,12 @@ export function validateMapping(raw, { pageSizes = [], page = 0 } = {}) {
     itemTable: {
       originX: round3(tableRaw.originX),
       originY: round3(tableRaw.originY),
+      tableWidth,
       rowHeight: round3(rowHeight),
       maxRowsFirstPage,
       baselineOffsetFromRowTop: round3(baselineOffset),
+      // Disabled columns are kept in the array (hidden from the layout) so the
+      // vendor can re-enable them after reloading.
       columns,
       continuation,
     },
@@ -320,6 +586,29 @@ export function validateMapping(raw, { pageSizes = [], page = 0 } = {}) {
   };
 
   return { ok: true, mapping };
+}
+
+/**
+ * Enabled columns in display order, with the materialised geometry the renderer
+ * uses. Shared by the editor preview and the PDF renderer so both compute the
+ * same numbers from the same code path.
+ */
+export function itemTableGeometry(mapping) {
+  const table = mapping?.itemTable;
+  if (!table) return null;
+  const layout = layoutColumns({
+    originX: Number(table.originX) || 0,
+    tableWidth: Number(table.tableWidth) || 0,
+    columns: (table.columns || []).map((column) => ({ ...column })),
+  });
+  return {
+    ...layout,
+    originX: round3(Number(table.originX) || 0),
+    originY: round3(Number(table.originY) || 0),
+    tableWidth: round3(Number(table.tableWidth) || 0),
+    tableHeight: round3((Number(table.rowHeight) || 0) * (Number(table.maxRowsFirstPage) || 0)),
+    rightEdge: round3((Number(table.originX) || 0) + (Number(table.tableWidth) || 0)),
+  };
 }
 
 export function mappingHash(mapping) {

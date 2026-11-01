@@ -12,9 +12,16 @@
       .billing-wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
       .billing-canvas-col { flex: 1 1 520px; min-width: 280px; }
       .billing-side { flex: 1 1 320px; min-width: 260px; }
-      .billing-canvas-stack { position: relative; width: 100%; background: #fff; border: 1px solid var(--border, #e5d5c8); border-radius: 8px; overflow: hidden; }
+      .billing-canvas-stack { position: relative; width: 100%; background: #fff; border: 1px solid var(--border, #e5d5c8); border-top: 0; border-radius: 0 0 8px 8px; overflow: hidden; }
       .billing-canvas-stack canvas { display: block; width: 100%; height: auto; }
       .billing-canvas-stack canvas.billing-overlay { position: absolute; inset: 0; pointer-events: none; }
+      /* The handle layer is the only interactive surface: it receives placement
+         clicks and boundary drags in one place. */
+      .billing-canvas-stack canvas.billing-handles { pointer-events: auto; touch-action: none; }
+      /* Column names live here, above the page image, never over the vendor's
+         printed headings. */
+      .billing-ruler { position: relative; width: 100%; height: 20px; background: #f8fafc; border: 1px solid var(--border, #e5d5c8); border-bottom: 0; border-radius: 8px 8px 0 0; overflow: hidden; }
+      .billing-ruler canvas { display: block; width: 100%; height: 20px; }
       .billing-field-list { list-style: none; padding: 0; margin: 0; }
       .billing-field-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--border, #e5d5c8); font-size: 13px; }
       .billing-field-list li.is-selected { background: #fff5e6; }
@@ -30,6 +37,37 @@
       .billing-mode { font-size: 13px; color: #6b7280; }
       .billing-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
       @media (max-width: 720px) { .billing-grid { grid-template-columns: minmax(0, 1fr); } }
+
+      /* Column layout editor styles */
+      .column-config-card { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: #fafafa; overflow: hidden; }
+      .column-config-card.is-error { border-color: #dc2626; box-shadow: 0 0 0 1px rgba(220,38,38,0.35); }
+      .column-config-card.is-disabled { opacity: 0.6; }
+      .column-config-header { display: flex; gap: 6px; padding: 8px 10px; background: #fff; border-bottom: 1px solid var(--border); align-items: center; flex-wrap: wrap; }
+      .column-drag-handle { cursor: grab; color: #9ca3af; font-size: 16px; user-select: none; padding: 0 2px; }
+      .column-drag-handle:active { cursor: grabbing; }
+      .column-index { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 10px; background: #1d4ed8; color: #fff; font-size: 11px; font-weight: 600; }
+      .column-label-input { flex: 1 1 120px; min-width: 90px; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; }
+      .column-data-field, .column-align { font-size: 12px; min-width: 100px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; }
+      .column-config-details { padding: 10px; }
+      .column-config-header .column-toggle { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #374151; }
+      .column-config-details .billing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+      .column-config-details .billing-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+      .column-config-details .billing-grid input { font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; }
+      .column-reset-width { align-self: flex-start; margin-top: 2px; }
+      .table-width-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+      .table-width-bar.is-overflow { background: #fecaca; }
+      .table-width-used { height: 100%; background: #3b82f6; border-radius: 4px; transition: width 0.1s; }
+      .table-width-bar.is-overflow .table-width-used { background: #dc2626; }
+      .billing-note { font-size: 13px; color: #8a5200; background: #fff5e6; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+      .billing-note:empty { display: none; }
+      .muted small { color: #6b7280; }
+      .billing-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; font-size: 12px; color: #374151; margin: 8px 0; }
+      .billing-summary span { font-weight: 600; color: #111827; }
+      @media (max-width: 480px) {
+        .billing-summary { grid-template-columns: minmax(0, 1fr); }
+        .column-config-header { gap: 4px; }
+        .column-label-input { flex: 1 1 100%; order: 3; }
+      }
     </style>
   </head>
   <body>
@@ -97,9 +135,13 @@
           <div class="card billing-canvas-col">
             <h2 class="h2" style="margin-top:0;">Your invoice PDF</h2>
             <p class="muted small">Click a field below, then click the PDF where its text baseline should sit. Positions are saved in PDF coordinates.</p>
+            <div class="billing-ruler" id="billing-ruler-wrap">
+              <canvas id="billing-ruler"></canvas>
+            </div>
             <div class="billing-canvas-stack" id="billing-canvas-stack">
               <canvas id="billing-canvas"></canvas>
               <canvas id="billing-overlay" class="billing-overlay"></canvas>
+              <canvas id="billing-handles" class="billing-overlay billing-handles"></canvas>
             </div>
             <p class="billing-mode" id="billing-mode">No placement mode selected.</p>
           </div>
@@ -160,21 +202,59 @@
               <p class="muted small" style="margin:0 0 6px;">Click a placed field to edit its size and wrapping. Without a selection, the values above apply to the next placement.</p>
               <ul class="billing-field-list" id="billing-field-list"></ul>
 
-              <h3 class="h2" style="font-size:16px;">Item table</h3>
-              <div class="billing-grid">
+              <hr style="margin:16px 0; border-color: var(--border);" />
+
+              <h3 class="h2" style="font-size:16px;">Step 1 · Item table area</h3>
+              <p class="muted small" style="margin:0 0 8px;">
+                Click the PDF at the top-left corner of the empty item area, then drag the green right edge
+                (or type a width) until the table covers the space your PDF reserved for items.
+                Placing the table does not create any columns.
+              </p>
+              <div class="billing-actions">
+                <button class="btn btn--small" type="button" id="billing-mode-table">Place table origin</button>
+                <button class="btn btn--small btn--ghost" type="button" id="billing-suggest-columns" disabled>Suggest columns from headings</button>
+              </div>
+              <div class="billing-grid" style="margin-top:10px;">
+                <label><span>Table width (pt)</span><input id="billing-table-width" type="number" min="10" max="550" step="1" value="500" /></label>
                 <label><span>Row height (pt)</span><input id="billing-rowheight" type="number" min="8" max="60" step="1" value="22" /></label>
                 <label><span>Rows on page 1</span><input id="billing-maxrows" type="number" min="1" max="40" step="1" value="10" /></label>
+                <label><span>Show / hide guides</span>
+                  <span style="display:flex; align-items:center; gap:8px;"><input type="checkbox" id="billing-show-guides" checked /> Guides on preview</span>
+                </label>
               </div>
-              <p class="muted small" style="margin:4px 0 0;">Row height must hold the wrapped item text: 22 pt fits two 9 pt lines, 16 pt fits one.</p>
-              <label style="margin-top:8px;">
-                <span>Line numbers</span>
-                <input id="billing-serial" type="checkbox" checked />
-              </label>
-              <p class="muted small" style="margin:4px 0 0;">Prints 1, 2, 3… in the leftmost item column and continues the count on continuation pages. Turn it off if your PDF already prints its own numbering.</p>
-              <div class="billing-actions">
-                <button class="btn btn--small" type="button" id="billing-mode-table">Place table origin (top-left)</button>
+              <div class="billing-summary" id="billing-table-summary">
+                <div>X position <span id="billing-table-x">—</span></div>
+                <div>Y position <span id="billing-table-y">—</span></div>
+                <div>Right edge <span id="billing-table-right">—</span></div>
+                <div>Table height <span id="billing-table-height">—</span></div>
               </div>
+              <div class="table-width-bar" id="billing-table-width-bar">
+                <div class="table-width-used" id="billing-table-width-used"></div>
+              </div>
+              <p class="muted small" id="billing-table-width-text">Place the table to see its width.</p>
               <p class="muted small" id="billing-table-info">No item table placed.</p>
+              <p class="muted small" style="margin:4px 0 0;">Row height must hold the wrapped item text: 22 pt fits two 9 pt lines, 16 pt fits one.</p>
+
+              <hr style="margin:16px 0; border-color: var(--border);" />
+
+              <h3 class="h2" style="font-size:16px;">Step 2 · ITEM TABLE → COLUMNS</h3>
+              <p class="muted small" style="margin:0 0 8px;">
+                Build the table one column at a time. Each column prints one data field in the order shown;
+                widths and gaps are PDF points, so the sample invoice matches this preview exactly.
+                Your PDF's printed headings are never changed or covered.
+              </p>
+
+              <p class="muted small" id="billing-columns-empty">No columns added yet.</p>
+              <div id="billing-column-config-list"></div>
+              <p class="billing-note" id="billing-column-warning" hidden></p>
+
+              <div class="billing-actions" style="margin-top:12px;">
+                <button class="btn btn--small" type="button" id="billing-add-column">+ Add Column</button>
+                <button class="btn btn--small btn--ghost" type="button" id="billing-reset-columns">Distribute widths evenly</button>
+              </div>
+              <div class="billing-grid" style="margin-top:10px;">
+                <label><span>Gap after every column (pt)</span><input id="billing-column-gap" type="number" min="0" max="200" step="1" value="4" /></label>
+              </div>
 
               <h3 class="h2" style="font-size:16px;">Activation</h3>
               <div class="billing-actions">
