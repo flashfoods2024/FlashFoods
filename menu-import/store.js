@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+
 /**
  * In-memory staging store for menu import sessions.
  *
@@ -42,4 +44,34 @@ export function updateSession(id, patch) {
 
 export function removeSession(id) {
   sessions.delete(id);
+}
+
+/**
+ * Discard every staged import that belongs to one shop.
+ *
+ * Staged imports are not database records, but they can contain a temporary
+ * upload and a server-side preview which could otherwise be confirmed after a
+ * menu reset. Remove the session before attempting file cleanup so a cleanup
+ * failure cannot leave an import available for confirmation.
+ */
+export async function discardSessionsForShop(shopId) {
+  const targetShopId = String(shopId || "");
+  let discarded = 0;
+  const errors = [];
+
+  for (const [id, session] of sessions.entries()) {
+    if (String(session?.shopId || "") !== targetShopId) continue;
+
+    sessions.delete(id);
+    discarded += 1;
+
+    if (!session?.filePath) continue;
+    try {
+      await fs.unlink(session.filePath);
+    } catch (error) {
+      if (error?.code !== "ENOENT") errors.push(error?.code || "UNKNOWN");
+    }
+  }
+
+  return { discarded, errors };
 }

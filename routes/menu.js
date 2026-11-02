@@ -4,6 +4,7 @@ import { MenuItem } from "../models/MenuItem.js";
 import { Shop } from "../models/Shop.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireVendor, requireVendorShop } from "../middleware/auth.js";
+import { menuMutationLock } from "../utils/menu-reset.js";
 
 export const menuRouter = express.Router();
 
@@ -13,6 +14,7 @@ menuRouter.patch(
   requireAuth,
   requireVendor,
   requireVendorShop,
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {

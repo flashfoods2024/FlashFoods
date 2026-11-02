@@ -20,6 +20,7 @@ import { computeParcelTotals } from "../utils/order-math.js";
 import { validateOperatingHours } from "../utils/shop-hours.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
+import { menuMutationLock, resetVendorMenu } from "../utils/menu-reset.js";
 import {
   formatOrderStatus,
   normalizeQuery,
@@ -50,6 +51,37 @@ function safeSlug(value) {
 
 function escapeRegExp(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function wantsJson(req) {
+  return req.accepts(["json", "html"]) === "json";
+}
+
+function menuResetPath(req) {
+  return `/admin/vendors/${req.params.vendorId}/menu`;
+}
+
+function sendMenuResetResult(req, res, { status = 200, ok, message, details } = {}) {
+  if (wantsJson(req)) {
+    return res.status(status).json({
+      ok: Boolean(ok),
+      ...(message ? { message } : {}),
+      ...(!ok && message ? { error: message } : {}),
+      ...(details ? { details } : {}),
+    });
+  }
+
+  req.flash(ok ? "success" : "error", message);
+  return res.redirect(menuResetPath(req));
+}
+
+function validateMenuResetVendorId(req, res, next) {
+  if (mongoose.isValidObjectId(req.params.vendorId)) return next();
+  return sendMenuResetResult(req, res, {
+    status: 400,
+    ok: false,
+    message: "Invalid vendor id.",
+  });
 }
 
 function formatMoney(value) {
@@ -1394,11 +1426,68 @@ adminRouter.get(
 );
 
 adminRouter.post(
+  "/vendors/:vendorId/menu/reset",
+  validateMenuResetVendorId,
+  resolveAdminVendorShop,
+  menuMutationLock,
+  async (req, res) => {
+    const confirmation =
+      typeof req.body?.confirmation === "string"
+        ? req.body.confirmation.trim()
+        : "";
+    if (confirmation !== "RESET") {
+      return sendMenuResetResult(req, res, {
+        status: 400,
+        ok: false,
+        message: "Type RESET to confirm the menu reset.",
+      });
+    }
+
+    try {
+      const result = await resetVendorMenu({ shopId: req.vendorShopId });
+      if (!result.ok) {
+        return sendMenuResetResult(req, res, {
+          status: 400,
+          ok: false,
+          message: "The selected vendor menu could not be reset.",
+        });
+      }
+
+      if (result.importCleanupErrors.length) {
+        console.warn(
+          `[admin] menu reset temporary-file cleanup incomplete shop=${req.vendorShopIdStr} codes=${result.importCleanupErrors.join(",")}`,
+        );
+      }
+      console.info(
+        `[admin] menu reset admin=${req.user?._id || "unknown"} vendor=${req.targetVendor?._id || "unknown"} shop=${req.vendorShopIdStr} removed=${result.deletedMenuItems} stagedImports=${result.discardedImports}`,
+      );
+
+      return sendMenuResetResult(req, res, {
+        ok: true,
+        message: `Menu reset successfully. ${result.deletedMenuItems} menu item(s) removed.`,
+        details: {
+          deletedMenuItems: result.deletedMenuItems,
+          discardedImports: result.discardedImports,
+        },
+      });
+    } catch (error) {
+      console.error(`[admin] menu reset failed shop=${req.vendorShopIdStr}:`, error?.message || error);
+      return sendMenuResetResult(req, res, {
+        status: 500,
+        ok: false,
+        message: "The menu could not be reset. Please try again.",
+      });
+    }
+  },
+);
+
+adminRouter.post(
   "/vendors/:vendorId/menu",
   resolveAdminVendorShop,
   handleAdminMenuImageUpload(
     (req) => `/admin/vendors/${req.params.vendorId}/menu`,
   ),
+  menuMutationLock,
   async (req, res) => {
     const shop = await Shop.findById(req.vendorShopId).lean();
     if (!shop || shop.isActive === false) {
@@ -1441,6 +1530,7 @@ adminRouter.patch(
   handleAdminMenuImageUpload(
     (req) => `/admin/vendors/${req.params.vendorId}/menu`,
   ),
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {
@@ -1501,6 +1591,7 @@ adminRouter.patch(
 adminRouter.delete(
   "/vendors/:vendorId/menu/:id",
   resolveAdminVendorShop,
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {
@@ -1528,6 +1619,7 @@ adminRouter.delete(
 adminRouter.patch(
   "/vendors/:vendorId/menu/:id/toggle",
   resolveAdminVendorShop,
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {
@@ -1767,6 +1859,7 @@ adminRouter.post(
 adminRouter.post(
   "/vendors/:vendorId/menu/import/confirm",
   resolveAdminVendorShop,
+  menuMutationLock,
   async (req, res) => {
     try {
       const { importId } = req.body;

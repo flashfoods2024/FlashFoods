@@ -2,9 +2,9 @@
 <%- include("../partials/layout-start", { activeSection }) %>
 
 <%# Admin context banner showing which vendor's menu is being edited %>
-<div class="card" style="border-left: 4px solid var(--c-primary, #4361ee);">
+<div class="card menu-context-card" style="border-left: 4px solid var(--c-primary, #4361ee);">
   <div class="row row--split" style="align-items: center;">
-    <div>
+    <div class="menu-context__identity">
       <p style="margin: 0; font-weight: 600;">
         Editing menu for: <%= vendor.name %>
       </p>
@@ -12,9 +12,55 @@
         <%= vendor.email %> &middot; <%= shop.name || "Unassigned shop" %>
       </p>
     </div>
-    <div class="row" style="gap: 8px;">
+    <div class="row menu-context__actions" style="gap: 8px;">
       <a class="btn btn--small" href="/admin/vendors/<%= vendor._id %>/menu/import">Import Menu</a>
+      <button
+        class="btn btn--small btn--danger menu-reset-trigger"
+        type="button"
+        data-menu-reset-trigger
+        aria-haspopup="dialog"
+        aria-controls="menu-reset-modal"
+      >Reset Menu</button>
       <a class="btn btn--small btn--outline" href="/admin/menus">&larr; Back to Manage Menus</a>
+    </div>
+  </div>
+  <p class="menu-reset-feedback" data-menu-reset-feedback role="status" hidden></p>
+</div>
+
+<div class="menu-reset-modal" id="menu-reset-modal" data-menu-reset-modal hidden>
+  <div class="menu-reset-modal__backdrop" data-menu-reset-cancel></div>
+  <div
+    class="menu-reset-modal__panel"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="menu-reset-title"
+  >
+    <h2 class="h2" id="menu-reset-title" style="margin-top: 0;">Reset Menu?</h2>
+    <p style="margin-top: 0;">
+      You are about to permanently remove the entire menu for
+      <strong><%= vendor.name %></strong>.
+    </p>
+    <p class="muted small">
+      All menu items, their categories, variants, and staged menu-import data will be removed.
+      Existing orders, payments, invoices, refunds, vendor and student accounts, shop status,
+      operating hours, parcel packaging settings, inventory records, and uploaded menu images
+      will remain untouched.
+    </p>
+    <label class="menu-reset-modal__label">
+      <span>Type <strong>RESET</strong> to confirm</span>
+      <input
+        type="text"
+        data-menu-reset-input
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        aria-describedby="menu-reset-error"
+      />
+    </label>
+    <p class="menu-reset-modal__error" id="menu-reset-error" data-menu-reset-error role="alert" hidden></p>
+    <div class="row menu-reset-modal__actions">
+      <button class="btn btn--ghost" type="button" data-menu-reset-cancel>Cancel</button>
+      <button class="btn btn--danger" type="button" data-menu-reset-confirm disabled>Yes, Reset Menu</button>
     </div>
   </div>
 </div>
@@ -28,6 +74,173 @@
   shopToggleAction: "/admin/vendors/" + vendor._id + "/shop/toggle",
   parcelChargeAction: "/admin/vendors/" + vendor._id + "/parcel-charge",
 }) %>
+
+<style>
+.menu-context__identity { min-width: 0; }
+.menu-context__actions { justify-content: flex-end; }
+.menu-reset-feedback {
+  margin: 12px 0 0;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 700;
+}
+.menu-reset-modal[hidden] { display: none !important; }
+.menu-reset-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.menu-reset-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(28, 20, 12, 0.55);
+}
+.menu-reset-modal__panel {
+  position: relative;
+  width: min(500px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--border, #e5d5c8);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+.menu-reset-modal__label { display: block; margin-top: 10px; }
+.menu-reset-modal__label input { width: 100%; margin-top: 6px; }
+.menu-reset-modal__error {
+  margin: 8px 0 0;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 700;
+}
+.menu-reset-modal__actions { justify-content: flex-end; margin-top: 14px; }
+.menu-reset-trigger:active:not(:disabled),
+.menu-reset-modal .btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+.menu-reset-trigger:disabled,
+.menu-reset-modal .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .menu-context__actions { flex-direction: column; align-items: stretch; }
+  .menu-context__actions .btn { width: 100%; min-height: 44px; }
+}
+
+@media (max-width: 520px) {
+  .menu-reset-modal__actions { flex-direction: column; align-items: stretch; }
+  .menu-reset-modal__actions .btn { width: 100%; min-height: 44px; }
+}
+</style>
+
+<script>
+(function () {
+  var trigger = document.querySelector("[data-menu-reset-trigger]");
+  var modal = document.querySelector("[data-menu-reset-modal]");
+  if (!trigger || !modal) return;
+
+  var resetUrl = <%- JSON.stringify("/admin/vendors/" + vendor._id + "/menu/reset") %>;
+  var input = modal.querySelector("[data-menu-reset-input]");
+  var confirmButton = modal.querySelector("[data-menu-reset-confirm]");
+  var cancelButtons = modal.querySelectorAll("[data-menu-reset-cancel]");
+  var error = modal.querySelector("[data-menu-reset-error]");
+  var feedback = document.querySelector("[data-menu-reset-feedback]");
+  var menuSection = document.querySelector("[data-menu-items-section]");
+  var busy = false;
+  var lastFocused = trigger;
+
+  function confirmed() {
+    return String(input.value || "").trim().toUpperCase() === "RESET";
+  }
+
+  function setBusy(value) {
+    busy = value;
+    trigger.disabled = value;
+    input.disabled = value;
+    confirmButton.disabled = value || !confirmed();
+    confirmButton.textContent = value ? "Resetting\u2026" : "Yes, Reset Menu";
+    cancelButtons.forEach(function (button) { button.disabled = value; });
+    if (value) confirmButton.setAttribute("aria-busy", "true");
+    else confirmButton.removeAttribute("aria-busy");
+  }
+
+  function openModal() {
+    if (busy) return;
+    lastFocused = document.activeElement || trigger;
+    input.value = "";
+    error.textContent = "";
+    error.hidden = true;
+    confirmButton.disabled = true;
+    modal.hidden = false;
+    input.focus();
+  }
+
+  function closeModal() {
+    if (busy) return;
+    modal.hidden = true;
+    if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+  }
+
+  trigger.addEventListener("click", openModal);
+  input.addEventListener("input", function () {
+    confirmButton.disabled = busy || !confirmed();
+    error.hidden = true;
+  });
+  input.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !confirmButton.disabled) confirmButton.click();
+  });
+  cancelButtons.forEach(function (button) { button.addEventListener("click", closeModal); });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  confirmButton.addEventListener("click", async function () {
+    if (busy || !confirmed()) return;
+    error.hidden = true;
+    setBusy(true);
+    try {
+      var response = await fetch(resetUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ confirmation: "RESET" }),
+      });
+      var body = await response.json().catch(function () { return {}; });
+      if (!response.ok || !body.ok) {
+        throw new Error(body && (body.error || body.message) ? (body.error || body.message) : "Could not reset the menu.");
+      }
+
+      modal.hidden = true;
+      if (menuSection) {
+        menuSection.innerHTML = '<div class="card"><p class="muted">No menu items yet.</p></div>';
+      }
+      if (feedback) {
+        feedback.textContent = body.message || "Menu reset successfully.";
+        feedback.hidden = false;
+      }
+      setBusy(false);
+      if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+    } catch (requestError) {
+      error.textContent = requestError && requestError.message ? requestError.message : "Could not reset the menu.";
+      error.hidden = false;
+      setBusy(false);
+      input.focus();
+    }
+  });
+})();
+</script>
 
 <%- include("../partials/layout-end") %>
 <%- include("../../partials/footer") %>

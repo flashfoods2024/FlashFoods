@@ -31,6 +31,7 @@ import { validateDiscountSettings } from "../utils/discount.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
 import { cancelOrderPaid } from "../utils/order-cancel.js";
 import { adjustOrderPaid } from "../utils/order-adjust.js";
+import { menuMutationLock } from "../utils/menu-reset.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 
@@ -382,6 +383,7 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   handleMenuImageUpload,
+  menuMutationLock,
   async (req, res) => {
     const shop = await Shop.findById(req.vendorShopId).lean();
     if (!shop || shop.isActive === false) {
@@ -425,6 +427,7 @@ vendorRouter.patch(
   requireVendor,
   requireVendorShop,
   handleMenuImageUpload,
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {
@@ -489,6 +492,7 @@ vendorRouter.delete(
   requireAuth,
   requireVendor,
   requireVendorShop,
+  menuMutationLock,
   async (req, res) => {
     const activeShop = await Shop.findById(req.vendorShopId).lean();
     if (!activeShop || activeShop.isActive === false) {
