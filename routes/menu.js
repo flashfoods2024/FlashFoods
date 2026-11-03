@@ -5,6 +5,8 @@ import { Shop } from "../models/Shop.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireVendor, requireVendorShop } from "../middleware/auth.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
+import { applyEffectiveAvailability, getManualAvailability, serializeMenuItem } from "../utils/inventory.js";
+import { emitMenuAvailability } from "../socket/index.js";
 
 export const menuRouter = express.Router();
 
@@ -31,16 +33,14 @@ menuRouter.patch(
       return res.status(404).json({ error: "Menu item not found." });
     }
 
-    item.available = !item.available;
+    item.manualAvailable = !getManualAvailability(item);
+    applyEffectiveAvailability(item);
     await item.save();
 
+    const serialized = serializeMenuItem(item);
+    emitMenuAvailability(req.vendorShopId, [serialized]);
     return res.json({
-      item: {
-        _id: String(item._id),
-        name: item.name,
-        price: item.price,
-        available: item.available,
-      },
+      item: serialized,
     });
   }
 );

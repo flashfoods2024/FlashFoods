@@ -1,0 +1,86 @@
+# Reference — Notifications (Socket.IO + FCM + PWA)
+
+> Verified 2026-11-04 against `socket/index.js`, `utils/notification-dispatch.js`,
+> `routes/api/fcm.js`, `public/js/{notification-manager,firebase-client,update-manager}.js`,
+> `public/sw.template.js`.
+
+## 1. Two channels
+
+| Channel | Audience | Purpose |
+|---|---|---|
+| Socket.IO | vendor browser session | live pending-order count + ringing |
+| Socket.IO | student menu page | live item availability after a vendor stock/availability change |
+| FCM | vendor and student devices | push when the browser is closed/backgrounded |
+
+Students receive FCM only on `ready_for_pickup`; menu availability is Socket.IO only.
+
+## 2. Socket.IO
+
+- `initSocket(server)` is called after `listen`.
+- Client emits `vendor:join(shopId)`; server joins room `shop:<shopId>` and immediately
+  emits `pending-count`.
+- `countPendingOrders(shopId)` = orders with `status: "paid"`.
+- `emitPendingCount(shopId)` broadcasts the new count.
+- Emit sites: `routes/orders.js` (4), `routes/vendor.js` (3), `routes/webhooks.js` (1).
+  Any new code path that moves an order into or out of `paid` must call it.
+- Client emits `menu:join(shopId)`; server joins room `menu:<shopId>` and emits a
+  `menu:availability` snapshot of every item to that socket only (this is the reconnect
+   resync). `emitMenuAvailability(shopId, items)` broadcasts after a vendor/admin inventory or
+   availability change and after a confirmed-order direct stock deduction/restoration;
+   `emitMenuSnapshot(shopId)` remains available for full resyncs after background work.
+- Payload: `[{ id, available, outOfStock, quantity }]`, where `quantity` is the current
+  configured `inventoryStock` count (`null` when inventory tracking is off), never stock
+  minus a historical reservation counter.
+- **No authentication**: any client can join a shop room. Known gap; do not assume privacy.
+
+## 3. Client behaviour
+
+`public/js/notification-manager.js` connects, joins the vendor room, listens for
+`pending-count`, updates the tab title and plays `/audio/ringing_sound.mp3` while the count
+is > 0. It is loaded globally by `views/partials/header.ejs`; it must remain harmless on
+pages without a vendor shop.
+
+`views/shops/menu.ejs` connects as a student menu viewer, joins `menu:join(shopId)` and
+re-renders the availability badge, sellable count and Add-to-Cart control on
+`menu:availability`. It never trusts the payload for checkout; the server revalidates.
+
+## 4. FCM
+
+| Notification | Trigger | Target |
+|---|---|---|
+| New order | order becomes `paid` (`dispatchNewOrderNotification`) | vendor tokens for that shop |
+| Order ready | atomic `accepted → ready_for_pickup` (`dispatchOrderReadyNotification`) | the order's student tokens |
+
+- Payloads are data+notification, tagged per order id, deep-link to the order page.
+- Never broadcast to all tokens; always scope by vendor/shop or student.
+- `FcmToken`: `vendorId` xor `customerId`, unique `token`, `lastSeenAt`, `failCount`,
+  90-day TTL index. Tokens are pruned after 3 consecutive permanent failures and 60 days
+  unseen (`pruneStaleTokens`, scheduled at boot and every 24 h).
+- `POST /api/fcm/register` / `unregister` (vendor), `POST /api/fcm/student/register` /
+  `unregister` (student). A token already bound to another owner is rejected (409).
+
+## 5. Service worker and PWA
+
+- `public/sw.template.js` → `public/sw.js` via `build-scripts/generate-version.js`
+  (build/version id injected); `GET /sw.js` in `server.js` injects Firebase config.
+- Background messages: `showNotification`; `notificationclick` focuses an existing client
+  or opens the target URL.
+- Asset caching: navigation and CSS are network-first; static assets are cached.
+  Do not switch navigation to cache-first without a measured reason.
+- `public/js/update-manager.js` registers the SW, detects a waiting worker, shows
+  `views/partials/update-banner.ejs`, and reloads on `SKIP_WAITING` acceptance.
+
+## 6. Adding a notification safely
+
+1. Identify the exact state transition; use the existing atomic update as the trigger.
+2. Dispatch **after** the write succeeds, and never let a push failure fail the request.
+3. Scope tokens (vendor/shop or student) — no broadcast.
+4. Reuse `buildNewOrderNotification` / `buildOrderReadyNotification` shapes.
+5. Add a unit test with a mocked messaging client; no live FCM calls in tests.
+
+## 7. Env / configuration
+
+Firebase admin credentials are configured via environment variables/service account
+(names in `.AI/Reference/Operations.md`); the web config is injected into the SW and
+`res.locals.firebaseConfig`. When FCM is not configured the app must degrade silently
+(no crash, no blocking).

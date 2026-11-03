@@ -48,6 +48,82 @@
 <%- include("../partials/menu-table", { mode: "student", items: menuItems, shop: shop }) %>
 <% } %>
 
+<% if (currentUser && currentUser.role === 'student') { %>
+<script>
+(function () {
+  if (!window.io) return;
+  var shopId = "<%= shop._id %>";
+  var shopSlug = "<%= shop.slug %>";
+  var orderingOpen = <%= availability.available ? "true" : "false" %>;
+
+  function ghost(text) {
+    var span = document.createElement("span");
+    span.className = "action-btn action-btn--ghost";
+    span.style.cursor = "default";
+    span.textContent = text;
+    return span;
+  }
+
+  function addToCartForm(itemId) {
+    var form = document.createElement("form");
+    form.method = "post";
+    form.action = "/cart/add";
+    form.style.display = "inline";
+    [["menuItemId", itemId], ["redirect", "/shops/" + shopSlug], ["quantity", "1"]].forEach(function (pair) {
+      var input = document.createElement("input");
+      input.type = "hidden";
+      input.name = pair[0];
+      input.value = pair[1];
+      form.appendChild(input);
+    });
+    var button = document.createElement("button");
+    button.type = "submit";
+    button.className = "action-btn action-btn--primary portal-btn";
+    button.textContent = "Add to Cart";
+    form.appendChild(button);
+    return form;
+  }
+
+  function renderAvailability(update) {
+    var row = document.querySelector('tr[data-item-id="' + update.id + '"]');
+    if (!row) return;
+    row.setAttribute("data-available", update.available ? "true" : "false");
+
+    var badge = row.querySelector("[data-availability-badge]");
+    if (badge) {
+      var ok = update.available && !update.outOfStock;
+      badge.className = "avail-badge avail-badge--" + (ok ? "yes" : "no") + " portal-pill" + (ok ? " portal-pill--ok" : "");
+      badge.textContent = update.outOfStock ? "Out of Stock" : (update.available ? "Available" : "Unavailable");
+    }
+
+    var left = row.querySelector("[data-stock-left]");
+    if (left) {
+      var showLeft = update.quantity != null && !update.outOfStock;
+      left.textContent = showLeft ? update.quantity + " left" : "";
+      left.hidden = !showLeft;
+    }
+
+    var cell = row.querySelector("[data-availability-action]");
+    if (!cell) return;
+    cell.textContent = "";
+    if (!orderingOpen) cell.appendChild(ghost("Closed"));
+    else if (update.outOfStock) cell.appendChild(ghost("Out of Stock"));
+    else if (!update.available) cell.appendChild(ghost("Unavailable"));
+    else cell.appendChild(addToCartForm(update.id));
+  }
+
+  var socket = io();
+  window.__menuSocket = socket;
+  socket.on("connect", function () {
+    socket.emit("menu:join", shopId);
+  });
+  socket.on("menu:availability", function (updates) {
+    (updates || []).forEach(renderAvailability);
+  });
+})();
+</script>
+<% } %>
+
 <%- include("../partials/student-bottomnav") %>
 </div>
 

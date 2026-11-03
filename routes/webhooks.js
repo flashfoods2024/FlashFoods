@@ -3,11 +3,13 @@ import { Order } from "../models/Order.js";
 import { Shop } from "../models/Shop.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { resolveWebhookSecret } from "../config/razorpay.js";
+import { createRazorpayFromShop } from "../config/razorpay.js";
 import { emitPendingCount } from "../socket/index.js";
 import { dispatchNewOrderNotification } from "../utils/notification-dispatch.js";
 import { verifyRazorpayWebhook } from "../utils/webhook-signature.js";
 import { toPaise } from "../utils/money.js";
 import { releaseSlot } from "../utils/pickup-slots.js";
+import { InventoryError, confirmOrderWithInventory } from "../utils/inventory.js";
 
 export const webhooksRouter = express.Router();
 
@@ -17,7 +19,8 @@ export const webhooksRouter = express.Router();
 // that req.body is the exact raw bytes Razorpay signed. Parsing as JSON first
 // would change the bytes and break signature verification.
 //
-// We always respond 200 once the signature is valid so Razorpay stops retrying;
+// We respond 200 after successful processing so Razorpay stops retrying;
+// transient processing failures return 500 and remain safe to retry because
 // processing is idempotent via the x-razorpay-event-id header.
 webhooksRouter.post(
   "/webhooks/razorpay",
@@ -109,43 +112,72 @@ webhooksRouter.post(
       const eventType = event?.event;
 
       if (eventType === "payment.captured") {
-        // Idempotency is part of the atomic claim itself: the
-        // `webhookEventId: { $ne: eventId }` precondition means two
-        // concurrent deliveries of the same event cannot both win, so
-        // notifications and pending counts fire exactly once. Money is
-        // already protected by the `status: "pending_payment"` precondition.
-        const updated = await Order.findOneAndUpdate(
-          {
-            razorpayOrderId,
-            status: "pending_payment",
-            webhookEventId: { $ne: eventId },
-          },
-          {
-            $set: {
-              status: "paid",
+        let confirmation;
+        try {
+          confirmation = await confirmOrderWithInventory({
+            orderId: order._id,
+            shopId: order.shop,
+            orderUpdate: {
               paymentNote: razorpayPaymentId,
               transactionId: razorpayPaymentId,
               razorpayPaymentId,
               webhookEventId: eventId,
               amountChargedPaise: toPaise(order.total),
             },
-          },
-          { new: true }
-        );
-
-        if (updated) {
-          emitPendingCount(order.shop);
-          dispatchNewOrderNotification(updated);
-        } else {
-          // Either already advanced by /verify-payment, or a duplicate
-          // delivery that lost the claim. Record the event id either way so
-          // repeat deliveries are recognised as duplicates.
-          if (eventId) {
-            await Order.updateOne(
-              { razorpayOrderId },
-              { $set: { webhookEventId: eventId } }
-            );
+          });
+        } catch (error) {
+          if (!(error instanceof InventoryError)) throw error;
+          const failedOrder = await Order.findOneAndUpdate(
+            { _id: order._id, status: "pending_payment" },
+            {
+              $set: {
+                status: "cancelled",
+                paymentNote: "inventory_unavailable",
+                razorpayPaymentId,
+                transactionId: razorpayPaymentId,
+                webhookEventId: eventId,
+                amountChargedPaise: toPaise(order.total),
+                refundStatus: "pending",
+              },
+            },
+            { new: true },
+          );
+          if (failedOrder) {
+            try {
+              const { instance } = createRazorpayFromShop(shop);
+              const refund = await instance.payments.refund(razorpayPaymentId, {
+                amount: toPaise(order.total),
+                speed: "normal",
+                notes: { reason: "Inventory unavailable at webhook confirmation" },
+              });
+              await Order.updateOne(
+                { _id: failedOrder._id, refundStatus: "pending" },
+                {
+                  $set: {
+                    refundStatus: "completed",
+                    refundId: String(refund?.id || ""),
+                    refundProcessedAt: new Date(),
+                  },
+                },
+              );
+            } catch (refundError) {
+              console.error("[razorpay-webhook] inventory-failure refund failed:", refundError);
+              await Order.updateOne(
+                { _id: failedOrder._id, refundStatus: "pending" },
+                { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
+              );
+            }
+            await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
           }
+        }
+
+        if (confirmation?.changed) {
+          emitPendingCount(confirmation.order.shop);
+          dispatchNewOrderNotification(confirmation.order);
+        } else if (eventId) {
+          // Record the event on a duplicate/racing order so later retries are
+          // acknowledged without repeating payment side effects.
+          await Order.updateOne({ razorpayOrderId }, { $set: { webhookEventId: eventId } });
         }
       } else if (eventType === "payment.failed") {
         const cancelled = await Order.findOneAndUpdate(
@@ -161,9 +193,14 @@ webhooksRouter.post(
           { new: true }
         );
 
-        // Payment failed — free the slot the order reserved (no-op if none).
-        if (cancelled) {
-          await releaseSlot(cancelled.shop, cancelled.pickupTime);
+        // Payment failed — free only the pickup slot. Pending payments never
+        // hold stock in the direct inventory model.
+        const failedOrder = cancelled || await Order.findOne({
+          razorpayOrderId,
+          status: "cancelled",
+        });
+        if (failedOrder) {
+          await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
         }
 
         if (eventId) {

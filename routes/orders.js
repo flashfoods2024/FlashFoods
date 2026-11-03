@@ -22,6 +22,7 @@ import {
   getAuthToken,
   createPayment,
   getOrderStatus,
+  refundPayment,
 } from "../config/phonepe.js";
 import { emitPendingCount } from "../socket/index.js";
 import { dispatchNewOrderNotification } from "../utils/notification-dispatch.js";
@@ -38,14 +39,22 @@ import {
 } from "../utils/payment-verification.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import { getFile } from "../utils/invoice/storage.js";
+import {
+  InventoryError,
+  createOrderWithInventory,
+  confirmOrderWithInventory,
+  isMenuItemOrderable,
+  cancelPendingPaymentOrder,
+} from "../utils/inventory.js";
 export const ordersRouter = express.Router();
 
 // Build a single order item from a cart line, looking up current MenuItem data.
 // Returns null when the menu item is no longer available.
 async function buildOrderItemFromLine(line) {
   const m = await MenuItem.findById(line.menuItemId).lean();
-  if (!m || !m.available) return null;
-  const q = Math.max(1, Math.min(99, Number(line.quantity) || 1));
+  if (!m || !isMenuItemOrderable(m)) return null;
+  const q = parseOrderQuantity(line.quantity);
+  if (q === null) return null;
   var variantId = line.variantId != null ? Number(line.variantId) : null;
   var variantName = null;
   var variantPrice = null;
@@ -75,16 +84,24 @@ async function buildOrderItemsFromCart(cart, shop, orderType) {
   const menuItems = await MenuItem.find({
     _id: { $in: ids },
     shop: cart.shopId,
-    available: true,
   }).lean();
   const byId = new Map(menuItems.map((m) => [String(m._id), m]));
 
   const orderItems = [];
+  const unavailableItems = [];
+  const invalidQuantityItems = [];
   let foodTotalPaise = 0;
   for (const line of cart.items) {
     const m = byId.get(String(line.menuItemId));
-    if (!m) continue;
-    const q = Math.max(1, Math.min(99, Number(line.quantity) || 1));
+    if (!m || !isMenuItemOrderable(m)) {
+      unavailableItems.push(m?.name || "An item in your cart");
+      continue;
+    }
+    const q = parseOrderQuantity(line.quantity);
+    if (q === null) {
+      invalidQuantityItems.push(m.name);
+      continue;
+    }
     var variantId = line.variantId != null ? Number(line.variantId) : null;
     var variantName = null;
     var variantPrice = null;
@@ -108,6 +125,8 @@ async function buildOrderItemsFromCart(cart, shop, orderType) {
     });
     foodTotalPaise += unitPaise * q;
   }
+  if (unavailableItems.length) return { unavailableItems };
+  if (invalidQuantityItems.length) return { invalidQuantityItems };
   if (!orderItems.length) return null;
   const chargePaise = toPaise(computeParcelCharge(shop, orderType)) || 0;
   // The vendor discount applies to the food subtotal only, never the parcel
@@ -130,11 +149,27 @@ async function buildOrderItemsFromCart(cart, shop, orderType) {
   };
 }
 
+function inventoryBuildError(built) {
+  if (built?.invalidQuantityItems?.length) {
+    return `Invalid quantity for: ${built.invalidQuantityItems.join(", ")}.`;
+  }
+  if (!built?.unavailableItems?.length) return null;
+  return `Unavailable item(s): ${built.unavailableItems.join(", ")}. Please refresh your cart.`;
+}
+
+function inventoryCreateError(error) {
+  if (!(error instanceof InventoryError)) return null;
+  if (error.code === "INVENTORY_UNAVAILABLE") {
+    return error.message || "One or more items are no longer available in the requested quantity.";
+  }
+  return error.message || "Inventory could not be confirmed.";
+}
+
 // Validate that every cart item requiring variant selection has one.
 // Returns an array of item names missing variant selection.
 async function validateCartVariants(cart) {
   const ids = cart.items.map((l) => l.menuItemId);
-  const menuItems = await MenuItem.find({ _id: { $in: ids } }).lean();
+  const menuItems = await MenuItem.find({ _id: { $in: ids }, shop: cart.shopId }).lean();
   const byId = new Map(menuItems.map((m) => [String(m._id), m]));
   var missing = [];
   for (const line of cart.items) {
@@ -157,6 +192,13 @@ function getCart(req) {
   }
   if (!Array.isArray(req.session.cart.items)) req.session.cart.items = [];
   return req.session.cart;
+}
+
+function parseOrderQuantity(value) {
+  const raw = value === undefined || value === null ? "" : String(value).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const quantity = Number(raw);
+  return Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 99 ? quantity : null;
 }
 
 ordersRouter.post(
@@ -202,6 +244,8 @@ ordersRouter.post(
           .status(400)
           .json({ error: "Nothing in your cart is available to order." });
       }
+      const buildError = inventoryBuildError(built);
+      if (buildError) return res.status(409).json({ error: buildError });
       const { orderItems, total, parcelCharge, totalPaise } = built;
 
       const pickupReservation = await reservePickupSlot(shop, pickupTime);
@@ -228,34 +272,48 @@ ordersRouter.post(
         cartShopId: String(cart.shopId),
       });
 
-      const rzpOrder = await instance.orders.create({
-        amount: totalPaise,
-        currency: "INR",
-        receipt: `receipt_${Date.now()}`,
-      });
+      let rzpOrder;
+      try {
+        rzpOrder = await instance.orders.create({
+          amount: totalPaise,
+          currency: "INR",
+          receipt: `receipt_${Date.now()}`,
+        });
+      } catch (gatewayError) {
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        throw gatewayError;
+      }
 
       try {
-        await Order.create({
-          customer: req.session.userId,
-          shop: cart.shopId,
-          items: orderItems,
-          total,
-          orderType: orderType || "dinein",
-          parcelCharge,
-          discountPercent: built.discountPercent || 0,
-          discountAmountPaise: built.discountPaise || 0,
-          pickupTime: pickupReservation.date || null,
-          status: "pending_payment",
-          pickupOtp: generateOtp(),
-          paymentNote: "pending",
-          transactionId: "",
-          razorpayOrderId: rzpOrder.id,
+        await createOrderWithInventory({
+          shopId: cart.shopId,
+          orderItems,
+          orderData: {
+            customer: req.session.userId,
+            shop: cart.shopId,
+            items: orderItems,
+            total,
+            orderType: orderType || "dinein",
+            parcelCharge,
+            discountPercent: built.discountPercent || 0,
+            discountAmountPaise: built.discountPaise || 0,
+            pickupTime: pickupReservation.date || null,
+           status: "pending_payment",
+            pickupOtp: generateOtp(),
+            paymentNote: "pending",
+            transactionId: "",
+            razorpayOrderId: rzpOrder.id,
+          },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
         }
+        const inventoryError = inventoryCreateError(createErr);
+        if (inventoryError) return res.status(409).json({ error: inventoryError });
         throw createErr;
       }
 
@@ -376,26 +434,80 @@ ordersRouter.post(
       // Atomic, idempotent confirmation: the status precondition guarantees a
       // double-submit (or a webhook racing this call) can only mark the order
       // paid once, so side effects never fire twice.
-      const updated = await Order.findOneAndUpdate(
-        { _id: order._id, status: "pending_payment" },
-        {
-          $set: {
-            status: "paid",
+      let confirmation;
+      try {
+        confirmation = await confirmOrderWithInventory({
+          orderId: order._id,
+          shopId: order.shop,
+          orderUpdate: {
             paymentNote: razorpay_payment_id,
             transactionId: razorpay_payment_id,
             razorpayPaymentId: razorpay_payment_id,
             amountChargedPaise: amountVerdict.actualPaise,
           },
-        },
-        { new: true },
-      );
+        });
+      } catch (confirmationError) {
+        if (!(confirmationError instanceof InventoryError)) throw confirmationError;
+
+        // Payment is captured but stock was unavailable. Never create an
+        // oversold paid order; attempt the existing gateway refund path and
+        // leave a durable manual-reconciliation state if it fails.
+        const failedOrder = await Order.findOneAndUpdate(
+          { _id: order._id, status: "pending_payment" },
+          {
+            $set: {
+              status: "cancelled",
+              paymentNote: "inventory_unavailable",
+              transactionId: razorpay_payment_id,
+              razorpayPaymentId: razorpay_payment_id,
+              amountChargedPaise: amountVerdict.actualPaise,
+              refundStatus: "pending",
+            },
+          },
+          { new: true },
+        );
+        if (failedOrder) {
+          try {
+            const refund = await instance.payments.refund(razorpay_payment_id, {
+              amount: amountVerdict.actualPaise,
+              speed: "normal",
+              notes: { reason: "Inventory unavailable at confirmation" },
+            });
+            await Order.updateOne(
+              { _id: failedOrder._id, refundStatus: "pending" },
+              {
+                $set: {
+                  refundStatus: "completed",
+                  refundId: String(refund?.id || ""),
+                  refundProcessedAt: new Date(),
+                },
+              },
+            );
+          } catch (refundError) {
+            console.error("[verify-payment] inventory-failure refund failed:", refundError);
+            await Order.updateOne(
+              { _id: failedOrder._id, refundStatus: "pending" },
+              { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
+            );
+          }
+          await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
+        }
+        req.session.cart = { shopId: null, items: [] };
+        return res.status(409).json({
+          success: false,
+          code: "INVENTORY_UNAVAILABLE",
+          message: "The item sold out before payment confirmation. Your payment is being refunded.",
+        });
+      }
+
+      const updated = confirmation.order;
 
       req.session.cart = {
         shopId: null,
         items: [],
       };
 
-      if (!updated) {
+       if (!confirmation.changed) {
         // Already advanced by a concurrent request or the webhook — ack
         // idempotently without re-firing notifications.
         return res.json({ success: true, orderId: order._id });
@@ -461,6 +573,8 @@ ordersRouter.post(
           .status(400)
           .json({ error: "Nothing in your cart is available to order." });
       }
+      const buildError = inventoryBuildError(built);
+      if (buildError) return res.status(409).json({ error: buildError });
       const { orderItems, total, parcelCharge } = built;
 
       const { merchantKey, salt, baseUrl } = getEasebuzzFromShop(shop);
@@ -482,28 +596,35 @@ ordersRouter.post(
       const firstname = String(user.name || "Customer").slice(0, 60);
       const email = String(user.email || "customer@flashfoods.local");
 
+      let pendingOrder;
       try {
-        await Order.create({
-          customer: req.session.userId,
-          shop: cart.shopId,
-          items: orderItems,
-          total,
-          orderType: orderType || "dinein",
-          parcelCharge,
-          discountPercent: built.discountPercent || 0,
-          discountAmountPaise: built.discountPaise || 0,
-          pickupTime: pickupReservation.date || null,
-          status: "pending_payment",
-          pickupOtp: generateOtp(),
-          paymentNote: "pending",
-          transactionId: "",
-          gatewayTxnId: txnid,
+        pendingOrder = await createOrderWithInventory({
+          shopId: cart.shopId,
+          orderItems,
+          orderData: {
+            customer: req.session.userId,
+            shop: cart.shopId,
+            items: orderItems,
+            total,
+            orderType: orderType || "dinein",
+            parcelCharge,
+            discountPercent: built.discountPercent || 0,
+            discountAmountPaise: built.discountPaise || 0,
+            pickupTime: pickupReservation.date || null,
+            status: "pending_payment",
+            pickupOtp: generateOtp(),
+            paymentNote: "pending",
+            transactionId: "",
+            gatewayTxnId: txnid,
+          },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
         }
+        const inventoryError = inventoryCreateError(createErr);
+        if (inventoryError) return res.status(409).json({ error: inventoryError });
         throw createErr;
       }
 
@@ -531,13 +652,30 @@ ordersRouter.post(
         hash,
       };
 
-      const result = await easebuzzInitiatePayment(params, baseUrl);
+      let result;
+      try {
+        result = await easebuzzInitiatePayment(params, baseUrl);
+      } catch (gatewayError) {
+        await cancelPendingPaymentOrder({ orderId: pendingOrder._id, shopId: cart.shopId }).catch((error) => {
+          console.error("Failed to cancel pending Easebuzz order:", error.message);
+        });
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        throw gatewayError;
+      }
 
       if (!result || Number(result.status) !== 1 || !result.data) {
         console.error(
           "Easebuzz initiateLink rejected:",
           result?.data || result,
         );
+        await cancelPendingPaymentOrder({ orderId: pendingOrder._id, shopId: cart.shopId }).catch((error) => {
+          console.error("Failed to cancel pending Easebuzz order:", error.message);
+        });
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
         return res.status(502).json({
           error:
             typeof result?.data === "string"
@@ -579,22 +717,54 @@ ordersRouter.post("/easebuzz/callback", requireDb, async (req, res) => {
 
     if (order.status === "pending_payment") {
       const success = String(payload.status).toLowerCase() === "success";
-      order.status = success ? "paid" : "cancelled";
-      order.paymentNote = payload.easepayid || payload.status || "easebuzz";
-      order.transactionId = payload.easepayid || "";
       if (success) {
-        // Record the authoritative charged amount in paise for future refunds.
-        // NOTE: Easebuzz amount verification is still outstanding (Stage 0).
-        order.amountChargedPaise = toPaise(order.total);
-      }
-      await order.save();
-
-      if (success) {
-        emitPendingCount(order.shop);
-        dispatchNewOrderNotification(order);
+        try {
+          const confirmation = await confirmOrderWithInventory({
+            orderId: order._id,
+            shopId: order.shop,
+            orderUpdate: {
+              paymentNote: payload.easepayid || payload.status || "easebuzz",
+              transactionId: payload.easepayid || "",
+              amountChargedPaise: toPaise(order.total),
+            },
+          });
+          if (confirmation.changed) {
+            emitPendingCount(confirmation.order.shop);
+            dispatchNewOrderNotification(confirmation.order);
+          }
+        } catch (error) {
+          if (!(error instanceof InventoryError)) throw error;
+          // Easebuzz has no supported refund API in this application. Keep the
+          // order cancelled and explicitly marked for manual payment
+          // reconciliation instead of creating an oversold paid order.
+          const failedOrder = await Order.findOneAndUpdate(
+            { _id: order._id, status: "pending_payment" },
+            {
+              $set: {
+                status: "cancelled",
+                paymentNote: "inventory_unavailable_manual_refund",
+                amountChargedPaise: toPaise(order.total),
+                refundStatus: "failed",
+                refundProcessedAt: new Date(),
+              },
+            },
+            { new: true },
+          );
+          if (failedOrder) await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
+        }
       } else {
-        // Payment did not complete — free the slot the order reserved.
-        await releaseSlot(order.shop, order.pickupTime);
+        const failedOrder = await Order.findOneAndUpdate(
+          { _id: order._id, status: "pending_payment" },
+          {
+            $set: {
+              status: "cancelled",
+              paymentNote: payload.easepayid || payload.status || "easebuzz",
+              transactionId: payload.easepayid || "",
+            },
+          },
+          { new: true },
+        );
+        if (failedOrder) await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
       }
     }
 
@@ -647,6 +817,8 @@ ordersRouter.post(
           .status(400)
           .json({ error: "Nothing in your cart is available to order." });
       }
+      const buildError = inventoryBuildError(built);
+      if (buildError) return res.status(409).json({ error: buildError });
       const { orderItems, total, parcelCharge, totalPaise } = built;
 
       const phonepe = getPhonepeFromShop(shop);
@@ -665,57 +837,92 @@ ordersRouter.post(
       const txnid = new mongoose.Types.ObjectId().toString();
       const origin = `${req.protocol}://${req.get("host")}`;
 
-      const auth = await getAuthToken({
-        clientId: phonepe.clientId,
-        clientSecret: phonepe.clientSecret,
-        clientVersion: phonepe.clientVersion,
-        env: phonepe.env,
-      });
+      let auth;
+      try {
+        auth = await getAuthToken({
+          clientId: phonepe.clientId,
+          clientSecret: phonepe.clientSecret,
+          clientVersion: phonepe.clientVersion,
+          env: phonepe.env,
+        });
+      } catch (authError) {
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        throw authError;
+      }
 
       if (!auth || !auth.access_token) {
         console.error("PhonePe auth rejected:", auth);
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
         return res.status(502).json({
           error: auth?.message || "Failed to authenticate with PhonePe.",
         });
       }
 
+      let pendingOrder;
       try {
-        await Order.create({
-          customer: req.session.userId,
-          shop: cart.shopId,
-          items: orderItems,
-          total,
-          orderType: orderType || "dinein",
-          parcelCharge,
-          discountPercent: built.discountPercent || 0,
-          discountAmountPaise: built.discountPaise || 0,
-          pickupTime: pickupReservation.date || null,
-          status: "pending_payment",
-          pickupOtp: generateOtp(),
-          paymentNote: "pending",
-          transactionId: "",
-          gatewayTxnId: txnid,
+        pendingOrder = await createOrderWithInventory({
+          shopId: cart.shopId,
+          orderItems,
+          orderData: {
+            customer: req.session.userId,
+            shop: cart.shopId,
+            items: orderItems,
+            total,
+            orderType: orderType || "dinein",
+            parcelCharge,
+            discountPercent: built.discountPercent || 0,
+            discountAmountPaise: built.discountPaise || 0,
+            pickupTime: pickupReservation.date || null,
+            status: "pending_payment",
+            pickupOtp: generateOtp(),
+            paymentNote: "pending",
+            transactionId: "",
+            gatewayTxnId: txnid,
+          },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
         }
+        const inventoryError = inventoryCreateError(createErr);
+        if (inventoryError) return res.status(409).json({ error: inventoryError });
         throw createErr;
       }
 
-      const result = await createPayment({
-        accessToken: auth.access_token,
-        merchantTransactionId: txnid,
-        amountPaise: totalPaise,
-        redirectUrl: `${origin}/phonepe/callback?merchantOrderId=${txnid}`,
-        env: phonepe.env,
-      });
+      let result;
+      try {
+        result = await createPayment({
+          accessToken: auth.access_token,
+          merchantTransactionId: txnid,
+          amountPaise: totalPaise,
+          redirectUrl: `${origin}/phonepe/callback?merchantOrderId=${txnid}`,
+          env: phonepe.env,
+        });
+      } catch (paymentError) {
+        await cancelPendingPaymentOrder({ orderId: pendingOrder._id, shopId: cart.shopId }).catch((error) => {
+          console.error("Failed to cancel pending PhonePe order:", error.message);
+        });
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        throw paymentError;
+      }
 
       const redirectUrl = result?.redirectUrl;
 
       if (!redirectUrl) {
         console.error("PhonePe pay rejected:", result?.message || result);
+        await cancelPendingPaymentOrder({ orderId: pendingOrder._id, shopId: cart.shopId }).catch((error) => {
+          console.error("Failed to cancel pending PhonePe order:", error.message);
+        });
+        if (pickupReservation.reserved) {
+          await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
         return res.status(502).json({
           error: result?.message || "PhonePe declined the payment request.",
         });
@@ -801,22 +1008,68 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
       const transactionId =
         statusResult?.paymentDetails?.[0]?.transactionId || "";
 
-      const updated = await Order.findOneAndUpdate(
-        { _id: order._id, status: "pending_payment" },
-        {
-          $set: {
-            status: "paid",
+      let confirmation;
+      try {
+        confirmation = await confirmOrderWithInventory({
+          orderId: order._id,
+          shopId: order.shop,
+          orderUpdate: {
             paymentNote: "paid",
             transactionId,
             amountChargedPaise: amountVerdict.actualPaise,
           },
-        },
-        { new: true },
-      );
+        });
+      } catch (error) {
+        if (!(error instanceof InventoryError)) throw error;
+        const failedOrder = await Order.findOneAndUpdate(
+          { _id: order._id, status: "pending_payment" },
+          {
+            $set: {
+              status: "cancelled",
+              paymentNote: "inventory_unavailable",
+              transactionId,
+              amountChargedPaise: amountVerdict.actualPaise,
+              refundStatus: "pending",
+            },
+          },
+          { new: true },
+        );
+        if (failedOrder) {
+          try {
+            const refund = await refundPayment({
+              accessToken: auth.access_token,
+              merchantOrderId,
+              transactionId,
+              amountPaise: amountVerdict.actualPaise,
+              merchantRefundId: `${merchantOrderId}_inventory_${Date.now()}`,
+              env: phonepe.env,
+            });
+            await Order.updateOne(
+              { _id: failedOrder._id, refundStatus: "pending" },
+              {
+                $set: {
+                  refundStatus: "completed",
+                  refundId: String(refund?.refundId || refund?.data?.refundId || ""),
+                  refundProcessedAt: new Date(),
+                },
+              },
+            );
+          } catch (refundError) {
+            console.error("[phonepe] inventory-failure refund failed:", refundError);
+            await Order.updateOne(
+              { _id: failedOrder._id, refundStatus: "pending" },
+              { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
+            );
+          }
+          await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
+        }
+        req.flash("error", "The item sold out before confirmation; your payment is being refunded.");
+        return res.redirect(`/orders/${order._id}`);
+      }
 
-      if (updated) {
-        emitPendingCount(updated.shop);
-        dispatchNewOrderNotification(updated);
+      if (confirmation.changed) {
+        emitPendingCount(confirmation.order.shop);
+        dispatchNewOrderNotification(confirmation.order);
       }
 
       if (req.session) {
@@ -828,7 +1081,7 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
     }
 
     if (["FAILED", "EXPIRED", "CANCELLED", "REVERSED"].includes(state)) {
-      await Order.findOneAndUpdate(
+      const cancelled = await Order.findOneAndUpdate(
         { _id: order._id, status: "pending_payment" },
         {
           $set: {
@@ -836,9 +1089,13 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
             paymentNote: `phonepe_${state.toLowerCase()}`,
           },
         },
+        { new: true },
       );
-      // Payment did not complete — free the slot the order reserved.
-      await releaseSlot(order.shop, order.pickupTime);
+      const failedOrder = cancelled || await Order.findOne({ _id: order._id, status: "cancelled" });
+      if (failedOrder) {
+        // Payment did not complete — free the slot and inventory reservation.
+        await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
+      }
 
       req.flash(
         "error",
@@ -906,6 +1163,11 @@ ordersRouter.post(
       req.flash("error", "Nothing in your cart is available to order.");
       return res.redirect("/cart");
     }
+    const buildError = inventoryBuildError(built);
+    if (buildError) {
+      req.flash("error", buildError);
+      return res.redirect("/cart");
+    }
     const { orderItems, total, parcelCharge, totalPaise } = built;
 
     const pickupReservation = await reservePickupSlot(shop, req.body.pickupTime);
@@ -916,23 +1178,57 @@ ordersRouter.post(
 
     const pickupOtp = generateOtp();
 
-    const order = await Order.create({
-      customer: req.session.userId,
-      shop: cart.shopId,
-      items: orderItems,
-      total,
-      orderType,
-      parcelCharge,
-      discountPercent: built.discountPercent || 0,
-      discountAmountPaise: built.discountPaise || 0,
-      pickupTime: pickupReservation.date || null,
-      status: "paid",
-      pickupOtp,
-      paymentNote: "mock",
-      transactionId: "mock",
-      amountChargedPaise: totalPaise,
-    });
+    let order;
+    try {
+      order = await createOrderWithInventory({
+        shopId: cart.shopId,
+        orderItems,
+        orderData: {
+          customer: req.session.userId,
+          shop: cart.shopId,
+          items: orderItems,
+          total,
+          orderType,
+          parcelCharge,
+          discountPercent: built.discountPercent || 0,
+          discountAmountPaise: built.discountPaise || 0,
+           pickupTime: pickupReservation.date || null,
+           status: "pending_payment",
+           pickupOtp,
+          paymentNote: "mock",
+          transactionId: "mock",
+          amountChargedPaise: totalPaise,
+        },
+      });
+    } catch (error) {
+      if (pickupReservation.reserved) {
+        await releaseSlot(cart.shopId, pickupReservation.slotStart);
+      }
+      const inventoryError = inventoryCreateError(error);
+      req.flash("error", inventoryError || "Could not place the order. Please try again.");
+      return res.redirect("/cart");
+    }
 
+    let confirmation;
+    try {
+      confirmation = await confirmOrderWithInventory({
+        orderId: order._id,
+        shopId: cart.shopId,
+        orderUpdate: {
+          paymentNote: "mock",
+          transactionId: "mock",
+          amountChargedPaise: totalPaise,
+        },
+      });
+    } catch (error) {
+      if (pickupReservation.reserved) {
+        await releaseSlot(cart.shopId, pickupReservation.slotStart);
+      }
+      const inventoryError = inventoryCreateError(error);
+      req.flash("error", inventoryError || "Could not confirm the order. Please try again.");
+      return res.redirect("/cart");
+    }
+    order = confirmation.order;
     emitPendingCount(cart.shopId);
     dispatchNewOrderNotification(order);
 

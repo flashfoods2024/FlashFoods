@@ -18,6 +18,53 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const inventoryReservationItemSchema = new mongoose.Schema(
+  {
+    menuItem: { type: mongoose.Schema.Types.ObjectId, ref: "MenuItem", required: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
+const inventoryReservationSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["none", "reserved", "releasing", "released", "consuming", "consumed"],
+      default: "none",
+    },
+    items: { type: [inventoryReservationItemSchema], default: [] },
+    reservedAt: { type: Date, default: null },
+    releasedAt: { type: Date, default: null },
+    consumedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+// Direct-stock ledger for confirmed orders. This is the active inventory
+// record; inventoryReservation remains only for historical audit data.
+const inventoryDeductionItemSchema = new mongoose.Schema(
+  {
+    menuItem: { type: mongoose.Schema.Types.ObjectId, ref: "MenuItem", required: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
+const inventoryDeductionSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["none", "deducting", "deducted", "restoring", "restored"],
+      default: "none",
+    },
+    items: { type: [inventoryDeductionItemSchema], default: [] },
+    deductedAt: { type: Date, default: null },
+    restoredAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     customer: {
@@ -109,6 +156,19 @@ const orderSchema = new mongoose.Schema(
     // rather than the mutable `total`.
     amountChargedPaise: { type: Number, default: null },
 
+    // Deprecated reservation snapshot. Historical records remain auditable,
+    // but this field no longer affects stock, availability or orderability.
+    inventoryReservation: {
+      type: inventoryReservationSchema,
+    },
+
+    // Active direct-stock ledger. Confirmation creates the deduction once;
+    // eligible cancellation/adjustment restores it once.
+    inventoryDeduction: {
+      type: inventoryDeductionSchema,
+      default: () => ({ status: "none", items: [] }),
+    },
+
     // Adjustment fields — populated when vendor removes items from a paid/accepted order
     originalTotal: { type: Number },
     updatedTotal: { type: Number },
@@ -125,6 +185,7 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ shop: 1, pickupOtp: 1 });
 orderSchema.index({ shop: 1, status: 1 });
+orderSchema.index({ shop: 1, "inventoryReservation.status": 1 });
 orderSchema.index({ customer: 1, createdAt: -1 });
 
 // Analytics: status-first scan for completed-only aggregates over a date range.

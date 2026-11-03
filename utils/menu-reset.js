@@ -4,6 +4,40 @@ import { discardSessionsForShop } from "../menu-import/store.js";
 
 const menuMutationQueues = new Map();
 
+async function acquireMenuMutationLock(shopId) {
+  const normalizedShopId = String(shopId || "");
+  if (!normalizedShopId) return () => {};
+
+  const previous = menuMutationQueues.get(normalizedShopId) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  menuMutationQueues.set(normalizedShopId, current);
+
+  await previous;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (menuMutationQueues.get(normalizedShopId) === current) {
+      menuMutationQueues.delete(normalizedShopId);
+    }
+    release();
+  };
+}
+
+/** Run a shop-scoped mutation while sharing the menu/reset lock. */
+export async function withMenuMutationLock(shopId, work) {
+  const release = await acquireMenuMutationLock(shopId);
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
 /**
  * Serialize menu mutations for one shop inside this application instance.
  *
@@ -16,31 +50,14 @@ export async function menuMutationLock(req, res, next) {
   const shopId = String(req.vendorShopId || "");
   if (!shopId) return next();
 
-  const previous = menuMutationQueues.get(shopId) || Promise.resolve();
-  let release;
-  const current = new Promise((resolve) => {
-    release = resolve;
-  });
-  menuMutationQueues.set(shopId, current);
-
-  await previous;
-
-  let released = false;
-  const unlock = () => {
-    if (released) return;
-    released = true;
-    if (menuMutationQueues.get(shopId) === current) {
-      menuMutationQueues.delete(shopId);
-    }
-    release();
-  };
+  const unlock = await acquireMenuMutationLock(shopId);
 
   res.once("finish", unlock);
   res.once("close", unlock);
   return next();
 }
 
-function supportsTransactions() {
+export function supportsMongoTransactions() {
   try {
     const topologyType = mongoose.connection.getClient()?.topology?.description?.type;
     return topologyType === "ReplicaSetWithPrimary" || topologyType === "Sharded";
@@ -52,7 +69,7 @@ function supportsTransactions() {
 async function deleteScopedMenuItems(shopId) {
   const filter = { shop: new mongoose.Types.ObjectId(shopId) };
 
-  if (!supportsTransactions()) {
+  if (!supportsMongoTransactions()) {
     // The local/standalone fallback has no second persistent menu collection
     // to leave referentially inconsistent. It is deliberately retryable and
     // idempotent if a transient failure interrupts the server-side delete.
@@ -87,17 +104,19 @@ export async function resetVendorMenu({ shopId } = {}) {
     return { ok: false, reason: "invalid_shop" };
   }
 
-  // This is the only persistent menu collection. Replica-set/sharded
-  // deployments use a transaction; standalone deployments use the scoped,
-  // retryable single-collection fallback above. No second menu entity exists
-  // in the verified schema, so neither path can affect unrelated collections.
-  const deletedMenuItems = await deleteScopedMenuItems(normalizedShopId);
-  const stagedImports = await discardSessionsForShop(normalizedShopId);
+  return withMenuMutationLock(normalizedShopId, async () => {
+    // This is the only persistent menu collection. Replica-set/sharded
+    // deployments use a transaction; standalone deployments use the scoped,
+    // retryable single-collection fallback above. No second menu entity exists
+    // in the verified schema, so neither path can affect unrelated collections.
+    const deletedMenuItems = await deleteScopedMenuItems(normalizedShopId);
+    const stagedImports = await discardSessionsForShop(normalizedShopId);
 
-  return {
-    ok: true,
-    deletedMenuItems,
-    discardedImports: stagedImports.discarded,
-    importCleanupErrors: stagedImports.errors,
-  };
+    return {
+      ok: true,
+      deletedMenuItems,
+      discardedImports: stagedImports.discarded,
+      importCleanupErrors: stagedImports.errors,
+    };
+  });
 }

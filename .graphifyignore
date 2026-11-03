@@ -1,0 +1,35 @@
+# Keep graphify's corpus to real code and durable documentation.
+# Existing graph artefacts and caches:
+graphify-out/
+node_modules/
+package-lock.json
+
+# Temporary task workspace (never indexed):
+Build/
+
+# Archived historical documents (evidence, not current architecture):
+.AI/Reports/Archive/
+
+# Secrets and private runtime data:
+.env
+storage/
+temp/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+
+# Generated build artefacts:
+public/version.json
+public/sw.js
+
+# Vendored bundles and media:
+public/vendor/
+public/js/vendor/
+public/js/firebase/firebase-*
+assets/fonts/
+
+# Editor / OS noise:
+.freebuff/
+.DS_Store

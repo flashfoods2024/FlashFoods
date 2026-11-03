@@ -1,0 +1,163 @@
+# History — Consolidated Record
+
+> **Evidence only. Nothing here is an instruction.** Active behaviour lives in
+> `.AI/Architecture.md`, `.AI/Business Rules.md` and `.AI/Rules.md`. Dated entries record
+> what was done, why, and what was learned. Full originals are in `.AI/Reports/Archive/`.
+
+## 2026-05 → 2026-07 — Foundation and first audits
+
+- Application built as Express + EJS + MongoDB canteen pre-ordering system with
+  Razorpay, then Easebuzz/PhonePe; Socket.IO pending counts; Gemini menu import.
+- **2026-07-15 engineering audit** (`Archive/root-reports/…`, originally `docs/ENGINEERING_AUDIT.md`):
+  dead files (`-b` cookie file, `*.bak`), duplicate variant-resolution and menu-CRUD logic,
+  large route files, no CSRF tokens, in-memory sessions. Several findings were fixed later;
+  the audit text is historical and partly obsolete.
+- **2026-08-06 QA report** (`md/report.md`): 60 failing Playwright tests traced to login
+  selector collisions, stale UI assertions and a service-worker timing flake. It also
+  documented that tests ran against production data — a warning that was not acted on.
+
+## 2026-08-19 — Critical incident: unpaid "paid" orders in production
+
+- Root cause: `POST /orders/checkout` (mock checkout) created orders with
+  `status: "paid"`, `paymentNote: "mock"` and **no payment verification**; it was reachable
+  in production by any authenticated student.
+- Aggravating factors: a single `.env` pointing at the production Atlas cluster and live
+  Razorpay keys; `tests/global-setup.mjs` connecting directly to that database; a
+  Playwright spec using the real `hummusery` shop; `npm run seed` having been run against
+  production; no shop webhook secret configured (webhook path 500s).
+- Evidence: 19 mock orders in production (15 Hummusery, 4 Juice Corner).
+- **Lesson encoded in the system:** test environments must be isolated (in-memory Mongo +
+  seeded fixtures); destructive routes must be environment-gated; never run `npm run seed`
+  or the default Playwright config against shared data.
+- Later mitigation: mock checkout is now gated to the `testing` shop slug (403 otherwise).
+
+## 2026-09-19 — Stage 0 security hardening (PASS)
+
+- Scope: Razorpay-only gateway; auth, refunds, OTP, sessions, order transitions.
+- Fixed: open redirect on `/cart/add` (`safeRedirect()`); webhook dedup race by moving
+  `webhookEventId: { $ne: … }` into the atomic precondition.
+- Verified sound without changes: raw-body constant-time webhook signature with fail-closed
+  secret; gateway re-fetch and exact-paise capture check before `paid`; atomic refund
+  single-flight on `amountChargedPaise`; OTP expiry-before-completion and atomic
+  `ready_for_pickup` precondition; atomic vendor transitions; session anti-fixation.
+- Carried forward (not blockers for Razorpay-only): login rate limiting, Socket.IO auth,
+  MemoryStore sessions, Easebuzz path, analytics-cache dead code.
+
+## 2026-09-20 — Stage 1 features F01–F07 (PASS)
+
+| ID | Feature | Note |
+|---|---|---|
+| F01 | Student profile | approved-field editing only |
+| F02 | Vendor profile + analytics | Today/Week/Month/Custom, shop isolation |
+| F03 | Shop open/close hours | overnight windows, boundary handling |
+| F04 | Pickup slots | atomic capacity (10 concurrent vs 3 → 3 succeed) |
+| F05 | Vendor discounts | server-authoritative, food-only, single rounding |
+| F06 | FCM migration | per-vendor tokens, hijack 409, pruning |
+| F06.5 | Student order-ready push | only on `accepted → ready_for_pickup` |
+| F07 | QR pickup | vendor scans student QR; OTP backup; `completed` terminal |
+
+## 2026-09-24 — QA and regression passes
+
+- QA verdict PASS (68/68 live checks); regression re-check of the QR shop-segment bug,
+  content-negotiation bug and F07 invariants.
+- Known gap recorded: Playwright fixture vendor missing from the DB blocked the shared suite.
+
+## 2026-10-07 — F08 student portal UI standardization (mobile only)
+
+- Applied the Student Home visual language to shops, menu, cart, orders, profile, login,
+  signup at ≤767 px; desktop frozen; new `.portal-*` classes and `student-bottomnav.ejs`.
+- Lesson: keep throwaway browser scripts outside the repo (`nodemon` watches `temp/`).
+
+## 2026-10-29 — Documentation consolidation and cleanup
+
+- `docs/` pruned and rewritten; `TECH_DEBT.md` merged the 2026-07-15 audit; `TESTING.md`
+  rewritten (24 unit files, 13 Playwright specs); `STATUS.md` reduced to a dated snapshot;
+  `SYSTEM_MAP.md` corrected against the real tree; empty `docs/pilot bugs.md` removed.
+- Route/React migration reports merged into `md/MIGRATION_ASSESSMENT.md`; the React/V2
+  migration was assessed and **never executed**.
+- Scratch cleanup (~73 MB) completed; `graphify-out/` was cleared during that cleanup.
+
+## 2026-10-29 — F09 Phase 1 baseline (navigation)
+
+- Measured full-document navigation: 536.6 ms mean click→load; server handling 29.3 ms,
+  EJS render 11.0 ms; navbar blinking fix verified intact (opacity 1 throughout).
+- No persistent shell, DOM navigation controller or fragment response was implemented.
+  Phases 2–6 remain pending and dependency-locked. Plan preserved in
+  `.AI/Reports/Archive/ai/goal.md` and `roadmap.md`.
+
+## 2026-10-30 → 2026-11-01 — Custom billing template system (F10–F16)
+
+- **F10**: `pdf-lib` + `@pdf-lib/fontkit` + local `pdfjs-dist`; Roboto (licence shipped);
+  private `storage/` (gitignored); `InvoiceTemplate`/`Invoice`/`InvoiceCounter`; 10 MB PDF
+  upload with signature/parse/encryption/page gates; PDF.js preview + coordinate mapping;
+  atomic shop-scoped numbering; idempotent issuance on both OTP and QR completion;
+  student/vendor download; default order bill preserved when no template is active.
+- Defects fixed during verification (selection): async `latestVersion()`, right-aligned
+  `maxWidth`, preview invalidated on identical re-save, missing issuance wiring, `NaN`
+  lineHeight, null `#billing-activate` binding, continuation page off-by-one, field-level
+  overflow diagnostics, legacy 24 pt right-margin widths, wrapped text overlapping rows.
+- **F11/F12-era hardening** (same system): named reasons instead of a collapsed
+  `no_active_template`, invoice file verification (size/`%PDF-`/SHA-256), `?download=1`,
+  structured PII-free storage logging, `BILLING_STORAGE_DIR` warnings.
+- **F13 (2026-10-31)**: production symptoms A/B separated; diagnosis tool
+  `scripts/diagnose-production-billing.mjs` added. Production root cause **not proven**
+  (no access). No deploy, no production mutation.
+- **F14**: amount-in-words suffix dedupe and singular/plural, item serial numbers, persisted
+  parcel charge reconciliation on dine-in, tax neutrality audit.
+- **F15**: vendor "Reset Template" — archived revisions, guarded directory sweeps, invoice
+  records and numbers untouched.
+- **F16**: measured header positions (`utils/invoice/header-measure.js`) so generated
+  columns align with the template's static headings.
+- **F17 (2026-11-01)**: investigation of the manual item-table/column builder. Findings
+  documented; implementation not started. **F19**: editor functionality audit, documented.
+
+## 2026-11-03 — Graphify knowledge graph + AI context
+
+- Built with graphify 0.9.86 over a curated corpus (238 files: 209 code, 29 docs); EJS
+  views added semantically because there is no EJS AST extractor.
+- Result: 1,275 nodes · 3,354 links · 68 communities · 98% extracted / 2% inferred ·
+  0 broken links · 15 workflows (A–O) · commit `7ce7d00`.
+- Produced `docs/AI_CONTEXT.md` (2,501 words) and `docs/AI_CONTEXT_INDEX.md` (288 words).
+- **2026-11-03**: repository transformed into the `.AI/` + `Build/` system; the two context
+  documents moved to `.AI/Graphify/`. Graph was **not** rebuilt during that transformation.
+
+## 2026-11-04 — Inventory reservation accounting recovery
+
+- Recovered the uncommitted inventory implementation: reservation snapshots on orders,
+  atomic stock guards, pickup consumption, cancellation/payment/expiry release, vendor
+  autosave and Socket.IO menu availability updates.
+- A read-only audit of the configured remote database found `Badam Milk` with on-hand 2 and
+  reserved 2. Both units belong to one order already marked `completed` with OTP pickup;
+  the order reservation is still `reserved` and has no `consumedAt`. No stale pending-payment
+  or paid holds were found.
+- Root cause: the completed-order path that processed this record did not consume its
+  inventory reservation. The recovered source routes both QR and OTP completion through
+  `completeOrderWithInventory`, which atomically consumes the reservation; the focused
+  inventory suite and full unit suite pass.
+- No remote data was changed. Because the item was edited after completion, reconciliation
+  remains an operator-reviewed plan in `Build/Findings.md`, not an automatic repair.
+
+## 2026-11-04 — Direct-stock inventory migration
+
+- Replaced active reservation accounting with direct `MenuItem.inventoryStock`: configured
+  stock is the current purchasable quantity and legacy `inventoryReserved`/`inventoryReservation`
+  data is retained only for audit.
+- Added the `Order.inventoryDeduction` ledger. Verified payment/mock confirmation atomically
+  deducts stock once; cancellation and paid-order adjustment restore only ledgered quantities;
+  pickup completion no longer changes stock.
+- Pending/failed payments and expiry no longer hold or release inventory. Razorpay and PhonePe
+  attempt refunds when captured payment loses the stock race; Easebuzz is recorded for manual
+  reconciliation because its refund flow is unsupported.
+- Updated the compact vendor menu card, autosave behavior, student availability and Socket.IO
+  snapshots/broadcasts to use direct quantity.
+- No production data was changed. Focused inventory tests pass 22/22 and the full unit suite
+  passes 422/422; final Graphify update is performed once after documentation is complete.
+
+## Lessons that still bind
+
+1. Test isolation is a security control, not hygiene (2026-08-19).
+2. Fail closed on missing webhook secrets and unverifiable payment amounts.
+3. Atomic conditional updates for every status/capacity/refund transition.
+4. Issued invoices are immutable; corrections are new documents.
+5. Do not rebuild what F07/F10–F16 already shipped — extend it.
+6. Documentation drifts faster than code; verify before acting.

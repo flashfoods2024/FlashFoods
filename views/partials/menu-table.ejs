@@ -655,7 +655,8 @@ categories.sort();
       data-status="<%= item.rowStatus %>"
       <% } %>
       <% if (isStudent) { %>
-      data-available="<%= item.available !== false %>"
+      data-item-id="<%= item._id %>"
+      data-available="<%= item.available !== false && !item.outOfStock %>"
       <% } %>
     >
       <% if (isVendor) { %>
@@ -738,22 +739,25 @@ categories.sort();
         <% } %>
       </td>
       <td class="cell--center">
-        <span class="avail-badge avail-badge--<%= item.available !== false ? 'yes' : 'no' %> portal-pill<%= item.available !== false ? ' portal-pill--ok' : '' %>">
-          <%= item.available !== false ? 'Available' : 'Sold Out' %>
+        <span data-availability-badge class="avail-badge avail-badge--<%= item.available !== false && !item.outOfStock ? 'yes' : 'no' %> portal-pill<%= item.available !== false && !item.outOfStock ? ' portal-pill--ok' : '' %>">
+          <%= item.outOfStock ? 'Out of Stock' : (item.available !== false ? 'Available' : 'Unavailable') %>
         </span>
+        <div class="cell--muted small" data-stock-left style="margin-top:4px;" <%= item.inventory && item.inventory.enabled && item.inventory.quantity != null && !item.outOfStock ? '' : 'hidden' %>><%= item.inventory && item.inventory.enabled && item.inventory.quantity != null ? item.inventory.quantity + ' left' : '' %></div>
       </td>
-      <td>
+      <td data-availability-action>
         <% if (currentUser && currentUser.role === 'student') { %>
           <% var orderingOpen = shop && (typeof shop.orderingOpen === 'boolean' ? shop.orderingOpen : shop.isOpen); %>
-          <% if (shop && orderingOpen && item.available !== false) { %>
+          <% if (shop && orderingOpen && item.available !== false && !item.outOfStock) { %>
             <form method="post" action="/cart/add" style="display:inline;">
               <input type="hidden" name="menuItemId" value="<%= item._id %>" />
               <input type="hidden" name="redirect" value="<%= '/shops/' + (typeof shop !== 'undefined' ? shop.slug : '') %>" />
               <input type="hidden" name="quantity" value="1" />
               <button type="submit" class="action-btn action-btn--primary portal-btn">Add to Cart</button>
             </form>
+          <% } else if (item.outOfStock) { %>
+            <span class="action-btn action-btn--ghost" style="cursor:default;">Out of Stock</span>
           <% } else if (item.available === false) { %>
-            <span class="action-btn action-btn--ghost" style="cursor:default;">Sold Out</span>
+            <span class="action-btn action-btn--ghost" style="cursor:default;">Unavailable</span>
           <% } else { %>
             <span class="action-btn action-btn--ghost" style="cursor:default;">Closed</span>
           <% } %>

@@ -9,8 +9,16 @@ import { isShopAvailable } from "../utils/shop-hours.js";
 import { getSlotAvailability } from "../utils/pickup-slots.js";
 import { getShopDiscount, computeDiscountPaise } from "../utils/discount.js";
 import { toPaise, fromPaise } from "../utils/money.js";
+import { decorateMenuItem, isMenuItemOrderable } from "../utils/inventory.js";
 
 export const cartRouter = express.Router();
+
+function parseCartQuantity(value) {
+  const raw = value === undefined || value === null ? "" : String(value).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
 
 function getCart(req) {
   if (!req.session.cart || typeof req.session.cart !== "object") {
@@ -30,6 +38,84 @@ function safeRedirect(value, fallback) {
   return value;
 }
 
+// Authoritative cart state in integer paise. Both the rendered cart and the
+// quantity-stepper JSON response use this, so the browser can never drift from
+// the server's notion of price, stock or totals.
+async function computeCartState(cart) {
+  const shop = cart.shopId ? await Shop.findById(cart.shopId).lean() : null;
+  const ids = cart.items.map((l) => l.menuItemId).filter(Boolean);
+  const items = ids.length
+    ? await MenuItem.find({ _id: { $in: ids }, shop: cart.shopId }).lean()
+    : [];
+  const byId = new Map(items.map((m) => [String(m._id), m]));
+
+  const lines = cart.items
+    .map((line) => {
+      const m = byId.get(String(line.menuItemId));
+      if (!m) return null;
+      const decorated = decorateMenuItem(m);
+      const variantId = line.variantId != null ? line.variantId : null;
+      const variants = decorated.variants || [];
+      const variantMissing = variants.length > 1 && variantId == null;
+      const variantPrice =
+        variantId != null && variants[variantId] ? variants[variantId].price : null;
+      const unitPrice =
+        variantId != null && variants[variantId] ? variants[variantId].price : decorated.price;
+      const unitPaise = variantMissing ? null : toPaise(unitPrice);
+      const quantity = Number(line.quantity) || 0;
+      return {
+        menuItemId: String(decorated._id),
+        name: decorated.name,
+        price: decorated.price,
+        quantity,
+        available: decorated.available,
+        outOfStock: decorated.outOfStock,
+        inventoryEnabled: decorated.inventory.enabled,
+        sellableQuantity: decorated.inventory.quantity,
+        variants,
+        variantId,
+        variantName: line.variantName || null,
+        variantPrice,
+        variantMissing,
+        unitPaise,
+        lineSubtotalPaise: unitPaise == null ? null : unitPaise * quantity,
+        maxQuantity: decorated.inventory.enabled
+          ? Math.min(99, Math.max(0, Number(decorated.inventory.quantity) || 0))
+          : 99,
+      };
+    })
+    .filter(Boolean);
+
+  let subtotalPaise = 0;
+  let allVariantsSelected = true;
+  for (const l of lines) {
+    if (l.variantMissing) allVariantsSelected = false;
+    if (l.lineSubtotalPaise != null) subtotalPaise += l.lineSubtotalPaise;
+  }
+  const discount = getShopDiscount(shop);
+  const discountPaise = computeDiscountPaise(subtotalPaise, discount.percent);
+  const parcelCharge = computeParcelCharge(shop, "parcel");
+  const parcelChargePaise = toPaise(parcelCharge) || 0;
+  const cartOrderable = lines.every(
+    (line) =>
+      line.available &&
+      (!line.inventoryEnabled || Number(line.quantity) <= Number(line.sellableQuantity)),
+  );
+
+  return {
+    shop,
+    lines,
+    subtotalPaise,
+    discount,
+    discountPaise,
+    parcelCharge,
+    parcelChargePaise,
+    totalPaise: subtotalPaise - discountPaise + parcelChargePaise,
+    allVariantsSelected,
+    cartOrderable,
+  };
+}
+
 cartRouter.get(
   "/cart",
   requireDb,
@@ -38,53 +124,27 @@ cartRouter.get(
   async (req, res) => {
     const cart = getCart(req);
     let shop = null;
-    let lines = [];
+    let state = await computeCartState(cart);
 
     if (cart.shopId && cart.items.length) {
-      shop = await Shop.findById(cart.shopId).lean();
+      shop = state.shop;
       if (!shop || shop.isActive === false) {
         req.session.cart = { shopId: null, items: [] };
         req.flash("error", "That canteen is no longer available.");
         return res.redirect("/shops");
       }
-      const ids = cart.items.map((l) => l.menuItemId).filter(Boolean);
-      const items = await MenuItem.find({ _id: { $in: ids } }).lean();
-      const byId = new Map(items.map((m) => [String(m._id), m]));
-      lines = cart.items
-        .map((line) => {
-          const m = byId.get(String(line.menuItemId));
-          if (!m) return null;
-          var variantId = line.variantId != null ? line.variantId : null;
-          var variantName = line.variantName || null;
-          var variantPrice = null;
-          if (variantId != null && m.variants && m.variants[variantId]) {
-            variantPrice = m.variants[variantId].price;
-          }
-          return {
-            menuItemId: String(m._id),
-            name: m.name,
-            price: m.price,
-            quantity: line.quantity,
-            available: m.available,
-            variants: m.variants || [],
-            variantId: variantId,
-            variantName: variantName,
-            variantPrice: variantPrice,
-          };
-        })
-        .filter(Boolean);
     }
 
-    var subtotalPaise = 0;
-    var allVariantsSelected = true;
-    lines.forEach(function(l) {
-      if (l.variantId == null && l.variants.length > 1) {
-        allVariantsSelected = false;
-        return;
-      }
-      const unitPaise = toPaise(l.variantPrice != null ? l.variantPrice : l.price);
-      if (unitPaise !== null) subtotalPaise += unitPaise * l.quantity;
-    });
+    const {
+      lines,
+      subtotalPaise,
+      discount,
+      discountPaise,
+      parcelCharge,
+      parcelChargePaise,
+      allVariantsSelected,
+      cartOrderable,
+    } = state;
     const subtotal = fromPaise(subtotalPaise);
 
     let razorpayKeyId = "";
@@ -95,10 +155,6 @@ cartRouter.get(
         "";
     }
 
-    const parcelCharge = computeParcelCharge(shop, "parcel");
-    const parcelChargePaise = toPaise(parcelCharge) || 0;
-    const discount = getShopDiscount(shop);
-    const discountPaise = computeDiscountPaise(subtotalPaise, discount.percent);
     const slotAvailability = shop ? await getSlotAvailability(shop) : { enabled: false, slots: [] };
 
     return res.render("cart/index", {
@@ -107,10 +163,14 @@ cartRouter.get(
       lines,
       subtotal,
       parcelCharge,
+      subtotalPaise,
+      discountPaise,
+      parcelChargePaise,
       totalParcel: fromPaise(subtotalPaise - discountPaise + parcelChargePaise),
       discountPercent: discount.enabled ? discount.percent : 0,
       discountAmount: fromPaise(discountPaise),
       allVariantsSelected,
+      cartOrderable,
       razorpayKeyId,
       slotAvailability,
     });
@@ -124,15 +184,21 @@ cartRouter.post(
   requireStudent,
   async (req, res) => {
     const { menuItemId, quantity, redirect } = req.body || {};
-    const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
+    const parsedQuantity = parseCartQuantity(quantity);
+    if (parsedQuantity === null || parsedQuantity < 1 || parsedQuantity > 99) {
+      req.flash("error", "Quantity must be a whole number from 1 to 99.");
+      return res.redirect(safeRedirect(redirect, "/shops"));
+    }
+    const qty = parsedQuantity;
 
     if (!menuItemId || !mongoose.isValidObjectId(String(menuItemId))) {
       req.flash("error", "Invalid item.");
       return res.redirect(safeRedirect(redirect, "/shops"));
     }
 
-    const item = await MenuItem.findById(menuItemId).lean();
-    if (!item || !item.available) {
+    const storedItem = await MenuItem.findById(menuItemId).lean();
+    const item = decorateMenuItem(storedItem);
+    if (!item || !isMenuItemOrderable(item)) {
       req.flash("error", "That item is not available.");
       return res.redirect(safeRedirect(redirect, "/shops"));
     }
@@ -175,8 +241,23 @@ cartRouter.post(
     const existing = cart.items.find(
       (l) => String(l.menuItemId) === String(menuItemId),
     );
+    const currentQuantity = existing ? (parseCartQuantity(existing.quantity) ?? 0) : 0;
+    if (currentQuantity + qty > 99) {
+      req.flash("error", "A cart line cannot contain more than 99 items.");
+      return res.redirect(shop ? `/shops/${shop.slug}` : "/shops");
+    }
+    if (
+      item.inventory.enabled &&
+      currentQuantity + qty > Number(item.inventory.quantity)
+    ) {
+      req.flash(
+        "error",
+        `Only ${Number(item.inventory.quantity)} ${item.name} item(s) remain available.`,
+      );
+      return res.redirect(shop ? `/shops/${shop.slug}` : "/shops");
+    }
     if (existing) {
-      existing.quantity = Math.min(99, existing.quantity + qty);
+      existing.quantity = Math.min(99, currentQuantity + qty);
       if (existing.variantId == null) {
         // preserve null; if a variant was selected later, keep it
       }
@@ -216,7 +297,7 @@ cartRouter.post(
     }
 
     // Look up current variant names
-    const item = await MenuItem.findById(menuItemId).lean();
+    const item = await MenuItem.findOne({ _id: menuItemId, shop: cart.shopId }).lean();
     if (!item) {
       return res.status(404).json({ error: "Menu item not found" });
     }
@@ -234,7 +315,7 @@ cartRouter.post(
 
     // Recalculate total
     const ids = cart.items.map((l) => l.menuItemId);
-    const menuItems = await MenuItem.find({ _id: { $in: ids } }).lean();
+    const menuItems = await MenuItem.find({ _id: { $in: ids }, shop: cart.shopId }).lean();
     const byId = new Map(menuItems.map((m) => [String(m._id), m]));
 
     var allVariantsSelected = true;
@@ -288,20 +369,78 @@ cartRouter.post(
   async (req, res) => {
     const { menuItemId, quantity } = req.body || {};
     const cart = getCart(req);
-    const qty = Math.max(0, Math.min(99, Number(quantity) || 0));
+    const wantsJson =
+      String(req.get("Accept") || "").includes("application/json") ||
+      req.get("X-Requested-With") === "XMLHttpRequest";
+
+    const reply = async (status, error) => {
+      if (!wantsJson) {
+        if (error) req.flash("error", error);
+        else req.flash("success", "Cart updated.");
+        return res.redirect("/cart");
+      }
+      const state = cart.shopId
+        ? await computeCartState(cart)
+        : {
+            lines: [],
+            subtotalPaise: 0,
+            discount: { enabled: false, percent: 0 },
+            discountPaise: 0,
+            parcelCharge: 0,
+            parcelChargePaise: 0,
+            totalPaise: 0,
+            allVariantsSelected: true,
+            cartOrderable: true,
+          };
+      const id = String(menuItemId || "");
+      return res.status(status).json({
+        success: !error,
+        ...(error ? { error } : {}),
+        menuItemId: id,
+        removed: !state.lines.some((l) => l.menuItemId === id),
+        empty: cart.items.length === 0,
+        line: state.lines.find((l) => l.menuItemId === id) || null,
+        lines: state.lines,
+        subtotalPaise: state.subtotalPaise,
+        discountPercent: state.discount.enabled ? state.discount.percent : 0,
+        discountPaise: state.discountPaise,
+        parcelChargePaise: state.parcelChargePaise,
+        totalPaise: state.totalPaise,
+        allVariantsSelected: state.allVariantsSelected,
+        cartOrderable: state.cartOrderable,
+      });
+    };
+
+    const qty = parseCartQuantity(quantity);
+    if (qty === null || qty > 99) {
+      return reply(400, "Quantity must be a whole number from 0 to 99.");
+    }
+
     const line = cart.items.find(
       (l) => String(l.menuItemId) === String(menuItemId),
     );
     if (line) {
-      if (qty <= 0)
+      if (qty <= 0) {
         cart.items = cart.items.filter(
           (l) => String(l.menuItemId) !== String(menuItemId),
         );
-      else line.quantity = qty;
+      } else {
+        const item = decorateMenuItem(
+          mongoose.isValidObjectId(String(menuItemId))
+            ? await MenuItem.findOne({ _id: menuItemId, shop: cart.shopId }).lean()
+            : null,
+        );
+        if (!item || !isMenuItemOrderable(item)) {
+          return reply(409, "That item is no longer available.");
+        }
+        if (item.inventory.enabled && qty > Number(item.inventory.quantity)) {
+          return reply(409, `Only ${Number(item.inventory.quantity)} item(s) remain available.`);
+        }
+        line.quantity = qty;
+      }
     }
     if (!cart.items.length) cart.shopId = null;
-    req.flash("success", "Cart updated.");
-    return res.redirect("/cart");
+    return reply(200);
   },
 );
 

@@ -17,7 +17,7 @@ import {
   refundPayment,
 } from "../config/phonepe.js";
 import { formatPickupTime, getPickupUrgency } from "../utils/time.js";
-import { emitPendingCount } from "../socket/index.js";
+import { emitPendingCount, emitMenuAvailability } from "../socket/index.js";
 import { dispatchOrderReadyNotification } from "../utils/notification-dispatch.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { toPaise, fromPaise } from "../utils/money.js";
@@ -34,6 +34,14 @@ import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
+import {
+  completeOrderWithInventory,
+  decorateMenuItem,
+  serializeMenuItem,
+  updateMenuItemInventory,
+  applyEffectiveAvailability,
+  InventoryError,
+} from "../utils/inventory.js";
 
 export const vendorRouter = express.Router();
 
@@ -188,9 +196,9 @@ vendorRouter.get(
       return res.redirect("/");
     }
     if (shop && typeof shop.isOpen !== "boolean") shop.isOpen = true;
-    const menuItems = await MenuItem.find({ shop: req.vendorShopId })
+    const menuItems = (await MenuItem.find({ shop: req.vendorShopId })
       .sort({ name: 1 })
-      .lean();
+      .lean()).map(decorateMenuItem);
     let billingTemplate = { state: "none", issuedCount: 0 };
     try {
       billingTemplate = await getBillingCardState(req.vendorShopId);
@@ -467,22 +475,57 @@ vendorRouter.patch(
     if (req.file?.path) {
       item.image = req.file.path;
     }
+    applyEffectiveAvailability(item);
     await item.save();
 
     return res.json({
       success: true,
       message: "Menu item updated.",
-      item: {
-        _id: String(item._id),
-        name: item.name,
-        description: item.description,
-        category: item.category,
-        price: item.price,
-        image: item.image,
-        available: item.available,
-        variants: item.variants,
-      },
+      item: serializeMenuItem(item),
     });
+  },
+);
+
+vendorRouter.patch(
+  "/vendor/menu/:id/inventory",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      const activeShop = await Shop.findById(req.vendorShopId).lean();
+      if (!activeShop || activeShop.isActive === false) {
+        return res.status(403).json({ error: "This shop is disabled by an admin." });
+      }
+      const item = await updateMenuItemInventory({
+        shopId: req.vendorShopId,
+        itemId: req.params.id,
+        enabled: req.body?.enabled,
+        quantity: req.body?.quantity,
+      });
+      emitMenuAvailability(req.vendorShopId, [item]);
+      return res.json({ success: true, item });
+    } catch (error) {
+      if (error instanceof InventoryError) {
+        const status =
+          error.code === "MENU_ITEM_NOT_FOUND"
+            ? 404
+            : error.code === "INVENTORY_CONFLICT"
+              ? 409
+              : 400;
+        // The client reconciles its optimistic input with the stored item.
+        const current = error.itemId
+          ? await MenuItem.findOne({ _id: error.itemId, shop: req.vendorShopId }).lean()
+          : null;
+        return res.status(status).json({
+          error: error.message,
+          item: current ? serializeMenuItem(current) : null,
+        });
+      }
+      console.error("Failed to update menu inventory:", error);
+      return res.status(500).json({ error: "Could not update inventory." });
+    }
   },
 );
 
@@ -845,6 +888,12 @@ vendorRouter.post(
             "error",
             "Refund failed. Please process manually from the payment dashboard.",
           );
+        } else if (result.reason === "inventory_restore_failed") {
+          console.error("INVENTORY RESTORE ERROR:", result.error?.message || result.error);
+          req.flash(
+            "error",
+            "The order was cancelled, but deducted stock could not be restored. Please try again.",
+          );
         } else if (result.reason === "state_changed_after_refund") {
           console.error(
             "[cancel] order state changed after refund; manual reconciliation required",
@@ -940,17 +989,15 @@ vendorRouter.post(
 
     // Atomic completion: only one concurrent request can move the order out of
     // ready_for_pickup, so the code can never complete an order twice.
-    const order = await Order.findOneAndUpdate(
-      { _id: candidate._id, shop: req.vendorShopId, status: "ready_for_pickup" },
-      {
-        $set: {
-          status: "completed",
-          collectedAt: candidate.collectedAt || now,
-          pickupMethod: "otp",
-        },
+    const order = await completeOrderWithInventory({
+      orderId: candidate._id,
+      shopId: req.vendorShopId,
+      completion: {
+        status: "completed",
+        collectedAt: candidate.collectedAt || now,
+        pickupMethod: "otp",
       },
-      { new: true },
-    ).populate("customer", "name email phone");
+    });
 
     if (!order) {
       console.warn(
@@ -963,6 +1010,8 @@ vendorRouter.post(
       req.flash("error", "This order was already marked collected.");
       return res.redirect("/vendor/verify");
     }
+
+    await order.populate("customer", "name email phone");
 
     console.log("Order completed via OTP:", {
       orderId: String(order._id),
@@ -1051,11 +1100,11 @@ vendorRouter.post(
     // Atomic completion scoped to this vendor's shop. A replayed or already
     // completed QR loses the claim and can never complete an order twice.
     // ponytail: handover built inline; shared helper if a third verify path appears.
-    const order = await Order.findOneAndUpdate(
-      { _id: verdict.orderId, shop: req.vendorShopId, status: "ready_for_pickup" },
-      { $set: { status: "completed", collectedAt: new Date(), pickupMethod: "qr" } },
-      { new: true },
-    ).populate("customer", "name phone");
+    const order = await completeOrderWithInventory({
+      orderId: verdict.orderId,
+      shopId: req.vendorShopId,
+      completion: { status: "completed", collectedAt: new Date(), pickupMethod: "qr" },
+    });
 
     if (!order) {
       const existing = await Order.findOne({
@@ -1080,6 +1129,8 @@ vendorRouter.post(
       );
       return res.redirect("/vendor/verify");
     }
+
+    await order.populate("customer", "name phone");
 
     await issueInvoiceBestEffort(order._id);
 
@@ -1317,6 +1368,7 @@ vendorRouter.post(
           invalid_index: "The adjustment selection was invalid.",
           out_of_range: "The adjustment selection was invalid.",
           invalid_item: "The order contains an invalid item.",
+          inventory_restore_failed: "The order was updated, but deducted stock could not be restored. Please contact support.",
           would_exceed_charged:
             "This adjustment would increase the amount owed. Please contact support.",
           conflict: "This order was already adjusted.",

@@ -1,6 +1,7 @@
 import { Order } from "../models/Order.js";
 import { toPaise, fromPaise } from "./money.js";
 import { normalizeKeepIndices, computeAdjustedTotals } from "./order-math.js";
+import { releaseRemovedInventoryForOrder } from "./inventory.js";
 
 /**
  * Adjust (partially remove items from) a paid/accepted order exactly once.
@@ -92,6 +93,13 @@ export async function adjustOrderPaid({
     { new: true },
   );
   if (!claim) return { ok: false, reason: "conflict" };
+
+  try {
+    await releaseRemovedInventoryForOrder({ orderId: claim._id, shopId });
+  } catch (error) {
+    console.error("[inventory] failed to restore adjusted order stock:", error.message);
+    return { ok: false, reason: "inventory_restore_failed", order: claim };
+  }
 
   // Nothing to refund (or mock order) — finalize without touching a gateway.
   if (refundPaise <= 0 || claim.paymentNote === "mock") {

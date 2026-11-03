@@ -17,6 +17,17 @@ const menuItemSchema = new mongoose.Schema(
     price: { type: Number, required: true, min: 0 },
     image: { type: String, default: "" },
     available: { type: Boolean, default: true },
+    // `available` is the effective state shown to students. `manualAvailable`
+    // preserves the vendor's explicit choice so stock exhaustion can never
+    // reopen an item the vendor intentionally disabled.
+    manualAvailable: { type: Boolean, default: null },
+    // Inventory is optional. `inventoryStock` is the current remaining
+    // purchasable quantity. `inventoryReserved` is deprecated historical data
+    // retained for audit and must never be subtracted from stock.
+    inventoryEnabled: { type: Boolean, default: false },
+    inventoryStock: { type: Number, default: null, min: 0 },
+    inventoryReserved: { type: Number, default: 0, min: 0 },
+    inventoryUpdatedAt: { type: Date, default: null },
     foodType: {
       type: String,
       enum: ["veg", "non-veg", "egg", "unknown"],
@@ -31,5 +42,6 @@ const menuItemSchema = new mongoose.Schema(
 );
 
 menuItemSchema.index({ shop: 1, name: 1 });
+menuItemSchema.index({ shop: 1, available: 1, inventoryEnabled: 1 });
 
 export const MenuItem = mongoose.model("MenuItem", menuItemSchema);

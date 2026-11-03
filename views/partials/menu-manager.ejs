@@ -333,116 +333,203 @@
 <% if (!menuItems.length) { %>
   <div class="card"><p class="muted">No menu items yet.</p></div>
 <% } else { %>
-  <div class="card" style="overflow-x: auto;">
-    <table class="table vendor-menu-table">
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th>Availability</th>
-          <th style="width: 1%; white-space: nowrap;">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% menuItems.forEach((item) => { %>
-          <tr data-item-row data-item-id="<%= item._id %>">
-            <td>
-              <div class="vendor-menu-item">
-                <img
-                  class="food-thumb"
-                  data-display-image
-                  src="<%= item.image || "/food-placeholder.svg" %>"
-                  alt="<%= item.name %>"
-                  loading="lazy"
-                />
-                <div class="vendor-menu-item__fields">
-                  <%# View mode %>
-                  <div data-view-container>
-                    <div class="vendor-menu-item__name" data-view-name><%= item.name %></div>
-                    <div class="vendor-menu-item__desc" data-view-desc><%= item.description || "" %></div>
-                    <div class="vendor-menu-item__price" data-view-price>&#8377;<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %></div>
-                    <div class="vendor-menu-item__cat" data-view-category><%= item.category || "" %></div>
-                  </div>
-                  <%# Edit mode (hidden by default) %>
-                  <div data-edit-container style="display:none">
-                    <label>
-                      <span class="sr-only">Name</span>
-                      <input data-edit-name type="text" value="<%= item.name %>" required />
-                    </label>
-                    <label>
-                      <span class="sr-only">Description</span>
-                      <input data-edit-desc type="text" value="<%= item.description || "" %>" placeholder="Description (optional)" />
-                    </label>
-                    <label>
-                      <span class="sr-only">Category</span>
-                      <input data-edit-category type="text" value="<%= item.category || "" %>" placeholder="Category (optional)" />
-                    </label>
-                    <label>
-                      <span class="sr-only">Price</span>
-                      <input data-edit-price type="number" min="1" step="0.01" value="<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %>" required />
-                    </label>
-                    <label>
-                      <span class="sr-only">Food image</span>
-                      <input data-edit-image type="file" accept="image/*" />
-                    </label>
+  <div class="vendor-menu-list">
+    <% menuItems.forEach((item) => { %>
+      <% var manualAvailable = item.manualAvailable !== false; %>
+      <% var outOfStock = !!(item.inventory && item.inventory.outOfStock); %>
+      <% var inventory = item.inventory || { enabled: false, quantity: null, physicalQuantity: null, outOfStock: false, manualAvailable: item.available !== false }; %>
+      <article class="vendor-menu-card" data-item-row data-item-id="<%= item._id %>">
+        <%# View mode %>
+        <div data-view-container>
+          <div class="vendor-menu-card__top">
+            <img
+              class="food-thumb vendor-menu-card__thumb"
+              data-display-image
+              src="<%= item.image || "/food-placeholder.svg" %>"
+              alt="<%= item.name %>"
+              loading="lazy"
+            />
+            <div class="vendor-menu-card__info">
+              <div class="vendor-menu-card__heading">
+                <div class="vendor-menu-item__name vendor-menu-card__name" data-view-name><%= item.name %></div>
+                <div class="vendor-menu-card__top-actions">
+                  <%# Manual availability pill. Out-of-stock is a stock state, not a vendor choice. %>
+                  <button
+                    type="button"
+                    class="vmc-avail <%= outOfStock ? "is-out" : (manualAvailable ? "is-available" : "is-unavailable") %>"
+                    data-toggle-availability
+                    data-item-id="<%= item._id %>"
+                    data-manual-available="<%= manualAvailable %>"
+                    data-out-of-stock="<%= outOfStock %>"
+                    aria-pressed="<%= manualAvailable && !outOfStock %>"
+                    <%= outOfStock ? "disabled" : "" %>
+                    title="<%= outOfStock ? "Out of stock — update inventory to sell again" : (manualAvailable ? "Click to mark unavailable" : "Click to mark available") %>"
+                  >
+                    <span class="vmc-avail__spinner" aria-hidden="true"></span>
+                    <svg class="vmc-avail__tick" viewBox="0 0 20 20" focusable="false" aria-hidden="true">
+                      <path d="M4.5 10.6l3.5 3.5 7-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <svg class="vmc-avail__cross" viewBox="0 0 20 20" focusable="false" aria-hidden="true">
+                      <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                    </svg>
+                    <span class="vmc-avail__label"><%= outOfStock ? "Out of stock" : (manualAvailable ? "Available" : "Unavailable") %></span>
+                  </button>
+                  <div class="vmc-overflow">
+                    <button
+                      type="button"
+                      class="vmc-icon"
+                      data-overflow-toggle
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-label="More actions for <%= item.name %>"
+                      title="More actions"
+                    >
+                      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                        <circle cx="12" cy="5" r="1.7" fill="currentColor" />
+                        <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+                        <circle cx="12" cy="19" r="1.7" fill="currentColor" />
+                      </svg>
+                    </button>
+                    <div class="vmc-menu" data-overflow-menu role="menu" hidden>
+                      <a
+                        class="vmc-menu__item"
+                        role="menuitem"
+                        href="/shops/<%= shop.slug %>"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M7 17 17 7" />
+                          <path d="M8 7h9v9" />
+                        </svg>
+                        View on storefront
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>
-            </td>
-            <td>
-              <span class="tag vendor-menu-table__badge <%= item.available ? "tag--ok" : "tag--muted" %>" data-availability-badge>
-                <%= item.available ? "Available" : "Unavailable" %>
-              </span>
-            </td>
-            <td>
-              <%# View mode actions %>
-              <div class="row" style="gap: 8px;" data-actions-view>
-                <button
-                  type="button"
-                  class="btn btn--small"
-                  data-edit-item
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  class="btn btn--small btn--ghost"
-                  data-toggle-availability
-                  data-item-id="<%= item._id %>"
-                >
-                  <%= item.available ? "Mark unavailable" : "Mark available" %>
-                </button>
-                <button
-                  type="button"
-                  class="btn btn--small btn--ghost"
-                  data-delete-item
-                  data-item-id="<%= item._id %>"
-                >
-                  Delete
-                </button>
+              <div class="vendor-menu-item__price vendor-menu-card__price" data-view-price>&#8377;<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %></div>
+              <div class="vendor-menu-card__meta">
+                <span data-view-category><%= item.category || "" %></span>
+                <span class="vendor-menu-card__desc" data-view-desc><%= item.description || "" %></span>
               </div>
-              <%# Edit mode actions (hidden by default) %>
-              <div class="row" data-actions-edit style="gap: 8px; display: none;">
+            </div>
+          </div>
+
+          <div class="vendor-menu-card__bottom" data-inventory-panel>
+            <div class="vendor-menu-card__inventory">
+              <label class="vmc-check" title="Track inventory for this item">
+                <input
+                  type="checkbox"
+                  data-inventory-enabled
+                  <%= inventory.enabled ? "checked" : "" %>
+                />
+                <span class="vmc-check__box" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" focusable="false">
+                    <path d="M4.5 10.6l3.5 3.5 7-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span>Track Inventory</span>
+              </label>
+              <div class="vmc-stepper <%= inventory.enabled ? "" : "is-disabled" %>" data-inventory-stepper>
                 <button
                   type="button"
-                  class="btn btn--small"
-                  data-save-item
-                  data-item-id="<%= item._id %>"
-                >
-                  Save Changes
-                </button>
+                  data-inventory-dec
+                  aria-label="Decrease stock quantity"
+                  <%= inventory.enabled ? "" : "disabled" %>
+                >&#8722;</button>
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000000"
+                  step="1"
+                  inputmode="numeric"
+                  data-inventory-quantity
+                  aria-label="Stock quantity"
+                  value="<%= inventory.physicalQuantity != null ? inventory.physicalQuantity : (inventory.enabled ? "" : 0) %>"
+                  <%= inventory.enabled ? "" : "disabled" %>
+                />
                 <button
                   type="button"
-                  class="btn btn--small btn--ghost"
-                  data-cancel-edit
-                >
-                  Cancel
-                </button>
+                  data-inventory-inc
+                  aria-label="Increase stock quantity"
+                  <%= inventory.enabled ? "" : "disabled" %>
+                >+</button>
               </div>
-            </td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
+            </div>
+            <div class="vendor-menu-card__item-actions">
+              <button
+                type="button"
+                class="vmc-icon"
+                data-edit-item
+                aria-label="Edit <%= item.name %>"
+                title="Edit"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="vmc-icon vmc-icon--danger"
+                data-delete-item
+                data-item-id="<%= item._id %>"
+                aria-label="Delete <%= item.name %>"
+                title="Delete"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M19 6l-1 14H6L5 6" />
+                  <path d="M10 11v6M14 11v6" />
+                </svg>
+              </button>
+            </div>
+            <p class="menu-inventory__feedback" data-inventory-feedback role="status" aria-live="polite" hidden></p>
+          </div>
+        </div>
+
+        <%# Edit mode (hidden by default) %>
+        <div data-edit-container style="display:none">
+          <div class="vmc-edit-grid">
+            <label class="vmc-edit-grid__wide">
+              <span>Name</span>
+              <input data-edit-name type="text" value="<%= item.name %>" required />
+            </label>
+            <label class="vmc-edit-grid__wide">
+              <span>Description (optional)</span>
+              <input data-edit-desc type="text" value="<%= item.description || "" %>" placeholder="Description" />
+            </label>
+            <label>
+              <span>Category (optional)</span>
+              <input data-edit-category type="text" value="<%= item.category || "" %>" placeholder="Category" />
+            </label>
+            <label>
+              <span>Price (&#8377;)</span>
+              <input data-edit-price type="number" min="1" step="0.01" value="<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %>" required />
+            </label>
+            <label class="vmc-edit-grid__wide">
+              <span>Food image</span>
+              <input data-edit-image type="file" accept="image/*" />
+            </label>
+          </div>
+          <div class="vmc-edit-actions">
+            <button
+              type="button"
+              class="btn btn--small"
+              data-save-item
+              data-item-id="<%= item._id %>"
+            >
+              Save Changes
+            </button>
+            <button type="button" class="btn btn--small btn--ghost" data-cancel-edit>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </article>
+    <% }) %>
   </div>
 <% } %>
 </div>
@@ -482,75 +569,446 @@
 .billing-modal__panel input { width: 100%; margin-top: 6px; }
 .billing-modal__error { color: var(--danger, #ef4444); font-size: 13px; margin: 8px 0 0; }
 
-.vendor-menu-item {
+.vendor-menu-list {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 10px;
 }
-.vendor-menu-item__fields {
-  flex: 1;
+.vendor-menu-card {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--card, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(31, 31, 31, 0.04);
+}
+.vendor-menu-card [hidden] { display: none !important; }
+.vendor-menu-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   min-width: 0;
 }
-.vendor-menu-item__name {
-  font-weight: 600;
-  margin-bottom: 2px;
+.vendor-menu-card__thumb {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: none;
+  background: var(--orange-soft, #fff1e3);
 }
-.vendor-menu-item__desc {
-  font-size: 0.9em;
-  color: var(--c-muted, #888);
+.vendor-menu-card__info {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.vendor-menu-card__heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.vendor-menu-card__heading .vendor-menu-item__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.vendor-menu-item__name {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.3;
   margin-bottom: 2px;
+  overflow-wrap: anywhere;
 }
 .vendor-menu-item__price {
-  font-weight: 600;
-  color: var(--c-primary, #4361ee);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--orange, #ff7a00);
 }
-.vendor-menu-item__cat {
-  font-size: 0.85em;
-  color: var(--c-muted, #888);
+.vendor-menu-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+  min-width: 0;
 }
-[data-edit-container] label {
-  display: block;
-  margin-bottom: 6px;
+.vendor-menu-card__meta span:empty { display: none; }
+.vendor-menu-card__meta span:not(:empty) ~ span:not(:empty)::before {
+  content: "·";
+  margin-right: 6px;
+  color: #d1d5db;
 }
-[data-edit-container] input {
+.vendor-menu-card__desc { overflow-wrap: anywhere; }
+.vendor-menu-card__top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.vendor-menu-card__bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+}
+.vendor-menu-card__inventory {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.vendor-menu-card__item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.menu-inventory__feedback {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+.menu-inventory__feedback.is-error { color: #991b1b; }
+.menu-inventory__feedback.is-success { color: #166534; }
+
+  /* Availability pill — reflects manual availability; stock exhaustion wins. */
+.vmc-avail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+.vmc-avail svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+.vmc-avail__cross { display: none; }
+.vmc-avail.is-available {
+  background: var(--green-soft, #dcfce7);
+  border-color: #bbf7d0;
+  color: #166534;
+}
+.vmc-avail.is-unavailable {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #4b5563;
+}
+.vmc-avail.is-unavailable .vmc-avail__tick { display: none; }
+.vmc-avail.is-unavailable .vmc-avail__cross { display: block; }
+.vmc-avail.is-out {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.vmc-avail.is-out .vmc-avail__tick { display: none; }
+.vmc-avail.is-out .vmc-avail__cross { display: block; }
+.vmc-avail:disabled { cursor: not-allowed; opacity: 0.85; }
+.vmc-avail.is-busy { cursor: progress; opacity: 0.8; }
+.vmc-avail__spinner {
+  display: none;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: vmc-spin 0.7s linear infinite;
+}
+.vmc-avail.is-busy .vmc-avail__spinner { display: inline-block; }
+.vmc-avail.is-busy .vmc-avail__tick,
+.vmc-avail.is-busy .vmc-avail__cross { display: none; }
+@keyframes vmc-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Icon buttons and overflow menu. */
+.vmc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  color: #4b5563;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 9px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.vmc-icon svg {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.vmc-icon:hover {
+  color: var(--orange, #ff7a00);
+  background: var(--orange-soft, #fff1e3);
+  border-color: #ffd4ad;
+}
+.vmc-icon--danger {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+.vmc-icon--danger:hover {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+.vmc-overflow {
+  position: relative;
+  display: inline-flex;
+}
+.vmc-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(31, 31, 31, 0.14);
+}
+.vmc-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  color: var(--text, #1f1f1f);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.vmc-menu__item:hover {
+  color: var(--orange, #ff7a00);
+  background: var(--orange-soft, #fff1e3);
+}
+.vmc-menu__item svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+/* Track Inventory checkbox + compact quantity stepper + autosave. */
+.vmc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vmc-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.vmc-check__box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: #fff;
+  background: #fff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 5px;
+}
+.vmc-check__box svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+}
+.vmc-check input:checked + .vmc-check__box {
+  background: var(--orange, #ff7a00);
+  border-color: var(--orange, #ff7a00);
+}
+.vmc-check input:checked + .vmc-check__box svg { opacity: 1; }
+.vmc-check input:focus-visible + .vmc-check__box {
+  outline: 3px solid rgba(255, 122, 0, 0.35);
+  outline-offset: 2px;
+}
+.vmc-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+}
+.vmc-stepper.is-disabled { opacity: 0.55; }
+.vmc-stepper button {
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  color: #4b5563;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.vmc-stepper button:hover:not(:disabled) {
+  color: var(--orange, #ff7a00);
+  background: var(--orange-soft, #fff1e3);
+}
+.vmc-stepper button:disabled { cursor: not-allowed; }
+.vmc-stepper input {
+  width: 44px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  background: #fff;
+  border: 0;
+  border-left: 1px solid var(--border, #e5e7eb);
+  border-right: 1px solid var(--border, #e5e7eb);
+  border-radius: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.vmc-stepper input::-webkit-outer-spin-button,
+.vmc-stepper input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vmc-stepper input:disabled {
+  color: #9ca3af;
+  background: #f9fafb;
+  cursor: not-allowed;
+}
+
+/* Inline edit mode. */
+.vmc-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.vmc-edit-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+}
+.vmc-edit-grid label input {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.vmc-edit-grid__wide { grid-column: 1 / -1; }
+.vmc-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vmc-avail__spinner { animation-duration: 2s; }
+  .vmc-avail { transition: none; }
 }
 
 @media (max-width: 768px) {
-  .vendor-menu-table { min-width: 0; width: 100%; }
-  .vendor-menu-table th,
-  .vendor-menu-table td {
-    padding: 6px 4px;
-    font-size: 11px;
+  .vendor-menu-card { padding: 10px 12px; }
+  .vendor-menu-card__top { gap: 10px; }
+  .vendor-menu-card__thumb {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+    border-radius: 9px;
   }
-  .vendor-menu-table th { font-size: 9px; letter-spacing: 0.02em; }
-  .vendor-menu-item .food-thumb { width: 52px; height: 52px; flex: 0 0 52px; }
-  .vendor-menu-item { gap: 8px; }
-  .vendor-menu-item__name { font-size: 13px; }
-  .vendor-menu-item__desc { font-size: 0.75em; }
-  .vendor-menu-item__price { font-size: 12px; }
-  .vendor-menu-table .tag { min-height: 20px; padding: 1px 6px; font-size: 9px; }
-  .vendor-menu-table [data-actions-view],
-  .vendor-menu-table [data-actions-edit] {
-    flex-direction: column;
-    gap: 4px;
-  }
-  .vendor-menu-table [data-actions-view] .btn,
-  .vendor-menu-table [data-actions-edit] .btn {
-    width: 100%;
-    justify-content: center;
-    min-height: 32px;
-    font-size: 11px;
-  }
+  .vendor-menu-item__name { font-size: 14px; }
+  .vendor-menu-item__price { font-size: 13px; }
+  .vendor-menu-card__meta { font-size: 11px; }
+  .vmc-avail { min-height: 30px; padding: 4px 9px; font-size: 11px; }
+  .vmc-icon { width: 36px; height: 36px; min-width: 36px; }
+  .vendor-menu-card__bottom { gap: 8px; }
+  .vendor-menu-card__inventory { gap: 8px; }
+  .vmc-edit-grid { grid-template-columns: minmax(0, 1fr); }
   .form { gap: 8px; }
-  .form input { min-height: 40px; padding: 8px 10px; font-size: 13px; }
+  .form input,
+  .form select,
+  .form textarea { box-sizing: border-box; max-width: 100%; min-height: 40px; padding: 8px 10px; font-size: 13px; }
   .form .btn { width: 100%; justify-content: center; min-height: 44px; }
   .row--split .tag { font-size: 11px; min-height: 24px; padding: 3px 8px; }
   .card { padding: 14px; }
 }
 
 @media (max-width: 520px) {
+  .vendor-menu-card__top { flex-wrap: wrap; }
+  .vendor-menu-card__info { flex: 1 1 calc(100% - 62px); }
+  .vendor-menu-card__thumb {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+  }
+  .vmc-avail { min-height: 32px; padding: 4px 9px; }
+  .vmc-icon { width: 38px; height: 38px; min-width: 38px; }
+  .vendor-menu-card__bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .vendor-menu-card__inventory {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  .vendor-menu-card__item-actions {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 0;
+  }
+  .menu-inventory__feedback { grid-column: 1 / -1; flex-basis: auto; }
+  .vmc-stepper { height: 34px; }
+  .vmc-stepper button { width: 26px; height: 32px; }
+  .vmc-stepper input { width: 34px; height: 32px; }
   .billing-actions-row { flex-direction: column; align-items: stretch; }
   .billing-actions-row .btn { width: 100%; justify-content: center; min-height: 44px; }
 }
@@ -567,6 +1025,52 @@
     else btn.removeAttribute("aria-busy");
   }
 
+  function availabilityState(item) {
+    if (item && item.outOfStock) {
+      return { key: "out", label: "Out of stock", disabled: true };
+    }
+    if (item && item.manualAvailable === false) {
+      return { key: "unavailable", label: "Unavailable", disabled: false };
+    }
+    return { key: "available", label: "Available", disabled: false };
+  }
+
+  /** Reflect manual availability on the pill (stock exhaustion wins). */
+  function syncAvailabilityControl(button, item) {
+    if (!button) return;
+    var state = availabilityState(item);
+    button.classList.remove("is-available", "is-unavailable", "is-out");
+    button.classList.add("is-" + state.key);
+    var label = button.querySelector(".vmc-avail__label");
+    if (label) label.textContent = state.label;
+    button.disabled = state.disabled;
+    button.setAttribute("data-manual-available", item && item.manualAvailable === false ? "false" : "true");
+    button.setAttribute("data-out-of-stock", item && item.outOfStock ? "true" : "false");
+    button.setAttribute("aria-pressed", state.key === "available" ? "true" : "false");
+    button.setAttribute(
+      "aria-label",
+      state.key === "out"
+        ? "Out of stock — update inventory to sell again"
+        : state.label + " — click to " + (state.key === "available" ? "mark unavailable" : "mark available")
+    );
+    button.title =
+      state.key === "out"
+        ? "Out of stock — update inventory to sell again"
+        : state.label + " — click to " + (state.key === "available" ? "mark unavailable" : "mark available");
+  }
+
+  function setAvailabilityBusy(button, busy) {
+    if (!button) return;
+    button.classList.toggle("is-busy", !!busy);
+    if (busy) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+    } else {
+      button.removeAttribute("aria-busy");
+      button.disabled = button.getAttribute("data-out-of-stock") === "true";
+    }
+  }
+
   async function jsonFetch(url, opts) {
     var res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
     var body = await res.json().catch(function () { return {}; });
@@ -574,16 +1078,48 @@
       var msg = body && body.error ? body.error : "Request failed.";
       var err = new Error(msg);
       err.status = res.status;
+      err.body = body;
       throw err;
     }
     return body;
   }
 
+  function updateAvailabilityUi(row, item) {
+    if (!row || !item) return;
+    syncAvailabilityControl(row.querySelector("[data-toggle-availability]"), item);
+  }
+
+  function setStepperDisabled(panel, disabled) {
+    var stepper = panel.querySelector("[data-inventory-stepper]");
+    if (stepper) stepper.classList.toggle("is-disabled", disabled);
+    panel.querySelectorAll("[data-inventory-dec], [data-inventory-inc]").forEach(function (btn) {
+      btn.disabled = disabled;
+    });
+  }
+
+  function updateInventoryUi(row, item, opts) {
+    if (!row || !item || !item.inventory) return;
+    var keepInput = !!(opts && opts.keepInput);
+    var panel = row.querySelector("[data-inventory-panel]");
+    if (!panel) return;
+    var enabled = panel.querySelector("[data-inventory-enabled]");
+    var quantity = panel.querySelector("[data-inventory-quantity]");
+    if (!keepInput) {
+      enabled.checked = !!item.inventory.enabled;
+      quantity.disabled = !enabled.checked;
+      setStepperDisabled(panel, !enabled.checked);
+      quantity.value = item.inventory.physicalQuantity != null
+        ? item.inventory.physicalQuantity
+        : (item.inventory.enabled ? "" : "0");
+    }
+     updateAvailabilityUi(row, item);
+  }
+
   function enterEditMode(row) {
     row.querySelector("[data-view-container]").style.display = "none";
     row.querySelector("[data-edit-container]").style.display = "";
-    row.querySelector("[data-actions-view]").style.display = "none";
-    row.querySelector("[data-actions-edit]").style.display = "";
+    var nameInput = row.querySelector("[data-edit-name]");
+    if (nameInput) nameInput.focus();
   }
 
   function exitEditMode(row) {
@@ -600,8 +1136,6 @@
 
     row.querySelector("[data-view-container]").style.display = "";
     row.querySelector("[data-edit-container]").style.display = "none";
-    row.querySelector("[data-actions-view]").style.display = "";
-    row.querySelector("[data-actions-edit]").style.display = "none";
   }
 
   document.querySelectorAll("[data-edit-item]").forEach(function (btn) {
@@ -618,32 +1152,215 @@
     });
   });
 
-  document.querySelectorAll("[data-toggle-availability]").forEach(function (btn) {
-    btn.addEventListener("click", async function () {
-      var id = btn.getAttribute("data-item-id");
-      if (!id || btn.disabled) return;
-      setBusy(btn, true);
+  function closeOverflowMenus(except) {
+    document.querySelectorAll("[data-overflow-menu]").forEach(function (menu) {
+      if (menu === except) return;
+      menu.hidden = true;
+      var btn = menu.parentElement.querySelector("[data-overflow-toggle]");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  document.querySelectorAll("[data-overflow-toggle]").forEach(function (button) {
+    var menu = button.parentElement.querySelector("[data-overflow-menu]");
+    if (!menu) return;
+    button.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var willOpen = menu.hidden;
+      closeOverflowMenus(menu);
+      menu.hidden = !willOpen;
+      button.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a")) {
+        menu.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+      }
+    });
+  });
+
+  document.addEventListener("click", function () {
+    closeOverflowMenus(null);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    var open = document.querySelector("[data-overflow-menu]:not([hidden])");
+    if (!open) return;
+    closeOverflowMenus(null);
+    var trigger = open.parentElement.querySelector("[data-overflow-toggle]");
+    if (trigger) trigger.focus();
+  });
+
+  document.querySelectorAll("[data-toggle-availability]").forEach(function (button) {
+    button.addEventListener("click", async function () {
+      var id = button.getAttribute("data-item-id");
+      var row = button.closest("[data-item-row]");
+      if (!id || !row || button.disabled || button.classList.contains("is-busy")) return;
+      var previous = {
+        manualAvailable: button.getAttribute("data-manual-available") !== "false",
+        outOfStock: button.getAttribute("data-out-of-stock") === "true",
+      };
+      setAvailabilityBusy(button, true);
       try {
         var body = await jsonFetch(TOGGLE_URL + "/" + encodeURIComponent(id) + "/toggle", {
           method: "PATCH",
           headers: { Accept: "application/json" },
         });
-        var item = body.item;
-        var row = btn.closest("[data-item-row]");
-        var badge = row && row.querySelector("[data-availability-badge]");
-        if (badge && item) {
-          badge.textContent = item.available ? "Available" : "Unavailable";
-          badge.classList.toggle("tag--ok", item.available);
-          badge.classList.toggle("tag--muted", !item.available);
-        }
-        if (item) {
-          btn.textContent = item.available ? "Mark unavailable" : "Mark available";
+        updateAvailabilityUi(row, body.item);
+      } catch (e) {
+        syncAvailabilityControl(button, previous);
+        alert(e.message || "Could not update availability.");
+      } finally {
+        setAvailabilityBusy(button, false);
+      }
+    });
+  });
+
+  // Inventory autosave: one request at a time, latest edit wins, transient
+  // failures retry without discarding the vendor's intended quantity.
+  var INVENTORY_SAVE_DELAY = 250;
+  var INVENTORY_RETRY_DELAY = 2000;
+  var INVENTORY_SAVED_NOTICE = 2000;
+
+  function inventoryFromUi(enabled, quantity) {
+    return { enabled: enabled.checked, quantity: String(quantity.value || "").trim() };
+  }
+
+  function sameInventory(a, b) {
+    return a.enabled === b.enabled && a.quantity === b.quantity;
+  }
+
+  window.addEventListener("beforeunload", function (event) {
+    if (!document.querySelector('[data-inventory-dirty="true"]')) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
+  document.querySelectorAll("[data-inventory-panel]").forEach(function (panel) {
+    var row = panel.closest("[data-item-row]");
+    var enabled = panel.querySelector("[data-inventory-enabled]");
+    var quantity = panel.querySelector("[data-inventory-quantity]");
+    var feedback = panel.querySelector("[data-inventory-feedback]");
+    var dec = panel.querySelector("[data-inventory-dec]");
+    var inc = panel.querySelector("[data-inventory-inc]");
+    if (!row || !enabled || !quantity) return;
+
+    var endpoint = API_URL + "/" + encodeURIComponent(row.getAttribute("data-item-id")) + "/inventory";
+    var saved = inventoryFromUi(enabled, quantity);
+    var desired = saved;
+    var saveTimer = null;
+    var retryTimer = null;
+    var statusTimer = null;
+    var inFlight = false;
+
+    function setStatus(text, kind) {
+      if (!feedback) return;
+      clearTimeout(statusTimer);
+      if (!text) {
+        feedback.hidden = true;
+        feedback.textContent = "";
+        return;
+      }
+      feedback.textContent = text;
+      feedback.className = "menu-inventory__feedback" + (kind ? " is-" + kind : "");
+      feedback.hidden = false;
+      if (kind === "success") {
+        statusTimer = setTimeout(function () { setStatus(""); }, INVENTORY_SAVED_NOTICE);
+      }
+    }
+
+    function markDirty() {
+      panel.setAttribute("data-inventory-dirty", sameInventory(desired, saved) && !retryTimer ? "false" : "true");
+    }
+
+    function queueSave() {
+      desired = inventoryFromUi(enabled, quantity);
+      markDirty();
+      clearTimeout(retryTimer);
+      retryTimer = null;
+      clearTimeout(saveTimer);
+      if (sameInventory(desired, saved) && !inFlight) {
+        setStatus("");
+        return;
+      }
+      setStatus("Saving…");
+      saveTimer = setTimeout(flush, INVENTORY_SAVE_DELAY);
+    }
+
+    async function flush() {
+      saveTimer = null;
+      if (inFlight) return; // the in-flight response re-checks for newer edits
+      desired = inventoryFromUi(enabled, quantity);
+      if (sameInventory(desired, saved)) {
+        markDirty();
+        return;
+      }
+
+      var sent = desired;
+      inFlight = true;
+      try {
+        var body = await jsonFetch(endpoint, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ enabled: sent.enabled, quantity: sent.quantity }),
+        });
+        if (sameInventory(desired, sent)) {
+          updateInventoryUi(row, body.item);
+          saved = inventoryFromUi(enabled, quantity);
+          desired = saved;
+          setStatus("Saved", "success");
+        } else {
+          // A newer quantity was entered while this request was running.
+          updateInventoryUi(row, body.item, { keepInput: true });
+          setStatus("Saving…");
         }
       } catch (e) {
-        alert(e.message || "Could not update item.");
+        if (e.body && e.body.item) {
+          // Rejected by validation/conflict: the server state is authoritative.
+          updateInventoryUi(row, e.body.item);
+          saved = inventoryFromUi(enabled, quantity);
+          desired = saved;
+          setStatus(e.message || "Could not update inventory.", "error");
+        } else {
+          setStatus("Could not save. Retrying…", "error");
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(function () {
+            retryTimer = null;
+            flush();
+          }, INVENTORY_RETRY_DELAY);
+        }
       } finally {
-        setBusy(btn, false);
+        inFlight = false;
+        markDirty();
       }
+
+      if (!retryTimer && !sameInventory(inventoryFromUi(enabled, quantity), saved)) {
+        queueSave();
+      }
+    }
+
+    function adjustQuantity(delta) {
+      if (quantity.disabled) return;
+      var value = parseInt(quantity.value, 10);
+      if (!Number.isFinite(value)) value = 0;
+      value = Math.min(1000000000, Math.max(0, value + delta));
+      quantity.value = String(value);
+      queueSave();
+    }
+
+    if (dec) dec.addEventListener("click", function () { adjustQuantity(-1); });
+    if (inc) inc.addEventListener("click", function () { adjustQuantity(1); });
+    quantity.addEventListener("input", queueSave);
+    quantity.addEventListener("change", queueSave);
+
+    enabled.addEventListener("change", function () {
+      quantity.disabled = !enabled.checked;
+      setStepperDisabled(panel, !enabled.checked);
+      if (enabled.checked && quantity.value === "") {
+        quantity.value = saved.quantity || "0";
+      }
+      queueSave();
     });
   });
 

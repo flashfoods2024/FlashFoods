@@ -1,0 +1,70 @@
+# Graphify — Structural Knowledge
+
+## Authoritative location
+
+The graph **stays in the repository root** at `graphify-out/`, because graphify 0.9.86
+resolves its output there by default and `graphify update` operates against it. Do not move
+or copy it into `.AI/`; this folder only documents it.
+
+| Artifact | Purpose |
+|---|---|
+| `graphify-out/graph.json` | authoritative graph (nodes, links, communities, `built_at_commit`) |
+| `graphify-out/graph.html` | self-contained visual browser |
+| `graphify-out/GRAPH_REPORT.md` | human report: corpus, god nodes, surprises, questions |
+| `graphify-out/manifest.json` | per-file semantic-extraction stamps for incremental updates |
+| `graphify-out/cache/` | extraction cache |
+| `.AI/Graphify/AI_CONTEXT.md` | compact verified context (2.5k words) |
+| `.AI/Graphify/AI_CONTEXT_INDEX.md` | routing index (<400 words) |
+
+Final task graph (2026-11-04, working tree from commit `7ce7d00`): 1,664 nodes · 4,117 links · 93 communities.
+The 2026-11-03 build recorded 98% extracted / 2% inferred, 238 curated files, 15 workflows;
+the 2026-11-04 incremental update did not recompute those semantic figures.
+
+## How to use it
+
+```bash
+graphify query "how does a cart become a paid order"
+graphify explain "reservePickupSlot"
+graphify path "routes_orders" "utils_inventory"
+```
+
+Then open **only** the files the graph cites. The graph is a map, not evidence: verify
+behaviour in source before changing it.
+
+## How to update it
+
+After a task is implemented, tested and documented — **once**, at the end:
+
+```bash
+graphify update .          # incremental (deterministic AST; no LLM needed)
+graphify update . --force  # only if the graph is demonstrably incomplete/wrong
+```
+
+Do not update during implementation. Do not rebuild merely to validate this policy.
+
+## Exclusions
+
+`.graphifyignore` keeps temporary and generated material out of the corpus:
+`Build/`, `.AI/Reports/Archive/`, `node_modules/`, `graphify-out/`, `temp/`, `storage/`,
+`test-results/`, `playwright-report/`, vendored bundles, `package-lock.json`, `.env`.
+
+## Validation checklist (after an update)
+
+1. `graph.json` loads; counts are plausible for the change size.
+2. Changed modules appear with correct `source_file` paths.
+3. `GRAPH_REPORT.md` reflects the new build date and corpus.
+4. `graph.html` opens.
+5. No `Build/` document, cache, report or secret entered the graph.
+6. Record date, revision and limitations in the task report.
+
+## Known limitations of the current graph
+
+- EJS has no AST extractor: the 49 view nodes and their edges were added semantically and
+  are file-level, not template-level.
+- Vendored libraries (pdf.js, liquid-gl, Firebase compat SDK) and heavy media were excluded;
+  imports into them appear as external stubs.
+- The graph is undirected (default build), so opposite-direction relations between the same
+  pair collapse; rebuild with `--directed` if direction matters.
+- Five thin communities are omitted from `GRAPH_REPORT.md`.
+- Documentation concepts are only as complete as the docs that existed when the graph was
+  built (final direct-stock migration update 2026-11-04).

@@ -1,0 +1,95 @@
+# Testing
+
+> Verified 2026-11-04 (`7ce7d00`). Commands below are the literal `package.json` scripts.
+> Never claim a suite passed without running it.
+
+## 1. Frameworks
+
+| Layer | Tool | Location |
+|---|---|---|
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (36 files; 422 tests in the final run) |
+| Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
+| Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
+| Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
+
+## 2. Commands
+
+```bash
+npm test                      # node --test "tests/unit/**/*.test.js"
+npm run test:e2e              # default Playwright config — DESTRUCTIVE, see §6
+npm run test:e2e:vendor-profile
+npm run test:e2e:billing
+npm run test:e2e:invoice-view
+```
+
+Focused checks:
+
+```bash
+node --check <changed-file>.js
+node scripts/measure-invoice-render.mjs
+node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
+```
+
+## 3. Unit suite
+
+- In-memory MongoDB only; no configured database is touched.
+- Groups: inventory, money/order math, discounts, parcel charges, cancel/adjust,
+  pickup slots, QR/OTP, signatures, webhook verification, payment verification,
+  FCM dispatch/targeting, invoice pipeline (data, mapping, numbering, immutability,
+  reset, field fitting, header measurement), menu reset, shop hours, permissions,
+  vendor analytics.
+- Tests are the executable specification for money and state transitions. A change there
+  without a test is incomplete.
+
+## 4. Playwright suites
+
+| Config | Specs | Environment |
+|---|---|---|
+| `playwright.vendor-profile.config.js` | `tests/e2e/vendor-profile.spec.js` (15) | isolated harness, in-memory Mongo, port 3123 |
+| `playwright.billing.config.js` | `tests/e2e/billing-template.spec.js` (2) | isolated billing harness, `testing` shop |
+| `playwright.invoice-view.config.js` | `tests/e2e/invoice-view.spec.js` (3) | isolated server, mobile viewports |
+| `playwright.config.js` | `smoke`, `login`, `permissions`, `student-workflow`, `mobile/*`, `instrumentation/*` | **default config — see §6** |
+
+The isolated pattern (`scripts/qa-vendor-profile-server.mjs`, `scripts/qa-billing-server.mjs`)
+overrides `MONGO_URI`/`MONGODB_URI` with an in-memory URI before the app loads and seeds
+its own fixtures. New E2E work must follow it.
+
+## 5. Minimum verification by area
+
+| Area touched | Minimum verification |
+|---|---|
+| Money, totals, discounts, parcel | unit math tests + checkout path |
+| Order status transitions | atomic transition tests incl. illegal transition |
+| Inventory | direct availability, confirmation deduction, idempotent restoration, concurrency, autosave and live availability (`inventory.test.js`) |
+| Payments/webhooks | signature + amount verification, idempotency |
+| Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
+| Invoices | render, numbering, immutability, fallback |
+| Auth/authorization | role blocks + cross-owner access |
+| Views/CSS | desktop unchanged (min-width 768) when mobile UI changes |
+
+## 6. Destructive / blocked surfaces
+
+- **`npm run test:e2e` (default config) must not run against a configured database.**
+  `tests/global-setup.mjs` connects with `MONGO_URI` and mutates real shop/user records —
+  the mechanism of the 2026-08-19 incident. Run it only in a proven isolated environment.
+- `npm run seed` deletes documents. Never run against shared/production data.
+- Unit tests make no live gateway, FCM, Cloudinary, Gemini or Resend calls. Do not add one.
+
+## 7. Evidence rules
+
+- Record the exact command and pass/fail counts.
+- Report blocked tests with the blocker, never as passes.
+- A green unit suite is not a production-readiness claim.
+- Never weaken an assertion, skip a test, or suppress an error to get green.
+
+## 8. Historical baselines (evidence only, not current counts)
+
+| Date | Result |
+|---|---|
+| 2026-09-24 | QA 68/68 live checks PASS; 301 unit tests |
+| 2026-10-30 | 332 → 340 unit; billing E2E 1/1; vendor-profile 15/15 |
+| 2026-10-31 | F13: 341 unit; invoice-view 3/3 |
+| 2026-10-31 | F14: 346 unit; billing 1/1 |
+| 2026-11-01 | F15/F16: 361 unit; billing 2/2; invoice-view 3/3; vendor-profile 15/15 |
+
+Run the suite rather than trusting these numbers.

@@ -20,7 +20,16 @@ import { computeParcelTotals } from "../utils/order-math.js";
 import { validateOperatingHours } from "../utils/shop-hours.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
-import { menuMutationLock, resetVendorMenu } from "../utils/menu-reset.js";
+import { emitMenuAvailability } from "../socket/index.js";
+import { menuMutationLock, resetVendorMenu, withMenuMutationLock } from "../utils/menu-reset.js";
+import {
+  applyEffectiveAvailability,
+  decorateMenuItem,
+  getManualAvailability,
+  InventoryError,
+  serializeMenuItem,
+  updateMenuItemInventory,
+} from "../utils/inventory.js";
 import {
   formatOrderStatus,
   normalizeQuery,
@@ -565,7 +574,7 @@ adminRouter.get("/shops/:id", async (req, res) => {
     pageTitle: shop.name,
     activeSection: "shops",
     shop,
-    menuItems,
+    menuItems: menuItems.map(decorateMenuItem),
     stats: {
       totalOrders: orderStats[0]?.totalOrders || 0,
       completedOrders: orderStats[0]?.completedOrders || 0,
@@ -744,16 +753,24 @@ adminRouter.post("/shops/:id/delete", async (req, res) => {
     return res.redirect("/admin/shops");
   }
 
-  if (shop.vendor) {
-    const vendor = await User.findById(shop.vendor);
-    if (vendor && toHexId(vendor.shop) === toHexId(shop._id)) {
-      vendor.shop = null;
-      await vendor.save();
+  const deleted = await withMenuMutationLock(shop._id, async () => {
+    if (shop.vendor) {
+      const vendor = await User.findById(shop.vendor);
+      if (vendor && toHexId(vendor.shop) === toHexId(shop._id)) {
+        vendor.shop = null;
+        await vendor.save();
+      }
     }
-  }
 
-  await MenuItem.deleteMany({ shop: shop._id });
-  await Shop.deleteOne({ _id: shop._id });
+    await MenuItem.deleteMany({ shop: shop._id });
+    await Shop.deleteOne({ _id: shop._id });
+    return true;
+  });
+
+  if (!deleted) {
+    req.flash("error", "The shop could not be deleted.");
+    return res.redirect("/admin/shops");
+  }
 
   req.flash("success", "Shop deleted.");
   return res.redirect("/admin/shops");
@@ -1412,9 +1429,9 @@ adminRouter.get(
   "/vendors/:vendorId/menu",
   resolveAdminVendorShop,
   async (req, res) => {
-    const menuItems = await MenuItem.find({ shop: req.vendorShopId })
+    const menuItems = (await MenuItem.find({ shop: req.vendorShopId })
       .sort({ name: 1 })
-      .lean();
+      .lean()).map(decorateMenuItem);
     return res.render("admin/vendors/menu", {
       pageTitle: `Menu – ${req.targetVendor.name}`,
       activeSection: "menus",
@@ -1429,7 +1446,6 @@ adminRouter.post(
   "/vendors/:vendorId/menu/reset",
   validateMenuResetVendorId,
   resolveAdminVendorShop,
-  menuMutationLock,
   async (req, res) => {
     const confirmation =
       typeof req.body?.confirmation === "string"
@@ -1570,21 +1586,47 @@ adminRouter.patch(
     if (req.file?.path) {
       item.image = req.file.path;
     }
+    applyEffectiveAvailability(item);
     await item.save();
 
     return res.json({
       success: true,
       message: "Menu item updated.",
-      item: {
-        _id: String(item._id),
-        name: item.name,
-        description: item.description,
-        price: item.price,
-        image: item.image,
-        available: item.available,
-        variants: item.variants,
-      },
+      item: serializeMenuItem(item),
     });
+  },
+);
+
+adminRouter.patch(
+  "/vendors/:vendorId/menu/:id/inventory",
+  resolveAdminVendorShop,
+  async (req, res) => {
+    try {
+      const activeShop = await Shop.findById(req.vendorShopId).lean();
+      if (!activeShop || activeShop.isActive === false) {
+        return res.status(403).json({ error: "This shop is disabled by an admin." });
+      }
+      const item = await updateMenuItemInventory({
+        shopId: req.vendorShopId,
+        itemId: req.params.id,
+        enabled: req.body?.enabled,
+        quantity: req.body?.quantity,
+      });
+      emitMenuAvailability(req.vendorShopId, [item]);
+      return res.json({ success: true, item });
+    } catch (error) {
+      if (error instanceof InventoryError) {
+        const status =
+          error.code === "MENU_ITEM_NOT_FOUND"
+            ? 404
+            : error.code === "INVENTORY_CONFLICT"
+              ? 409
+              : 400;
+        return res.status(status).json({ error: error.message });
+      }
+      console.error("Failed to update admin menu inventory:", error);
+      return res.status(500).json({ error: "Could not update inventory." });
+    }
   },
 );
 
@@ -1638,17 +1680,13 @@ adminRouter.patch(
       return res.status(404).json({ error: "Menu item not found." });
     }
 
-    item.available = !item.available;
+    item.manualAvailable = !getManualAvailability(item);
+    applyEffectiveAvailability(item);
     await item.save();
 
-    return res.json({
-      item: {
-        _id: String(item._id),
-        name: item.name,
-        price: item.price,
-        available: item.available,
-      },
-    });
+    const serialized = serializeMenuItem(item);
+    emitMenuAvailability(req.vendorShopId, [serialized]);
+    return res.json({ item: serialized });
   },
 );
 

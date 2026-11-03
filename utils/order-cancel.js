@@ -1,5 +1,6 @@
 import { Order } from "../models/Order.js";
 import { releaseSlot } from "./pickup-slots.js";
+import { restoreInventoryForOrder } from "./inventory.js";
 
 // Statuses from which a paid order can still be cancelled.
 const CANCELLABLE = { status: "paid", refundStatus: { $in: ["none", null] } };
@@ -21,7 +22,22 @@ const CANCELLABLE = { status: "paid", refundStatus: { $in: ["none", null] } };
 export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
   const existing = await Order.findOne({ _id: orderId, shop: shopId }).lean();
   if (!existing) return { ok: false, reason: "not_found" };
-  if (existing.status !== "paid") return { ok: false, reason: "invalid_status" };
+  if (existing.status !== "paid") {
+    if (existing.status === "cancelled" && existing.inventoryDeduction?.status === "deducted") {
+      try {
+        const restored = await restoreInventoryForOrder({ orderId, shopId });
+        if (restored.ok && restored.changed) {
+          return { ok: true, order: restored.order || existing, refunded: false, alreadyCancelled: true };
+        }
+      } catch (error) {
+        return { ok: false, reason: "inventory_restore_failed", error, order: existing };
+      }
+    }
+    return {
+      ok: false,
+      reason: existing.status === "cancelled" ? "conflict" : "invalid_status",
+    };
+  }
 
   // Mock/offline orders have no real payment — cancel atomically, no refund.
   if (existing.paymentNote === "mock") {
@@ -39,6 +55,11 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
     if (!cancelled) return { ok: false, reason: "conflict" };
     // Free the pickup-slot place the order held (no-op without slot booking).
     await releaseSlot(cancelled.shop, cancelled.pickupTime);
+    try {
+      await restoreInventoryForOrder({ orderId: cancelled._id, shopId: cancelled.shop });
+    } catch (error) {
+      return { ok: false, reason: "inventory_restore_failed", error, order: cancelled };
+    }
     return { ok: true, order: cancelled, refunded: false, mock: true };
   }
 
@@ -85,5 +106,10 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
 
   // Free the pickup-slot place the order held (no-op without slot booking).
   await releaseSlot(finalized.shop, finalized.pickupTime);
+  try {
+    await restoreInventoryForOrder({ orderId: finalized._id, shopId: finalized.shop });
+  } catch (error) {
+    return { ok: false, reason: "inventory_restore_failed", error, order: finalized, refunded: true, refundId };
+  }
   return { ok: true, order: finalized, refunded: true };
 }

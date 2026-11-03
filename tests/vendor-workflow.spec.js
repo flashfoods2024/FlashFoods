@@ -32,9 +32,42 @@ test.describe('Vendor Workflow', () => {
     await page.locator('form[action="/vendor/menu"] button[type="submit"]').click();
     await expect(page.locator('.vendor-menu-item__name', { hasText: itemName })).toBeVisible();
     page.once('dialog', (d) => d.accept());
-    const row = page.locator(`tr[data-item-row]:has(.vendor-menu-item__name:text-is("${itemName}"))`);
+    const row = page.locator(`.vendor-menu-card[data-item-row]:has(.vendor-menu-item__name:text-is("${itemName}"))`);
     await row.locator('[data-delete-item]').click();
     await expect(row).toHaveCount(0);
+  });
+
+  test('vendor can toggle availability and stock from the item card', async ({ page }) => {
+    await page.goto('/vendor/menu');
+    const itemName = `Card Item ${Date.now()}`;
+    await page.locator('form[action="/vendor/menu"] input[name="name"]').fill(itemName);
+    await page.locator('form[action="/vendor/menu"] input[name="price"]').fill('50');
+    await page.locator('form[action="/vendor/menu"] button[type="submit"]').click();
+
+    const card = page.locator(`.vendor-menu-card[data-item-row]:has(.vendor-menu-item__name:text-is("${itemName}"))`);
+    await expect(card).toHaveCount(1);
+
+    const pill = card.locator('[data-toggle-availability]');
+    await expect(pill).toHaveClass(/is-available/);
+    await pill.click();
+    await expect(pill).toHaveClass(/is-unavailable/);
+    await expect(pill.locator('.vmc-avail__label')).toHaveText('Unavailable');
+    await pill.click();
+    await expect(pill).toHaveClass(/is-available/);
+
+    await card.locator('[data-inventory-enabled]').check();
+    await expect(card.locator('[data-save-inventory]')).toHaveCount(0);
+    await card.locator('[data-inventory-inc]').click();
+    await expect(card.locator('[data-inventory-summary]')).toContainText('1 sellable');
+
+    await page.reload();
+    const reloaded = page.locator(`.vendor-menu-card[data-item-row]:has(.vendor-menu-item__name:text-is("${itemName}"))`);
+    await expect(reloaded.locator('[data-toggle-availability]')).toHaveClass(/is-available/);
+    await expect(reloaded.locator('[data-inventory-summary]')).toContainText('1 sellable');
+
+    page.once('dialog', (d) => d.accept());
+    await reloaded.locator('[data-delete-item]').click();
+    await expect(reloaded).toHaveCount(0);
   });
 
   test('vendor can view completed orders', async ({ page }) => {

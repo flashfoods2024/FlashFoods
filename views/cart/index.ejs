@@ -7,8 +7,14 @@
 .variant-select option { font-size:13px; }
 .cart-price-cell { font-size:14px;font-weight:700; }
 .cart-subtotal-cell { font-size:14px;font-weight:700; }
-.cart-qty-form { display:flex;gap:4px;align-items:center; }
-.cart-qty-input { width:50px; }
+.qty-stepper { display:inline-flex;align-items:center;border:1px solid #e5e7eb;border-radius:10px;background:#fff;overflow:hidden;vertical-align:middle; }
+.qty-stepper__btn { width:34px;height:34px;border:0;background:#fff;color:#ea580c;font-size:19px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center; }
+.qty-stepper__btn:hover:not(:disabled) { background:#fff7ed; }
+.qty-stepper__btn:disabled { color:#cbd5e1;cursor:not-allowed; }
+.qty-stepper__value { min-width:36px;text-align:center;font-weight:700;font-size:14px;color:#111827; }
+.qty-status { display:block;min-height:13px;margin-top:3px;font-size:10px;line-height:1.2;color:#6b7280; }
+.qty-status[data-state="saving"] { color:#9a3412; }
+.qty-status[data-state="error"] { color:#b91c1c; }
 .btn:disabled { opacity:0.5; cursor:not-allowed; }
 
 @media (max-width: 768px) {
@@ -22,8 +28,9 @@
   .variant-select { min-width: 120px !important; min-height: 30px; font-size: 12px; }
   .variant-select-wrap { margin-top: 3px; }
   .variant-required-warn { font-size: 10px; margin: 0 0 1px; }
-  .cart-qty-input { width: 36px; min-height: 30px; font-size: 12px; text-align: center; }
-  .cart-qty-form .btn--small { min-height: 30px; padding: 3px 8px; font-size: 11px; }
+  .qty-stepper__btn { width: 30px; height: 30px; font-size: 16px; }
+  .qty-stepper__value { min-width: 28px; font-size: 12px; }
+  .qty-status { font-size: 9px; }
   .cart-price-cell { font-size: 11px; }
   .cart-subtotal-cell { font-size: 11px; }
   .cart-total { margin: 8px 0 0; font-size: 14px; }
@@ -52,6 +59,11 @@
     <a class="btn portal-btn" href="/shops">Browse canteens</a>
   </div>
 <% } else { %>
+  <div class="card portal-card" id="cart-empty" style="display:none;">
+    <p>Your cart is empty.</p>
+    <a class="btn portal-btn" href="/shops">Browse canteens</a>
+  </div>
+  <div id="cart-content">
   <div class="card portal-card">
     <table class="table" id="cart-table">
       <thead>
@@ -67,11 +79,15 @@
         <% lines.forEach(function(line) { %>
           <% var hasVariants = line.variants && line.variants.length > 1; %>
           <% var variantMissing = hasVariants && line.variantId == null; %>
-          <tr data-menu-item-id="<%= line.menuItemId %>">
+          <tr data-menu-item-id="<%= line.menuItemId %>" data-unit-paise="<%= line.unitPaise == null ? '' : line.unitPaise %>" data-max-quantity="<%= line.maxQuantity %>" data-available="<%= line.available ? 'true' : 'false' %>" data-out-of-stock="<%= line.outOfStock ? 'true' : 'false' %>">
             <td>
               <div class="cart-item-name portal-ink"><%= line.name %></div>
-              <% if (!line.available) { %>
+              <% if (line.outOfStock) { %>
+                <span class="tag tag--warn portal-pill">Out of stock</span>
+              <% } else if (!line.available) { %>
                 <span class="tag tag--warn portal-pill">Unavailable</span>
+              <% } else if (line.inventoryEnabled && line.sellableQuantity != null) { %>
+                <span class="muted small portal-soft"><%= line.sellableQuantity %> left</span>
               <% } %>
               <% if (hasVariants) { %>
                 <div class="variant-select-wrap" style="margin-top:6px;">
@@ -98,11 +114,12 @@
               <% } %>
             </td>
             <td>
-              <form method="post" action="/cart/line" class="inline-form cart-qty-form">
-                <input type="hidden" name="menuItemId" value="<%= line.menuItemId %>" />
-                <input class="input--qty cart-qty-input" name="quantity" type="number" min="0" max="99" value="<%= line.quantity %>" />
-                <button class="btn btn--ghost btn--small" type="submit">Update</button>
-              </form>
+              <div class="qty-stepper" role="group" aria-label="Quantity for <%= line.name %>">
+                <button type="button" class="qty-stepper__btn qty-minus" aria-label="Decrease quantity">−</button>
+                <span class="qty-stepper__value" data-qty="<%= line.quantity %>"><%= line.quantity %></span>
+                <button type="button" class="qty-stepper__btn qty-plus" aria-label="Increase quantity" <%= line.available && !line.outOfStock && line.quantity < line.maxQuantity ? '' : 'disabled' %>>+</button>
+              </div>
+              <span class="qty-status" aria-live="polite"></span>
             </td>
             <td class="cart-subtotal-cell portal-price">
               <span class="line-subtotal-display">
@@ -191,15 +208,15 @@
       </form>
 
       <% if (shop && shop.paymentGateway === "razorpay") { %>
-        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
           Pay with Razorpay
         </button>
       <% } else if (shop && shop.paymentGateway === "easebuzz") { %>
-        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
           Pay with Easebuzz
         </button>
       <% } else if (shop && shop.paymentGateway === "phonepe") { %>
-        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
           Pay with PhonePe
         </button>
       <% } else { %>
@@ -213,6 +230,7 @@
       Payment is simulated. You will get a pickup code to show at the counter.
     </p>
   </div>
+  </div>
 <% } %>
 
 <%- include("../partials/student-bottomnav") %>
@@ -222,30 +240,60 @@
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <% } %>
 
+<script id="cart-initial-state" type="application/json"><%- JSON.stringify({
+  lines,
+  subtotalPaise,
+  discountPercent: typeof discountPercent !== "undefined" ? discountPercent : 0,
+  discountPaise,
+  parcelChargePaise,
+  totalPaise: subtotalPaise - discountPaise + parcelChargePaise,
+  allVariantsSelected,
+  cartOrderable,
+  empty: lines.length === 0,
+}).replace(/</g, "\\u003c") %></script>
+
 <script>
   var allVariantsSelected = <%= allVariantsSelected ? 'true' : 'false' %>;
+  var cartOrderable = <%= cartOrderable ? 'true' : 'false' %>;
 
   // ── ORDER TYPE TOGGLE ──
   var orderTypeRadios = document.querySelectorAll('input[name="orderType"]');
   var orderTypeLabels = document.querySelectorAll(".order-type-option");
   var parcelChargeEnabled = <%= shop?.parcelChargeEnabled ? 'true' : 'false' %>;
-  var parcelChargeParcel = <%= Number(parcelCharge) %>;
-  var cartSubtotal = <%= subtotal %>;
-  var cartDiscount = <%= Number(typeof discountAmount !== 'undefined' ? discountAmount : 0) %>;
+  var cartSubtotalPaise = <%= subtotalPaise %>;
+  var cartDiscountPercent = <%= typeof discountPercent !== 'undefined' ? discountPercent : 0 %>;
+  var cartDiscountPaise = <%= discountPaise %>;
+  var parcelChargePaise = <%= parcelChargePaise %>;
   var parcelRow = document.getElementById("parcel-charge-row");
   var parcelAmountEl = document.getElementById("parcel-charge-amount");
   var subtotalEl = document.getElementById("cart-subtotal");
   var totalEl = document.getElementById("cart-total");
+  var cartInitialState = JSON.parse(document.getElementById("cart-initial-state").textContent);
+
+  function rupees(paise) {
+    return (Number(paise) / 100).toFixed(2);
+  }
 
   function updateParcelDisplay() {
     var isParcel = getOrderType() === "parcel" && parcelChargeEnabled;
     if (parcelRow) {
       parcelRow.style.display = isParcel ? "" : "none";
     }
+    if (subtotalEl) subtotalEl.textContent = rupees(cartSubtotalPaise);
+    var discountEl = document.getElementById("discount-amount");
+    if (discountEl) discountEl.textContent = rupees(cartDiscountPaise);
+    if (parcelAmountEl) parcelAmountEl.textContent = rupees(parcelChargePaise);
     if (totalEl) {
-      var total = cartSubtotal - cartDiscount + (isParcel ? parcelChargeParcel : 0);
-      totalEl.textContent = total.toFixed(2);
+      totalEl.textContent = rupees(
+        cartSubtotalPaise - cartDiscountPaise + (isParcel ? parcelChargePaise : 0),
+      );
     }
+  }
+
+  function updatePayButtons() {
+    document.querySelectorAll("#rzp-button, #easebuzz-button, #phonepe-button").forEach(function(btn) {
+      btn.disabled = !allVariantsSelected || !cartOrderable;
+    });
   }
 
   function getOrderType() {
@@ -305,12 +353,26 @@
           priceCell.textContent = data.variantPrice != null ? '₹' + Number(data.variantPrice).toFixed(2) : '—';
         }
 
-        // Update subtotal display
-        var qtyInput = row.querySelector('.cart-qty-input');
-        var qty = qtyInput ? Number(qtyInput.value) : 1;
-        var subCell = row.querySelector('.line-subtotal-display');
-        if (subCell) {
-          subCell.textContent = data.variantPrice != null ? '₹' + Number(data.variantPrice * qty).toFixed(2) : '—';
+        // Fold the server's authoritative variant totals into the cached state
+        // so later quantity saves and rollbacks start from the right numbers.
+        var qty = currentQty(row);
+        var unitPaise = data.variantPrice != null ? Math.round(Number(data.variantPrice) * 100) : null;
+        if (lastServerState) {
+          var line = lastServerState.lines.find(function(l) { return l.menuItemId === mid; });
+          if (line) {
+            line.variantId = variantId ? Number(variantId) : null;
+            line.variantPrice = data.variantPrice;
+            line.variantMissing = data.variantPrice == null;
+            line.unitPaise = unitPaise;
+            line.lineSubtotalPaise = unitPaise == null ? null : unitPaise * qty;
+          }
+          lastServerState.subtotalPaise = Math.round(Number(data.subtotal) * 100);
+          lastServerState.discountPercent = Number(data.discountPercent) || 0;
+          lastServerState.discountPaise = Math.round(Number(data.discountAmount || 0) * 100);
+          lastServerState.parcelChargePaise = Math.round(Number(data.parcelCharge || 0) * 100);
+          lastServerState.totalPaise = Math.round(Number(data.totalParcel || 0) * 100);
+          lastServerState.allVariantsSelected = data.allVariantsSelected;
+          renderState(lastServerState);
         }
 
         // Update warning banner
@@ -318,34 +380,6 @@
         if (warnBanner && data.variantPrice != null) {
           warnBanner.remove();
         }
-
-        // Update cart subtotal and parcel info from server-computed values
-        cartSubtotal = Number(data.subtotal);
-        if (data.parcelCharge != null) {
-          parcelChargeParcel = Number(data.parcelCharge);
-        }
-        if (subtotalEl) {
-          subtotalEl.textContent = cartSubtotal.toFixed(2);
-        }
-        if (parcelAmountEl) {
-          parcelAmountEl.textContent = parcelChargeParcel.toFixed(2);
-        }
-        if (data.discountAmount != null) {
-          cartDiscount = Number(data.discountAmount);
-          var discEl = document.getElementById("discount-amount");
-          if (discEl) discEl.textContent = cartDiscount.toFixed(2);
-        }
-
-        // Re-evaluate all-variants state
-        allVariantsSelected = data.allVariantsSelected;
-
-        // Enable/disable payment buttons
-        document.querySelectorAll('#rzp-button, #easebuzz-button, #phonepe-button').forEach(function(btn) {
-          btn.disabled = !allVariantsSelected;
-        });
-
-        // Refresh the total display with the updated subtotal
-        updateParcelDisplay();
 
         // Show/hide validation banner
         var valBanner = document.querySelector('.card[style*="border-left:4px solid #e63946"]');
@@ -368,22 +402,235 @@
     });
   });
 
-  // ── QUANTITY CHANGE: update subtotal display immediately ──
-  document.querySelectorAll('.cart-qty-input').forEach(function(inp) {
-    inp.addEventListener('change', function() {
-      var row = inp.closest('tr');
-      if (!row) return;
-      var qty = Number(inp.value) || 1;
-      var priceCell = row.querySelector('.cart-price-cell');
-      var priceText = priceCell ? priceCell.textContent.trim() : '';
-      var priceMatch = priceText.match(/[\d.]+/);
-      if (priceMatch) {
-        var p = Number(priceMatch[0]);
-        var subCell = row.querySelector('.line-subtotal-display');
-        if (subCell) subCell.textContent = '₹' + Number(p * qty).toFixed(2);
-      }
+  // ── QUANTITY STEPPER: optimistic display + serialized autosave ──
+  var cartRows = {};
+  var rowStates = {};
+  var lastServerState = cartInitialState;
+
+  function currentQty(row) {
+    var el = row.querySelector('[data-qty]');
+    return el ? Number(el.textContent) || 0 : 0;
+  }
+
+  function rowLine(row) {
+    var unit = row.getAttribute('data-unit-paise');
+    var max = Number(row.getAttribute('data-max-quantity'));
+    return {
+      quantity: currentQty(row),
+      unitPaise: unit === '' || unit == null ? null : Number(unit),
+      maxQuantity: Number.isFinite(max) ? max : 99,
+      available: row.getAttribute('data-available') === 'true',
+      outOfStock: row.getAttribute('data-out-of-stock') === 'true',
+    };
+  }
+
+  function paintRow(row, quantity) {
+    var line = rowLine(row);
+    var q = Math.max(0, Math.min(quantity, line.maxQuantity));
+    var qtyEl = row.querySelector('[data-qty]');
+    if (qtyEl) qtyEl.textContent = q;
+    var subEl = row.querySelector('.line-subtotal-display');
+    if (subEl) subEl.textContent = line.unitPaise == null ? '—' : '₹' + rupees(line.unitPaise * q);
+    var plus = row.querySelector('.qty-plus');
+    if (plus) plus.disabled = !line.available || line.outOfStock || q >= line.maxQuantity;
+    return q;
+  }
+
+  function recomputeTotals() {
+    var sum = 0;
+    Object.keys(cartRows).forEach(function(mid) {
+      var row = cartRows[mid];
+      if (!row || row.style.display === 'none') return;
+      var line = rowLine(row);
+      if (line.unitPaise != null) sum += line.unitPaise * line.quantity;
     });
+    cartSubtotalPaise = sum;
+    cartDiscountPaise = cartDiscountPercent > 0
+      ? Math.min(sum, Math.round((sum * cartDiscountPercent) / 100))
+      : 0;
+    updateParcelDisplay();
+  }
+
+  function setStatus(row, text, state) {
+    var el = row.querySelector('.qty-status');
+    if (!el) return;
+    el.textContent = text || '';
+    if (state) el.setAttribute('data-state', state);
+    else el.removeAttribute('data-state');
+  }
+
+  // Render a server snapshot. Used for successful saves and for rollback, so
+  // the browser always ends on authoritative quantity/price/stock values.
+  function renderState(state) {
+    if (!state || !Array.isArray(state.lines)) return;
+    lastServerState = state;
+    cartSubtotalPaise = state.subtotalPaise;
+    cartDiscountPercent = state.discountPercent;
+    cartDiscountPaise = state.discountPaise;
+    parcelChargePaise = state.parcelChargePaise;
+
+    var seen = {};
+    state.lines.forEach(function(line) {
+      seen[line.menuItemId] = true;
+      var row = cartRows[line.menuItemId];
+      if (!row) return;
+      row.style.display = '';
+      row.style.opacity = '';
+      row.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
+      row.setAttribute('data-unit-paise', line.unitPaise == null ? '' : line.unitPaise);
+      row.setAttribute('data-max-quantity', line.maxQuantity);
+      row.setAttribute('data-available', line.available ? 'true' : 'false');
+      row.setAttribute('data-out-of-stock', line.outOfStock ? 'true' : 'false');
+      paintRow(row, line.quantity);
+      var subEl = row.querySelector('.line-subtotal-display');
+      if (subEl) subEl.textContent = line.lineSubtotalPaise == null ? '—' : '₹' + rupees(line.lineSubtotalPaise);
+    });
+
+    Object.keys(cartRows).forEach(function(mid) {
+      if (seen[mid]) return;
+      var row = cartRows[mid];
+      if (row && row.parentNode) row.parentNode.removeChild(row);
+      delete cartRows[mid];
+      delete rowStates[mid];
+    });
+
+    allVariantsSelected = state.allVariantsSelected;
+    cartOrderable = state.cartOrderable;
+    updatePayButtons();
+    updateParcelDisplay();
+
+    if (state.empty) {
+      var content = document.getElementById('cart-content');
+      var empty = document.getElementById('cart-empty');
+      if (content) content.style.display = 'none';
+      if (empty) empty.style.display = '';
+    }
+  }
+
+  function markSaved(st) {
+    var row = cartRows[st.mid];
+    if (!row) return;
+    setStatus(row, 'Saved', 'ok');
+    clearTimeout(st.statusTimer);
+    st.statusTimer = setTimeout(function() {
+      if (cartRows[st.mid]) setStatus(cartRows[st.mid], '', '');
+    }, 1200);
+  }
+
+  // Single-flight per row: while a request is in flight the latest desired
+  // quantity is queued, so rapid clicks collapse into ordered saves.
+  function saveQuantity(st, qtyOverride) {
+    var row = cartRows[st.mid];
+    if (!row) return;
+    if (st.inFlight) {
+      st.queued = qtyOverride != null ? qtyOverride : currentQty(row);
+      return;
+    }
+    var qty = qtyOverride != null ? qtyOverride : currentQty(row);
+    st.inFlight = true;
+    st.queued = null;
+    setStatus(row, 'Saving…', 'saving');
+    fetch('/cart/line', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ menuItemId: st.mid, quantity: qty }),
+    })
+      .then(function(r) {
+        return r.json().then(function(data) { return { ok: r.ok, data: data }; });
+      })
+      .then(function(res) {
+        st.inFlight = false;
+        renderState(res.data);
+        var want = st.queued;
+        st.queued = null;
+        if (!res.ok || !res.data.success) {
+          var failedRow = cartRows[st.mid];
+          if (failedRow) setStatus(failedRow, res.data.error || 'Could not save', 'error');
+          return;
+        }
+        if (want != null && cartRows[st.mid]) {
+          if (want <= 0) {
+            cartRows[st.mid].style.display = 'none';
+            saveQuantity(st, 0);
+            return;
+          }
+          if (want !== currentQty(cartRows[st.mid])) {
+            paintRow(cartRows[st.mid], want);
+            recomputeTotals();
+            saveQuantity(st);
+            return;
+          }
+        }
+        markSaved(st);
+      })
+      .catch(function() {
+        st.inFlight = false;
+        st.queued = null;
+        renderState(lastServerState);
+        var row = cartRows[st.mid];
+        if (row) setStatus(row, 'Not saved — check connection', 'error');
+      });
+  }
+
+  function scheduleSave(st) {
+    clearTimeout(st.timer);
+    st.timer = setTimeout(function() {
+      st.timer = null;
+      saveQuantity(st);
+    }, 350);
+  }
+
+  document.querySelectorAll('tr[data-menu-item-id]').forEach(function(row) {
+    var mid = row.getAttribute('data-menu-item-id');
+    cartRows[mid] = row;
+    var st = {
+      mid: mid,
+      timer: null,
+      statusTimer: null,
+      inFlight: false,
+      queued: null,
+    };
+    rowStates[mid] = st;
+
+    var plus = row.querySelector('.qty-plus');
+    if (plus) {
+      plus.addEventListener('click', function() {
+        var line = rowLine(row);
+        if (!line.available || line.outOfStock) return;
+        var next = Math.min(line.quantity + 1, line.maxQuantity);
+        if (next === line.quantity) return;
+        paintRow(row, next);
+        recomputeTotals();
+        setStatus(row, 'Saving…', 'saving');
+        scheduleSave(st);
+      });
+    }
+
+    var minus = row.querySelector('.qty-minus');
+    if (minus) {
+      minus.addEventListener('click', function() {
+        var next = currentQty(row) - 1;
+        if (next <= 0) {
+          // Remove the line: hide it and subtract its subtotal immediately,
+          // then let the server confirm. A failure restores the snapshot.
+          row.style.display = 'none';
+          recomputeTotals();
+          clearTimeout(st.timer);
+          st.timer = null;
+          setStatus(row, 'Removing…', 'saving');
+          saveQuantity(st, 0);
+          return;
+        }
+        paintRow(row, next);
+        recomputeTotals();
+        setStatus(row, 'Saving…', 'saving');
+        scheduleSave(st);
+      });
+    }
   });
+
+  renderState(cartInitialState);
 
   // ── RAZORPAY ──
   var rzpButton = document.getElementById("rzp-button");

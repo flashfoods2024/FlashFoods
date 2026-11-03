@@ -12,6 +12,7 @@ import { Shop } from "./models/Shop.js";
 import { MenuItem } from "./models/MenuItem.js";
 import { Order } from "./models/Order.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
+import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
@@ -31,7 +32,7 @@ import {
   formatPickupTime,
   getPickupUrgency,
 } from "./utils/time.js";
-import { initSocket } from "./socket/index.js";
+import { initSocket, emitMenuSnapshot } from "./socket/index.js";
 import { fcmRouter } from "./routes/api/fcm.js";
 import "./config/firebase-admin.js";
 import { storageConfig } from "./utils/invoice/storage.js";
@@ -293,7 +294,7 @@ app.get("/", async (req, res) => {
           .sort({ name: 1 })
           .limit(4)
           .lean();
-        featuredItems = items.map((item) => ({
+        featuredItems = items.map(decorateMenuItem).filter(isMenuItemOrderable).map((item) => ({
           ...item,
           shopName: byId.get(String(item.shop))?.name || "",
         }));
@@ -383,6 +384,17 @@ const server = app.listen(port, "0.0.0.0", () => {
 });
 
 initSocket(server);
+
+// Abandoned checkouts hold their inventory reservation until this sweep runs.
+// No other transition frees an unpaid order, so stock would otherwise stay
+// reserved forever.
+function sweepExpiredCheckouts() {
+  expireStalePendingPaymentOrders()
+    .then(({ expiredShops }) => Promise.all(expiredShops.map(emitMenuSnapshot)))
+    .catch((err) => console.error("[Inventory] expiry sweep failed:", err.message));
+}
+sweepExpiredCheckouts();
+setInterval(sweepExpiredCheckouts, 10 * 60 * 1000).unref();
 
 // FCM hygiene: drop tokens that are both long-unseen and repeatedly failed.
 // Live bindings re-register on every app open (lastSeenAt stays fresh), so
