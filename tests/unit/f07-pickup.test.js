@@ -244,11 +244,18 @@ test("F07: pending orders page is the primary pickup surface (QR + OTP UI)", asy
   const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.ok(html.includes('id="global-qr-form"'));
-  assert.ok(html.includes('id="global-qr-input"'));
+  const panelStart = html.indexOf('<div class="global-verify-bar">');
+  const panelEnd = html.indexOf('<div id="pending-orders-region">');
+  const panel = html.slice(panelStart, panelEnd);
+  assert.ok(panel.includes("Pickup Verification"));
+  assert.ok(panel.includes("Enter OTP"));
+  assert.ok(panel.includes('id="global-otp-input"'));
   assert.ok(html.includes('id="global-qr-scan-btn"'));
   assert.ok(html.includes('id="global-handover"'));
   assert.ok(html.includes('id="global-verify-form"'));
+  assert.ok(panel.includes("Scan QR"));
+  assert.ok(panel.includes("Verify OTP"));
+  assert.doesNotMatch(panel, /Pickup code|Verify QR|global-qr-form|global-qr-input/);
   assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));
 });
 

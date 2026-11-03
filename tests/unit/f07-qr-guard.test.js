@@ -211,11 +211,11 @@ test("guard: valid camera rawValue passes shape check unchanged", async () => {
   const order = await makeReadyOrder();
   const rawValue = createPickupQr(order); // what BarcodeDetector.rawValue carries
   assert.equal(isFlashFoodsQrShape(rawValue), true);
-  // Camera handler must assign rawValue verbatim and route through the same
-  // validated submitQr() — no repair/truncate/transform in between.
-  assert.ok(EJS_SRC.includes("globalQrInput.value = codes[0].rawValue"));
-  const cameraBlock = EJS_SRC.slice(EJS_SRC.indexOf("codes[0].rawValue"));
-  assert.ok(cameraBlock.slice(0, 200).includes("submitQr()"));
+  // Camera handler must pass rawValue verbatim through the same validated
+  // submitQr() path — no repair/truncate/transform in between.
+  assert.ok(EJS_SRC.includes("submitQr(codes[0].rawValue)"));
+  const cameraBlock = EJS_SRC.slice(EJS_SRC.indexOf("submitQr(codes[0].rawValue)"));
+  assert.ok(cameraBlock.slice(0, 100).includes("submitQr(codes[0].rawValue)"));
 });
 
 test("guard: pending page wires the local error before any fetch", async () => {

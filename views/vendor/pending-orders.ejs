@@ -133,6 +133,40 @@
   padding: 6px 16px;
   font-size: 14px;
 }
+@media (max-width: 480px) {
+  .vendor-order-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vendor-order-card {
+    min-width: 0;
+  }
+  .verify-form--inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    min-width: 0;
+  }
+  .verify-form--inline label {
+    width: 100%;
+    min-width: 0;
+  }
+  .verify-form--inline label span {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .verify-form--inline input {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+  }
+  .verify-form--inline .btn {
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
+    box-sizing: border-box;
+  }
+}
 .verify-error {
   color: #dc2626;
   font-size: 13px;
@@ -199,10 +233,6 @@
   border-radius: 6px;
   font-family: monospace;
 }
-.global-verify-bar__form .btn {
-  padding: 8px 20px;
-  font-size: 15px;
-}
 .verify-btn-row {
   display: flex;
   gap: 8px;
@@ -216,6 +246,9 @@
   margin-top: 8px;
   font-size: 14px;
   font-weight: 600;
+}
+.global-verify-bar__status:empty {
+  display: none;
 }
 .global-verify-bar__status--success {
   color: #16a34a;
@@ -250,24 +283,17 @@
       <h2>Pickup Verification</h2>
       <span class="global-verify-bar__count" id="ready-count">0 ready</span>
     </div>
-    <form id="global-qr-form" class="global-verify-bar__form">
+    <form id="global-verify-form" class="global-verify-bar__form">
       <label>
-        <span>Pickup QR</span>
-        <input id="global-qr-input" name="qr" type="text" autocomplete="off" placeholder="Paste QR contents" required />
+        <span>Enter OTP</span>
+        <input id="global-otp-input" name="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
       </label>
       <div class="verify-btn-row">
-        <button class="btn btn--ghost" type="button" id="global-qr-scan-btn" hidden>Scan QR</button>
-        <button class="btn" type="submit">Verify QR</button>
+        <button class="btn btn--ghost" type="button" id="global-qr-scan-btn">Scan QR</button>
+        <button class="btn" type="submit">Verify OTP</button>
       </div>
     </form>
     <video id="global-qr-video" playsinline style="display:none;max-width:100%;border-radius:8px;margin-top:8px;"></video>
-    <form id="global-verify-form" class="global-verify-bar__form">
-      <label>
-        <span>Pickup code</span>
-        <input id="global-otp-input" name="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="one-time-code" placeholder="000000" required />
-      </label>
-      <button class="btn" type="submit">Verify OTP</button>
-    </form>
     <div id="global-verify-status" class="global-verify-bar__status"></div>
     <div id="global-handover"></div>
   </div>
@@ -658,8 +684,6 @@
 
     // Global QR verification: POST to the existing /vendor/verify-qr route,
     // show the handover card, refresh the list (completed order drops out).
-    var globalQrForm = document.getElementById("global-qr-form");
-    var globalQrInput = document.getElementById("global-qr-input");
     var globalQrScanBtn = document.getElementById("global-qr-scan-btn");
     var globalQrVideo = document.getElementById("global-qr-video");
     var qrClearTimer = null;
@@ -688,22 +712,22 @@
       return true;
     }
 
-    function submitQr() {
-      var qr = globalQrInput.value.trim();
+    function submitQr(rawValue) {
+      var qr = String(rawValue || "").trim();
       if (!qr) {
-        globalStatus.textContent = "Scan or paste a pickup QR code.";
+        globalStatus.textContent = "Scan a pickup QR code.";
         globalStatus.className = "global-verify-bar__status global-verify-bar__status--error";
         return;
       }
       if (!isFlashFoodsQrShape(qr)) {
         globalStatus.textContent = QR_SHAPE_ERROR;
         globalStatus.className = "global-verify-bar__status global-verify-bar__status--error";
-        globalQrInput.focus();
+        if (globalQrScanBtn) globalQrScanBtn.focus();
         return;
       }
       globalStatus.textContent = "";
       globalStatus.className = "global-verify-bar__status";
-      var btn = globalQrForm.querySelector('[type="submit"]');
+      var btn = globalQrScanBtn;
       if (btn) btn.disabled = true;
       fetch("/vendor/verify-qr", {
         method: "POST",
@@ -723,9 +747,8 @@
           globalStatus.textContent = "Order #" + (data.handover ? data.handover.orderNumber : "") + " verified.";
           globalStatus.className = "global-verify-bar__status global-verify-bar__status--success";
           if (data && data.handover) showHandover(data.handover);
-          globalQrInput.value = "";
           poll();
-          globalQrInput.focus();
+          if (globalQrScanBtn) globalQrScanBtn.focus();
           // Show the verified order details for 5 seconds, then return to
           // the scanner/pickup view (the completed order has dropped out).
           if (qrClearTimer) { clearTimeout(qrClearTimer); qrClearTimer = null; }
@@ -735,29 +758,21 @@
             if (box) box.innerHTML = "";
             globalStatus.textContent = "";
             globalStatus.className = "global-verify-bar__status";
-            globalQrInput.focus();
+            if (globalQrScanBtn) globalQrScanBtn.focus();
           }, 5000);
         })
         .catch(function (err) {
           globalStatus.textContent = err.message;
           globalStatus.className = "global-verify-bar__status global-verify-bar__status--error";
-          globalQrInput.focus();
+          if (globalQrScanBtn) globalQrScanBtn.focus();
         })
         .finally(function () {
           if (btn) btn.disabled = false;
         });
     }
 
-    if (globalQrForm && globalQrInput) {
-      globalQrForm.addEventListener("submit", function (e) {
-        e.preventDefault();
-        submitQr();
-      });
-    }
-
     // Camera scanning (same BarcodeDetector pattern as /vendor/verify).
-    if (globalQrScanBtn && globalQrVideo && globalQrInput && "BarcodeDetector" in window && navigator.mediaDevices) {
-      globalQrScanBtn.hidden = false;
+    if (globalQrScanBtn && globalQrVideo && "BarcodeDetector" in window && navigator.mediaDevices) {
       var qrStream = null;
       var qrTimer = null;
       function stopQr() {
@@ -779,14 +794,17 @@
             qrTimer = setInterval(function () {
               detector.detect(globalQrVideo).then(function (codes) {
                 if (codes && codes.length) {
-                  globalQrInput.value = codes[0].rawValue;
                   stopQr();
-                  submitQr();
+                  submitQr(codes[0].rawValue);
                 }
               }).catch(function () {});
             }, 400);
           })
           .catch(function () { alert("Camera unavailable."); });
+      });
+    } else if (globalQrScanBtn) {
+      globalQrScanBtn.addEventListener("click", function () {
+        alert("Camera unavailable.");
       });
     }
 
