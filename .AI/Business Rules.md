@@ -44,7 +44,18 @@ existing sessions are cleared by `attachUser`.
 
 ## 4. Menu
 
-- A menu item belongs to exactly one shop; `price > 0`; `foodType` ∈ veg|non-veg|egg|unknown.
+- A menu item belongs to exactly one shop; `price > 0`; `foodType` ∈
+  veg|egg|non-veg|both|unknown (one taxonomy in `utils/food-type.js`).
+- `both` (shown as **Both**) is a distinct classification for an item sold in vegetarian and
+  non-vegetarian variants. It is never folded into Veg or Non-Veg: the Veg, Egg and Non-Veg
+  filters match only their exact value, and Both has its own filter.
+- Vendors and admins choose Veg, Egg, Non-Veg or Both when creating or editing an item. The value is
+  stored as `foodType`; a blank value keeps the optional legacy behaviour and stores `unknown`,
+  and any other submitted value is rejected server-side. Editing without the field leaves the
+  stored classification untouched.
+- The menu filter chips (All / Veg / Egg / Non-Veg) read `foodType`. A missing or `unknown` value
+  is never inferred from an item's name or category, never matches a classification chip, and
+  stays visible under All.
 - Variants are embedded `[{label, price}]`; index 0 is the default ("Regular").
   Multi-variant items require an explicit variant at checkout.
 - Two availability flags: `manualAvailable` (vendor intent) and derived `available`
@@ -69,6 +80,15 @@ existing sessions are cleared by `attachUser`.
 - Images: max 5 MB, Cloudinary.
 - Admin menu import: upload → split → Gemini vision → preview → confirm
   (`POST /admin/vendors/:vendorId/menu/import/confirm`), guarded by `menuMutationLock`.
+- The confirm has two modes. **Import Ready** (default) is unchanged: it writes only rows
+  with a name and at least one positive price. **Import All** (`importMode=all`) writes every
+  submitted row and returns a server-computed summary instead of a flash. In Import All a
+  row without a positive price is stored with price 0 and `available`/`manualAvailable` false
+  (never a free purchasable item), a missing/unknown/unrecognised food type stays `unknown`,
+  duplicate-flagged rows are imported side by side without merging or overwriting, and a row
+  that cannot be stored (e.g. missing name) is reported with its reason. A one-shot session
+  claim prevents double insertion, a retry skips rows already written, and a staged preview
+  can only be confirmed for the shop it was extracted for.
 - Vendor menu reset (`utils/menu-reset.js#resetVendorMenu`) removes menu items under the
   shop mutation lock; historical orders and deprecated reservation metadata are retained.
 

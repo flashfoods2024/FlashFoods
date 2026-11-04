@@ -37,6 +37,8 @@
   </p>
 </div>
 
+<% var foodTypeOptions = locals.foodTypeOptions || []; %>
+<% var foodTypeLabels = { unknown: "Unclassified" }; foodTypeOptions.forEach(function (option) { foodTypeLabels[option.value] = option.label; }); %>
 <% var discountCfg = locals.discountSettings || (shop && shop.discount) || {}; %>
 <% if (locals.discountAction) { %>
 <div class="card">
@@ -321,6 +323,18 @@
       <span>Price (&#8377;)</span>
       <input name="price" type="number" min="1" step="0.01" required />
     </label>
+    <fieldset class="ft-field">
+      <legend>Food Type</legend>
+      <div class="ft-choice" data-add-foodtype>
+        <% foodTypeOptions.forEach(function (option) { %>
+          <label class="ft-choice__option ft-choice__option--<%= option.value %>" title="<%= option.hint || option.label %>">
+            <input type="radio" name="foodType" value="<%= option.value %>" />
+            <span><%= option.label %></span>
+          </label>
+        <% }) %>
+      </div>
+      <p class="muted small" style="margin:6px 0 0;">Pick Veg, Egg, Non-Veg or Both. <strong>Both</strong> means the item is available in vegetarian and non-vegetarian variants. Items without a food type appear under All only.</p>
+    </fieldset>
     <label>
       <span>Food image</span>
       <input name="image" type="file" accept="image/*" />
@@ -336,6 +350,7 @@
   <div class="vendor-menu-list">
     <% menuItems.forEach((item) => { %>
       <% var manualAvailable = item.manualAvailable !== false; %>
+      <% var itemFoodType = item.foodType || "unknown"; %>
       <% var outOfStock = !!(item.inventory && item.inventory.outOfStock); %>
       <% var inventory = item.inventory || { enabled: false, quantity: null, physicalQuantity: null, outOfStock: false, manualAvailable: item.available !== false }; %>
       <article class="vendor-menu-card" data-item-row data-item-id="<%= item._id %>">
@@ -411,6 +426,7 @@
               <div class="vendor-menu-item__price vendor-menu-card__price" data-view-price>&#8377;<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %></div>
               <div class="vendor-menu-card__meta">
                 <span data-view-category><%= item.category || "" %></span>
+                <span class="vmc-ft vmc-ft--<%= itemFoodType %>" data-view-foodtype data-value="<%= itemFoodType %>"><%= foodTypeLabels[itemFoodType] || "Unclassified" %></span>
                 <span class="vendor-menu-card__desc" data-view-desc><%= item.description || "" %></span>
               </div>
             </div>
@@ -509,6 +525,17 @@
               <span>Price (&#8377;)</span>
               <input data-edit-price type="number" min="1" step="0.01" value="<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %>" required />
             </label>
+            <fieldset class="vmc-edit-grid__wide ft-field ft-field--compact">
+              <legend>Food Type</legend>
+              <div class="ft-choice ft-choice--compact" data-edit-foodtype data-saved="<%= itemFoodType %>">
+                <% foodTypeOptions.forEach(function (option) { %>
+                  <label class="ft-choice__option ft-choice__option--<%= option.value %>" title="<%= option.hint || option.label %>">
+                    <input type="radio" name="foodType-<%= item._id %>" value="<%= option.value %>" <%= itemFoodType === option.value ? "checked" : "" %> />
+                    <span><%= option.label %></span>
+                  </label>
+                <% }) %>
+              </div>
+            </fieldset>
             <label class="vmc-edit-grid__wide">
               <span>Food image</span>
               <input data-edit-image type="file" accept="image/*" />
@@ -947,6 +974,69 @@
   margin-top: 10px;
 }
 
+/* Food type selector — same pill language as the menu filter chips. */
+.ft-field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ft-field legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.ft-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-choice__option { position: relative; display: inline-flex; align-items: center; }
+/* Two classes keep this above `.vmc-edit-grid label input` / `.form input`,
+   which would otherwise stretch the hidden radio across the pill and swallow
+   the click. pointer-events keeps the whole pill clickable; keyboard focus and
+   the label association are unchanged. */
+.ft-choice .ft-choice__option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ft-choice__option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  background: #fff;
+  border: 1.5px solid var(--border, #e5e7eb);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.ft-choice__option span:hover { border-color: #bbb; color: var(--text, #1f1f1f); }
+.ft-choice__option input:checked + span { border-width: 2px; }
+.ft-choice__option--veg input:checked + span { background: #dcfce7; border-color: #22c55e; color: #166534; }
+.ft-choice__option--non-veg input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+.ft-choice__option--egg input:checked + span { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+.ft-choice__option--both input:checked + span { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+.ft-choice__option input:focus-visible + span { outline: 3px solid rgba(255, 122, 0, 0.35); outline-offset: 2px; }
+.ft-choice--compact .ft-choice__option span { min-height: 32px; padding: 4px 12px; font-size: 12px; }
+.ft-field--compact legend { margin-bottom: 3px; font-size: 12px; color: var(--muted, #6b7280); }
+.vmc-ft {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 8px;
+  border: 1.5px solid var(--border, #e5e7eb);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.vmc-ft--veg { background: #dcfce7; border-color: #22c55e; color: #166534; }
+.vmc-ft--non-veg { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+.vmc-ft--egg { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+.vmc-ft--unknown { background: #f3f4f6; border-color: #9ca3af; color: #374151; }
+.vmc-ft--both { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+
 @media (prefers-reduced-motion: reduce) {
   .vmc-avail__spinner { animation-duration: 2s; }
   .vmc-avail { transition: none; }
@@ -976,6 +1066,8 @@
   .form .btn { width: 100%; justify-content: center; min-height: 44px; }
   .row--split .tag { font-size: 11px; min-height: 24px; padding: 3px 8px; }
   .card { padding: 14px; }
+  .ft-choice__option { flex: 1 1 auto; }
+  .ft-choice__option span { width: 100%; min-height: 44px; }
 }
 
 @media (max-width: 520px) {
@@ -1115,6 +1207,32 @@
      updateAvailabilityUi(row, item);
   }
 
+  function selectedFoodType(row) {
+    var checked = row.querySelector("[data-edit-foodtype] input:checked");
+    return checked ? checked.value : "";
+  }
+
+  function setEditFoodType(row, value) {
+    var group = row.querySelector("[data-edit-foodtype]");
+    if (!group) return;
+    var next = value || "";
+    group.setAttribute("data-saved", next);
+    group.querySelectorAll("input").forEach(function (input) {
+      input.checked = input.value === next;
+    });
+  }
+
+  function syncFoodTypeUi(row, item) {
+    if (!row || !item || !item.foodType) return;
+    var badge = row.querySelector("[data-view-foodtype]");
+    if (badge) {
+      badge.textContent = item.foodTypeLabel || item.foodType;
+      badge.className = "vmc-ft vmc-ft--" + item.foodType;
+      badge.setAttribute("data-value", item.foodType);
+    }
+    setEditFoodType(row, item.foodType);
+  }
+
   function enterEditMode(row) {
     row.querySelector("[data-view-container]").style.display = "none";
     row.querySelector("[data-edit-container]").style.display = "";
@@ -1133,6 +1251,8 @@
     row.querySelector("[data-edit-category]").value = viewCat.textContent.trim();
     row.querySelector("[data-edit-price]").value = viewPrice.textContent.replace(/[^0-9.]/g, "").trim();
     row.querySelector("[data-edit-image]").value = "";
+    var foodTypeBadge = row.querySelector("[data-view-foodtype]");
+    setEditFoodType(row, foodTypeBadge ? foodTypeBadge.getAttribute("data-value") : "");
 
     row.querySelector("[data-view-container]").style.display = "";
     row.querySelector("[data-edit-container]").style.display = "none";
@@ -1375,6 +1495,7 @@
       var catEl = row.querySelector("[data-edit-category]");
       var priceEl = row.querySelector("[data-edit-price]");
       var imageEl = row.querySelector("[data-edit-image]");
+      var foodType = selectedFoodType(row);
 
       var name = (nameEl && nameEl.value ? String(nameEl.value) : "").trim();
       var description = (descEl && descEl.value ? String(descEl.value) : "").trim();
@@ -1395,6 +1516,7 @@
       payload.append("description", description);
       payload.append("category", category);
       payload.append("price", price);
+      if (foodType) payload.append("foodType", foodType);
       if (imageEl && imageEl.files && imageEl.files[0]) {
         payload.append("image", imageEl.files[0]);
       }
@@ -1418,6 +1540,7 @@
         }
         var newPrice = item.variants && item.variants[0] ? item.variants[0].price : item.price;
         row.querySelector("[data-view-price]").textContent = "\u20B9" + Number(newPrice).toFixed(2);
+        syncFoodTypeUi(row, item);
 
         exitEditMode(row);
       } catch (e) {

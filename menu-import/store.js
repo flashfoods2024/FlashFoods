@@ -47,6 +47,52 @@ export function removeSession(id) {
 }
 
 /**
+ * Single-flight claim for a confirm/import request.
+ *
+ * Synchronous by design: JavaScript runs this to completion before any await,
+ * so two requests for the same import session can never both claim it. A
+ * repeated request returns `{ ok: false }` instead of inserting again.
+ */
+export function beginImportClaim(id) {
+  const session = sessions.get(id);
+  if (!session) return { ok: false, reason: "missing" };
+  if (session.importInFlight) return { ok: false, reason: "in_progress" };
+
+  const next = {
+    ...session,
+    importInFlight: true,
+    importStatus: "importing",
+    // Rows already written by an earlier partial attempt. A retry skips them,
+    // so a failed import never duplicates successful inserts.
+    importedIndexes: Array.isArray(session.importedIndexes) ? session.importedIndexes : [],
+  };
+  sessions.set(id, next);
+  return { ok: true, session: next };
+}
+
+/** Record one submitted row as written so a retry can skip it. */
+export function markImportItemImported(id, index) {
+  const session = sessions.get(id);
+  if (!session) return;
+  const importedIndexes = Array.isArray(session.importedIndexes)
+    ? session.importedIndexes.slice()
+    : [];
+  if (!importedIndexes.includes(index)) importedIndexes.push(index);
+  sessions.set(id, { ...session, importedIndexes });
+}
+
+/** Release the in-flight claim; the session stays available for a retry. */
+export function endImportClaim(id) {
+  const session = sessions.get(id);
+  if (!session) return;
+  sessions.set(id, {
+    ...session,
+    importInFlight: false,
+    importStatus: session.importStatus === "importing" ? "partial" : session.importStatus,
+  });
+}
+
+/**
  * Discard every staged import that belongs to one shop.
  *
  * Staged imports are not database records, but they can contain a temporary

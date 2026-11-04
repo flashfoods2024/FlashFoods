@@ -647,6 +647,10 @@ stats.reviewUnique = Object.keys(reviewKeys).length;
     });
     var importCount = document.getElementById('import-count');
     if (importCount) importCount.textContent = ready;
+    // Import All always covers every remaining extracted row, not just the
+    // ready ones or the rows currently visible under a filter.
+    var importAllCount = document.getElementById('import-all-count');
+    if (importAllCount) importAllCount.textContent = total;
     var allTab = document.querySelector('.filter-btn[data-filter="all"] .filter-btn--count');
     if (allTab) allTab.textContent = total;
     var readyTab = document.querySelector('.filter-btn[data-filter="ready"] .filter-btn--count');
@@ -700,6 +704,19 @@ stats.reviewUnique = Object.keys(reviewKeys).length;
       seenReviewKeys[identityKey] = true;
     });
     if (reviewBtn) reviewBtn.textContent = 'Review Issues (' + Object.keys(seenReviewKeys).length + ')';
+  }
+
+  // ── IMPORT ALL (explicit confirmation) ──
+  var importAllBtn = document.getElementById('import-all-btn');
+  if (importAllBtn) {
+    importAllBtn.addEventListener('click', function(event) {
+      var total = document.querySelectorAll('#import-table tbody tr:not(.row--deleted)').length;
+      var confirmed = window.confirm(
+        'Import all ' + total + ' extracted items, including items with validation issues, ' +
+        'missing food types, low confidence and duplicate warnings?'
+      );
+      if (!confirmed) event.preventDefault();
+    });
   }
 
   // ── REVIEW ISSUES BUTTON ──

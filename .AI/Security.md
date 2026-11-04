@@ -30,6 +30,11 @@
   - invoice download: `Invoice.customer`/`Order.customer` must equal the session user
 - Admin actions on a vendor's shop go through `resolveAdminVendorShop`; never trust a
   shop/vendor id from the request body without verifying the relation.
+- Menu-import confirmation additionally binds the staged session to the shop:
+  `session.shopId` must equal `req.vendorShopIdStr`, so a preview staged for one shop cannot
+  be confirmed against another. `beginImportClaim` claims the in-memory session once, so a
+  double click or repeated request cannot insert the same records twice, and a retry skips
+  rows already written.
 
 ## 3. CSRF
 

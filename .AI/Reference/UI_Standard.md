@@ -160,6 +160,15 @@ responsive item-card list (availability pill, overflow menu, orange inventory ch
 stepper with autosave status, icon Edit/Delete). It intentionally replaces the former table at every
 viewport; do not restore the table.
 
+**Food-type control (2026-11-04):** the Add and inline Edit forms use a pill radio group
+(`.ft-choice`, values from `utils/food-type.js`) with the same green/red/yellow language as
+the `ft-badge`/`filter-btn` chips; the vendor card shows a compact `.vmc-ft` badge. The hidden
+radio is 1 px and `pointer-events: none` so `.form input` / `.vmc-edit-grid label input` can
+never stretch it over the pill — keep that guard if you restyle the group. The four choices are
+Veg (green), Egg (yellow), Non-Veg (red) and Both (violet, `#ede9fe`/`#8b5cf6`/`#5b21b6`);
+Both carries the tooltip "Available in vegetarian and non-vegetarian variants" so the compact
+label stays unambiguous.
+
 **Student cart stepper exception (2026-11-04):** cart quantities use the compact
 `[−] [qty] [+]` control with automatic debounced save and optimistic totals; do not
 restore the number input or Update button. `+` is disabled for unavailable,

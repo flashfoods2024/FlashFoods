@@ -1,13 +1,13 @@
 # Testing
 
-> Verified 2026-11-04 (`7ce7d00`). Commands below are the literal `package.json` scripts.
+> Verified 2026-11-04 (`63234d1`). Commands below are the literal `package.json` scripts.
 > Never claim a suite passed without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (440 tests in the latest run; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (40 files, 497 tests in the latest run; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -36,8 +36,8 @@ node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
 - Groups: inventory, money/order math, discounts, parcel charges, cancel/adjust,
   pickup slots, QR/OTP, signatures, webhook verification, payment verification,
   FCM dispatch/targeting, invoice pipeline (data, mapping, numbering, immutability,
-  reset, field fitting, header measurement), menu reset, shop hours, permissions,
-  vendor analytics.
+  reset, field fitting, header measurement), menu reset, menu food-type classification,
+  shop hours, permissions, vendor analytics.
 - Tests are the executable specification for money and state transitions. A change there
   without a test is incomplete.
 
@@ -62,6 +62,8 @@ its own fixtures. New E2E work must follow it.
 | Order status transitions | atomic transition tests incl. illegal transition |
 | Inventory | direct availability, confirmation deduction, idempotent restoration, concurrency, autosave and live availability (`inventory.test.js`) |
 | Inventory page / daily reset / prep time | default-vs-current separation, scheduled idempotency + catch-up, reset no-clobber, manual reset, validation, authorization, order prep snapshot, responsive browser checks (`vendor-inventory.test.js`) |
+| Menu food-type classification | add/edit persistence, edit preselection, the four chips (Both independent of Veg/Egg/Non-Veg), search + filter composition, legacy unclassified handling, invalid input rejection, cross-shop denial, browser add → edit → reclassify → storefront flow (`menu-food-type.test.js`) |
+| Admin menu import | Import Ready unchanged; Import All includes flagged/unpriced rows, unpriced rows stay unorderable, missing food type stays unclassified, duplicates import separately, same-session resubmit and retry cannot duplicate, non-admin and cross-shop denial, Playwright confirm/cancel (`menu-import-all.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
 | Invoices | render, numbering, immutability, fallback |

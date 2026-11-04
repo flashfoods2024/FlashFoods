@@ -24,11 +24,11 @@ const MIME_MAP = {
 const EXTRACTION_PROMPT = `Extract every menu item from this restaurant menu image.
 
 Return ONLY valid JSON using this exact structure:
-{"items":[{"name":"","description":"","category":"","foodType":"veg|non-veg|egg|unknown","variants":[{"label":"Regular","price":0}],"confidence":0.95}]}
+{"items":[{"name":"","description":"","category":"","foodType":"veg|non-veg|egg|both|unknown","variants":[{"label":"Regular","price":0}],"confidence":0.95}]}
 
 RULES:
 - Extract EVERY item. Do not skip any.
-- foodType: use only "veg", "non-veg", "egg", or "unknown". NEVER guess — use "unknown" if not indicated.
+- foodType: use only "veg", "non-veg", "egg", "both", or "unknown". Use "both" only when the menu explicitly offers both a vegetarian and a non-vegetarian version. NEVER guess — use "unknown" if not indicated.
 - variants: if the menu shows multiple sizes/prices (e.g. Half/Full, S/M/L), add one variant per size. If only one price, use label "Regular".
 - description: use "" if none shown.
 - category: use the section heading exactly as shown. If no headings, group similar items.
@@ -45,7 +45,7 @@ function isRelevantFinishReason(finishReason) {
   return terminal.includes(finishReason);
 }
 
-const VALID_FOOD_TYPES = ["veg", "non-veg", "egg", "unknown"];
+const VALID_FOOD_TYPES = ["veg", "non-veg", "egg", "both", "unknown"];
 
 function normalizePrice(value) {
   if (value == null) return 0;

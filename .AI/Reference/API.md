@@ -101,7 +101,10 @@ also require `requireVendorShop`. Ownership is checked per object in every handl
 
 Router-level `requireDb, requireAuth, requireAdmin`; 40 routes covering shops, vendors,
 students, orders, menus, analytics, per-shop payment settings and menu import
-(`POST /vendors/:vendorId/menu/import`, `/import/confirm`).
+(`POST /vendors/:vendorId/menu/import`, `/import/confirm`). The confirm takes `importId`, the
+`items[]` payload and an optional `importMode=all`; default behaviour is Import Ready. Import All
+renders the import summary page, verifies the staged session belongs to the target shop, and
+claims the session once so a repeated submit cannot insert twice.
 
 ## 8. Devices — `routes/api/fcm.js` (mount `/api/fcm`)
 

@@ -11,11 +11,18 @@ import { requireAuth, requireAdmin, resolveAdminVendorShop } from "../middleware
 import { handleShopImageUpload, handleAdminMenuImageUpload } from "../middleware/upload.js";
 import { uploadImportFile } from "../menu-import/upload.js";
 import { stageImport, markProcessing, markError, discardImport } from "../menu-import/importer.js";
-import { updateSession, getSession } from "../menu-import/store.js";
+import {
+  beginImportClaim,
+  endImportClaim,
+  getSession,
+  markImportItemImported,
+  updateSession,
+} from "../menu-import/store.js";
 import { extractMenu } from "../menu-import/vision.js";
 import { isGatewayConfigured } from "./vendor.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { toPaise, fromPaise } from "../utils/money.js";
+import { FOOD_TYPE_OPTIONS, parseFoodType } from "../utils/food-type.js";
 import { computeParcelTotals } from "../utils/order-math.js";
 import { validateOperatingHours } from "../utils/shop-hours.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
@@ -1438,6 +1445,7 @@ adminRouter.get(
       vendor: req.targetVendor,
       shop: req.targetShop,
       menuItems,
+      foodTypeOptions: FOOD_TYPE_OPTIONS,
     });
   },
 );
@@ -1515,6 +1523,12 @@ adminRouter.post(
     const category = String((req.body && req.body.category) || "").trim();
     const price = Number((req.body && req.body.price) || 0);
     const image = req.file?.path || "";
+    const foodType = parseFoodType(req.body && req.body.foodType);
+
+    if (!foodType.ok) {
+      req.flash("error", foodType.error);
+      return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
+    }
 
     if (!name) {
       req.flash("error", "Name is required.");
@@ -1533,6 +1547,7 @@ adminRouter.post(
       price,
       image,
       variants: [{ label: "Regular", price }],
+      foodType: foodType.value,
     });
 
     req.flash("success", "Menu item created.");
@@ -1576,10 +1591,18 @@ adminRouter.patch(
       return res.status(400).json({ error: "Price must be greater than 0." });
     }
 
+    const foodTypeUpdate = parseFoodType(req.body && req.body.foodType);
+    if (!foodTypeUpdate.ok) {
+      return res.status(400).json({ error: foodTypeUpdate.error });
+    }
+
     item.name = name;
     item.category = category;
     item.description = description;
     item.price = price;
+    if (foodTypeUpdate.provided) {
+      item.foodType = foodTypeUpdate.value;
+    }
     if (item.variants && item.variants.length > 0) {
       item.variants[0].price = price;
     }
@@ -1899,86 +1922,188 @@ adminRouter.post(
   resolveAdminVendorShop,
   menuMutationLock,
   async (req, res) => {
+    const menuUrl = `/admin/vendors/${req.params.vendorId}/menu`;
+    const importUrl = `/admin/vendors/${req.params.vendorId}/menu/import`;
     try {
+      // Only the explicit Import All button sends the mode; every existing
+      // submit path keeps the historical Import Ready behaviour.
+      const importMode = req.body?.importMode === "all" ? "all" : "ready";
       const { importId } = req.body;
       if (!importId) {
         req.flash("error", "Import session not found.");
-        return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
+        return res.redirect(menuUrl);
       }
 
       const session = getSession(importId);
       if (!session) {
         req.flash("error", "Import session has expired.");
-        return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
+        return res.redirect(menuUrl);
+      }
+
+      // Session isolation: a staged preview may only be confirmed for the shop
+      // it was extracted for, whichever vendorId the request URL carries.
+      if (String(session.shopId || "") !== req.vendorShopIdStr) {
+        req.flash("error", "This import does not belong to this shop.");
+        return res.redirect(menuUrl);
       }
 
       const shop = await Shop.findById(req.vendorShopId).lean();
       if (!shop || shop.isActive === false) {
         req.flash("error", "This shop is disabled by an admin.");
-        return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
+        return res.redirect(menuUrl);
       }
 
       const rawItems = req.body.items;
       if (!rawItems || (Array.isArray(rawItems) && rawItems.length === 0)) {
         req.flash("error", "No items to import.");
-        return res.redirect(`/admin/vendors/${req.params.vendorId}/menu/import`);
+        return res.redirect(importUrl);
       }
 
       const items = Array.isArray(rawItems) ? rawItems : [rawItems];
 
-      const docs = [];
+      // Single-flight claim: a double click or repeated request for the same
+      // import session cannot insert a second time. A retry after a partial
+      // failure skips the rows recorded as already written.
+      const claim = beginImportClaim(importId);
+      if (!claim.ok) {
+        req.flash(
+          "error",
+          claim.reason === "in_progress"
+            ? "This import is already being processed."
+            : "Import session has expired.",
+        );
+        return res.redirect(menuUrl);
+      }
+      const alreadyImported = new Set(
+        Array.isArray(claim.session.importedIndexes) ? claim.session.importedIndexes : [],
+      );
+
+      // Duplicate detection is advisory (same identity rule as the preview):
+      // both copies are imported, existing menu items are never merged.
+      const nameCounts = {};
       for (const item of items) {
-        const name = String(item.name || "").trim();
-        const category = String(item.category || "").trim();
-        const description = String(item.description || "").trim();
-        const foodType = String(item.foodType || "unknown").trim().toLowerCase();
-        const rawVariants = item.variants;
+        const key = String(item?.name || "").trim().toLowerCase();
+        if (key) nameCounts[key] = (nameCounts[key] || 0) + 1;
+      }
 
-        if (!name) continue;
+      const created = [];
+      const failed = [];
+      const summary = {
+        imported: 0,
+        unavailable: 0,
+        missingFoodType: 0,
+        duplicateWarnings: 0,
+        alreadyImported: 0,
+      };
 
-        const variants = [];
-        if (Array.isArray(rawVariants)) {
-          for (const v of rawVariants) {
-            const label = String(v.label || "Regular").trim() || "Regular";
-            const price = Number(v.price) || 0;
-            if (price > 0) {
-              variants.push({ label, price });
+      try {
+        for (let index = 0; index < items.length; index += 1) {
+          if (alreadyImported.has(index)) {
+            summary.alreadyImported += 1;
+            continue;
+          }
+
+          const item = items[index] || {};
+          const name = String(item.name || "").trim();
+          // The name is the only field that cannot be represented safely: an
+          // unnamed record is reported, never silently dropped.
+          if (!name) {
+            failed.push({ name: `Row ${index + 1}`, reason: "Missing item name" });
+            continue;
+          }
+
+          const category = String(item.category || "").trim();
+          const description = String(item.description || "").trim();
+          // Canonical taxonomy: absent/unknown stays unclassified. Food type
+          // is never inferred from the name or category.
+          const parsedFoodType = parseFoodType(item.foodType);
+          const foodType = parsedFoodType.ok ? parsedFoodType.value : "unknown";
+
+          const variants = [];
+          if (Array.isArray(item.variants)) {
+            for (const variant of item.variants) {
+              const label = String(variant?.label || "Regular").trim() || "Regular";
+              const variantPrice = Number(variant?.price);
+              if (Number.isFinite(variantPrice) && variantPrice > 0) {
+                variants.push({ label, price: variantPrice });
+              }
             }
           }
+          const hasPrice = variants.length > 0;
+
+          // Import Ready keeps its existing rule exactly: write only rows with
+          // a name and at least one positive price.
+          if (importMode === "ready" && !hasPrice) continue;
+
+          const doc = {
+            shop: req.vendorShopId,
+            name,
+            category,
+            description,
+            price: hasPrice ? variants[0].price : 0,
+            foodType,
+            variants: hasPrice ? variants : [{ label: "Regular", price: 0 }],
+            available: true,
+          };
+          if (!hasPrice) {
+            // Never a free purchasable product: the extracted row is preserved
+            // as an explicitly unavailable item until a real price is supplied.
+            doc.available = false;
+            doc.manualAvailable = false;
+          }
+
+          try {
+            const saved = await MenuItem.create(doc);
+            created.push(saved);
+            markImportItemImported(importId, index);
+            summary.imported += 1;
+            if (!hasPrice) summary.unavailable += 1;
+            if (foodType === "unknown") summary.missingFoodType += 1;
+            if ((nameCounts[name.toLowerCase()] || 0) > 1) summary.duplicateWarnings += 1;
+          } catch (error) {
+            failed.push({ name, reason: error?.message || "Could not save this item" });
+          }
         }
-
-        if (variants.length === 0) continue;
-
-        const price = variants[0].price;
-
-        const validFoodTypes = ["veg", "non-veg", "egg", "unknown"];
-        const normalizedFoodType = validFoodTypes.includes(foodType)
-          ? foodType
-          : "unknown";
-
-        docs.push({
-          shop: req.vendorShopId,
-          name,
-          category,
-          description,
-          price,
-          foodType: normalizedFoodType,
-          variants,
-          available: true,
-        });
+      } finally {
+        endImportClaim(importId);
       }
 
-      if (docs.length === 0) {
-        req.flash("error", "No valid items to import.");
-        return res.redirect(`/admin/vendors/${req.params.vendorId}/menu/import`);
+      if (importMode === "ready") {
+        if (created.length === 0) {
+          req.flash("error", "No valid items to import.");
+          return res.redirect(importUrl);
+        }
+        discardImport(importId);
+        req.flash("success", `${created.length} menu item(s) imported successfully.`);
+        return res.redirect(menuUrl);
       }
 
-      await MenuItem.insertMany(docs);
+      // Import All always returns an explicit, server-computed summary; the
+      // client-supplied counts and readiness flags are never trusted.
+      const extractedTotal = Array.isArray(session.visionResult?.items)
+        ? session.visionResult.items.length
+        : items.length;
+      // Keep the session only while a retry could still help; successful rows
+      // are recorded so a retry only attempts the failures.
+      if (failed.length === 0) discardImport(importId);
 
-      discardImport(importId);
-
-      req.flash("success", `${docs.length} menu item(s) imported successfully.`);
-      return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
+      return res.render("admin/vendors/menu-import-result", {
+        pageTitle: "Import Summary",
+        activeSection: "menus",
+        vendor: req.targetVendor,
+        shop: req.targetShop,
+        mode: importMode,
+        totalExtracted: extractedTotal,
+        submitted: items.length,
+        summary: {
+          ...summary,
+          failed,
+          notAttempted: Math.max(0, extractedTotal - items.length),
+        },
+        canRetry: failed.length > 0,
+        menuUrl,
+        importUrl,
+      });
     } catch (err) {
       console.error("Import confirm error:", err);
       req.flash("error", err.message || "Failed to import menu items.");

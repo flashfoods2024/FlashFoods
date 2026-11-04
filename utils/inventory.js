@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { FOOD_TYPE_LABELS, FOOD_TYPE_UNKNOWN } from "./food-type.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Order } from "../models/Order.js";
 import {
@@ -244,6 +245,8 @@ export function serializeMenuItem(item) {
     name: decorated.name,
     description: decorated.description,
     category: decorated.category,
+    foodType: decorated.foodType || FOOD_TYPE_UNKNOWN,
+    foodTypeLabel: FOOD_TYPE_LABELS[decorated.foodType] || FOOD_TYPE_LABELS.unknown,
     price: decorated.price,
     image: decorated.image,
     available: decorated.available,

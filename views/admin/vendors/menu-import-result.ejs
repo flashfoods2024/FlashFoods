@@ -1,0 +1,115 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="hero hero--compact">
+  <h1>Import summary</h1>
+  <p class="muted">
+    Every extracted item in this import session was processed. Rows that could not be written are
+    listed below — nothing was dropped silently.
+  </p>
+</section>
+
+<div class="card">
+  <div class="import-summary-grid">
+    <div class="import-summary">
+      <span class="import-summary__value"><%= totalExtracted %></span>
+      <span class="import-summary__label">Total extracted</span>
+    </div>
+    <div class="import-summary">
+      <span class="import-summary__value"><%= submitted %></span>
+      <span class="import-summary__label">Submitted rows</span>
+    </div>
+    <div class="import-summary import-summary--ok">
+      <span class="import-summary__value"><%= summary.imported %></span>
+      <span class="import-summary__label">Imported</span>
+    </div>
+    <div class="import-summary import-summary--warn">
+      <span class="import-summary__value"><%= summary.unavailable %></span>
+      <span class="import-summary__label">Stored unavailable (no price)</span>
+    </div>
+    <div class="import-summary import-summary--warn">
+      <span class="import-summary__value"><%= summary.missingFoodType %></span>
+      <span class="import-summary__label">Missing food type</span>
+    </div>
+    <div class="import-summary import-summary--warn">
+      <span class="import-summary__value"><%= summary.duplicateWarnings %></span>
+      <span class="import-summary__label">Duplicate warnings</span>
+    </div>
+    <div class="import-summary import-summary--danger">
+      <span class="import-summary__value"><%= summary.failed.length %></span>
+      <span class="import-summary__label">Could not import</span>
+    </div>
+  </div>
+
+  <p class="muted small" style="margin:12px 0 0;">
+    Missing food types are stored as unclassified — they are never guessed or treated as Veg.
+    Items without a positive price are saved as unavailable so they can never be ordered for free.
+    Duplicate-flagged rows are imported as separate items; existing menu items are never merged or overwritten.
+    <% if (summary.alreadyImported > 0) { %>
+      <strong><%= summary.alreadyImported %></strong> row(s) were already imported by an earlier attempt
+      and were skipped, so they were not duplicated.
+    <% } %>
+    <% if (summary.notAttempted > 0) { %>
+      <strong><%= summary.notAttempted %></strong> extracted item(s) were removed from this form before
+      submitting and were therefore not imported.
+    <% } %>
+  </p>
+</div>
+
+<% if (summary.failed.length > 0) { %>
+<div class="card">
+  <h2 class="h2" style="margin-top:0;">Could not be imported</h2>
+  <ul class="import-summary-failures">
+    <% summary.failed.forEach(function (failure) { %>
+      <li><strong><%= failure.name %></strong> — <%= failure.reason %></li>
+    <% }) %>
+  </ul>
+  <% if (canRetry) { %>
+    <p class="muted small" style="margin:10px 0 0;">
+      This import session is still open. Submitting it again retries only the rows above; items that
+      were already imported are skipped.
+    </p>
+  <% } %>
+</div>
+<% } %>
+
+<div class="card">
+  <div class="row" style="gap:8px;flex-wrap:wrap;">
+    <a class="btn" href="<%= menuUrl %>">Back to menu</a>
+    <a class="btn btn--outline" href="<%= importUrl %>">Import another file</a>
+  </div>
+</div>
+
+<style>
+.import-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.import-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.import-summary--ok { border-left-color: var(--green); }
+.import-summary--warn { border-left-color: #f59e0b; }
+.import-summary--danger { border-left-color: var(--danger); }
+.import-summary__value { font-size: 22px; font-weight: 950; line-height: 1.1; }
+.import-summary__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.import-summary-failures { margin: 0; padding-left: 18px; font-size: 13px; }
+.import-summary-failures li { margin-bottom: 4px; }
+</style>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

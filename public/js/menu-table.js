@@ -52,7 +52,9 @@
         else if (filter === 'duplicate'){ if (status !== 'duplicate') show = false; }
         else if (filter === 'noprice')  { if (status !== 'noprice') show = false; }
         else if (filter === 'lowconf')  { if (conf >= 0.7) show = false; }
-        else if (filter === 'veg' || filter === 'non-veg' || filter === 'egg') {
+        else if (filter === 'veg' || filter === 'non-veg' || filter === 'egg' || filter === 'both') {
+          // Exact match: "both" is its own classification and is never folded
+          // into Veg or Non-Veg results.
           if (ft !== filter) show = false;
         }
       }

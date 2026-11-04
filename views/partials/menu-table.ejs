@@ -255,6 +255,7 @@ categories.sort();
 .ft-pill--non-veg.is-active { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
 .ft-pill--egg.is-active { background: #fef9c3; border-color: #eab308; color: #854d0e; }
 .ft-pill--unknown.is-active { background: #f3f4f6; border-color: #9ca3af; color: #374151; }
+.ft-pill--both.is-active { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
 
 /* static food type badge (student mode) */
 .ft-badge {
@@ -273,6 +274,7 @@ categories.sort();
 .ft-badge--non-veg { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
 .ft-badge--egg { background: #fef9c3; border-color: #eab308; color: #854d0e; }
 .ft-badge--unknown { background: #f3f4f6; border-color: #9ca3af; color: #374151; }
+.ft-badge--both { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
 
 /* availability badge (student mode) */
 .avail-badge {
@@ -562,6 +564,9 @@ categories.sort();
     <button class="btn btn--small" type="submit" id="import-btn" style="min-height:36px;font-size:13px;">
       Import <span id="import-count"><%= typeof stats !== 'undefined' ? stats.ready : 0 %></span> Items
     </button>
+    <button class="btn btn--small btn--outline" type="submit" id="import-all-btn" name="importMode" value="all" style="min-height:36px;font-size:13px;" title="Import every extracted item, including rows flagged for review">
+      Import All (<span id="import-all-count"><%= typeof stats !== 'undefined' ? stats.total : items.length %></span>)
+    </button>
     <button class="btn btn--small btn--outline" type="button" id="review-btn" style="min-height:36px;font-size:13px;">
       Review Issues (<%= typeof stats !== 'undefined' ? (typeof stats.reviewUnique !== 'undefined' ? stats.reviewUnique : (stats.review + stats.noprice + stats.duplicate)) : 0 %>)
     </button>
@@ -601,6 +606,7 @@ categories.sort();
   <button type="button" class="filter-btn" data-filter="veg">Veg</button>
   <button type="button" class="filter-btn" data-filter="non-veg">Non-Veg</button>
   <button type="button" class="filter-btn" data-filter="egg">Egg</button>
+  <button type="button" class="filter-btn" data-filter="both" title="Items available in vegetarian and non-vegetarian variants">Both</button>
   <span style="width:1px;height:18px;background:var(--border);margin:0 4px;"></span>
   <div class="cat-filter-wrap">
     <select class="cat-filter" id="cat-filter" aria-label="Filter by category">
@@ -726,7 +732,7 @@ categories.sort();
       <td><span class="cell--muted portal-soft"><%= item.category || '—' %></span></td>
       <td>
         <span class="ft-badge ft-badge--<%= item.foodType %>">
-          <%= {veg:'Veg', 'non-veg':'Non-Veg', egg:'Egg', unknown:'?'}[item.foodType] %>
+          <%= {veg:'Veg', 'non-veg':'Non-Veg', egg:'Egg', both:'Both', unknown:'?'}[item.foodType] %>
         </span>
       </td>
       <td>

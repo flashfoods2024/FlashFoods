@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { FOOD_TYPE_UNKNOWN, FOOD_TYPE_VALUES } from "../utils/food-type.js";
 
 const variantSchema = new mongoose.Schema(
   {
@@ -36,10 +37,12 @@ const menuItemSchema = new mongoose.Schema(
     inventoryReserved: { type: Number, default: 0, min: 0 },
     inventoryUpdatedAt: { type: Date, default: null },
 
+    // Canonical classification sourced from utils/food-type.js. `unknown`
+    // means "not classified yet" and is never inferred from name/category.
     foodType: {
       type: String,
-      enum: ["veg", "non-veg", "egg", "unknown"],
-      default: "unknown",
+      enum: FOOD_TYPE_VALUES,
+      default: FOOD_TYPE_UNKNOWN,
     },
     variants: {
       type: [variantSchema],

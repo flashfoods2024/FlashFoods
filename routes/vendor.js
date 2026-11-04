@@ -34,6 +34,7 @@ import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
+import { FOOD_TYPE_OPTIONS, parseFoodType } from "../utils/food-type.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import {
   completeOrderWithInventory,
@@ -213,6 +214,7 @@ vendorRouter.get(
       availability: getShopAvailability(shop),
       slotSettings: shop.pickupSlots,
       discountSettings: shop.discount,
+      foodTypeOptions: FOOD_TYPE_OPTIONS,
       menuItems,
       billingTemplate,
       billingTemplateAction: "/vendor/menu/billing-template/upload",
@@ -404,6 +406,12 @@ vendorRouter.post(
     const category = String((req.body && req.body.category) || "").trim();
     const price = Number((req.body && req.body.price) || 0);
     const image = req.file?.path || "";
+    const foodType = parseFoodType(req.body && req.body.foodType);
+
+    if (!foodType.ok) {
+      req.flash("error", foodType.error);
+      return res.redirect("/vendor/menu");
+    }
 
     if (!name) {
       req.flash("error", "Name is required.");
@@ -422,6 +430,7 @@ vendorRouter.post(
       price,
       image,
       variants: [{ label: "Regular", price }],
+      foodType: foodType.value,
     });
 
     req.flash("success", "Menu item created.");
@@ -466,10 +475,18 @@ vendorRouter.patch(
       return res.status(400).json({ error: "Price must be greater than 0." });
     }
 
+    const foodTypeUpdate = parseFoodType(req.body && req.body.foodType);
+    if (!foodTypeUpdate.ok) {
+      return res.status(400).json({ error: foodTypeUpdate.error });
+    }
+
     item.name = name;
     item.category = category;
     item.description = description;
     item.price = price;
+    if (foodTypeUpdate.provided) {
+      item.foodType = foodTypeUpdate.value;
+    }
     if (item.variants && item.variants.length > 0) {
       item.variants[0].price = price;
     }

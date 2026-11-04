@@ -153,6 +153,51 @@
 - No production data was changed. Focused inventory tests pass 22/22 and the full unit suite
   passes 422/422; final Graphify update is performed once after documentation is complete.
 
+## 2026-11-04 — Menu food-type classification wired to the vendor forms
+
+- `MenuItem.foodType` (`veg|non-veg|egg|unknown`) and the shared filter chips already existed,
+  but the vendor/admin menu forms never collected the field, so every vendor-created item
+  stayed `unknown` and was invisible to the Veg/Egg/Non-Veg chips.
+- Added `utils/food-type.js` as the single taxonomy (values, labels, options, parsing); the model
+  enum now imports it. Vendor and admin create/edit handlers validate and persist the value;
+  PATCH writes it only when the field is present, and invalid values are rejected server-side.
+  `serializeMenuItem` now exposes `foodType`/`foodTypeLabel` for in-place card updates.
+- Add and Edit use a pill radio group matching the existing chip language; the menu card shows
+  the saved classification. No second filter implementation was added — the existing chips in
+  `views/partials/menu-table.ejs` already read the canonical field.
+- Verified with 17 focused tests (including Chromium flows on `/vendor/menu` and the student
+  storefront) and 481/481 unit tests. The browser test exposed a CSS specificity bug where
+  `.vmc-edit-grid label input` stretched the visually hidden radio across the pill; the hidden
+  input is now 1px and `pointer-events: none` under a two-class selector.
+
+## 2026-11-05 — "Both" (Veg & Non-Veg) classification
+
+- Extended the canonical taxonomy with `both`, labelled **Both**, for items sold in vegetarian
+  and non-vegetarian variants. The model enum, `serializeMenuItem`, both forms and the vendor
+  card inherit it from `utils/food-type.js`; the option carries a tooltip explaining the meaning.
+- Added a fourth filter chip and matched it by exact value in `public/js/menu-table.js`, so Both
+  is never folded into Veg or Non-Veg. Student badges render `Both` with its own violet style.
+- Confirmed by 22 focused tests (add/edit persistence, preselect, filter independence, search
+  composition, legacy records, ownership, in-session Veg → Egg → Both browser flow) and 486/486
+  unit tests. No migration: existing values and unclassified records are untouched.
+
+## 2026-11-05 — Menu import “Import All”
+
+- Added a secondary **Import All (N)** action beside Import Ready on the extracted-items preview.
+  The confirm route now supports `importMode=all`: every submitted row is written, including
+  low-confidence, missing-food-type, unpriced and duplicate-flagged rows, and the response is a
+  server-computed summary page instead of a flash message.
+- Safety choices: an unpriced row is stored with price 0 and `available`/`manualAvailable` false
+  (never a free purchasable item); absent/unknown food type stays `unknown`; duplicates are
+  imported side by side without merging or overwriting; unnamed rows are reported as failures.
+  Every extracted row in the session is accounted for in the summary.
+- Hardening found during investigation: the confirm route never checked that the staged session
+  belonged to the target shop, and had no double-submit protection. Added a shop-binding check
+  and a synchronous single-flight claim with per-row progress, so a retry skips already written
+  rows and a repeated submit cannot insert twice.
+- Verified with 11 focused tests (including the Playwright confirmation accept/cancel flow) and
+  497/497 unit tests. Import Ready keeps its historical rule (name + positive price).
+
 ## Lessons that still bind
 
 1. Test isolation is a security control, not hygiene (2026-08-19).

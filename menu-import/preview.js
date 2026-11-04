@@ -6,7 +6,7 @@
  * will feed their output through this so the preview step stays uniform.
  */
 
-const VALID_FOOD_TYPES = ["veg", "non-veg", "egg", "unknown"];
+const VALID_FOOD_TYPES = ["veg", "non-veg", "egg", "both", "unknown"];
 
 function normalizeFoodType(value) {
   const raw = String(value || "").trim().toLowerCase();
