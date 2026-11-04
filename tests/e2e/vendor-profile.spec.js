@@ -248,16 +248,17 @@ test.describe("Vendor Profile V2", () => {
 
       const pages = [
         ["/vendor/orders/pending", "Pending Orders"],
-        ["/vendor/verify", "Verify Pickup"],
         ["/vendor/orders/completed", "Completed & Cancelled Orders"],
         ["/vendor/menu", "Vendor Dashboard"],
         ["/vendor/payment/settings", "Payment Settings"],
         ["/vendor/profile", "Vendor Profile"],
       ];
 
-      // Every non-profile vendor nav item is still present.
+      // Every non-profile vendor nav item is still present; the legacy
+      // Verify Pickup entry is gone.
       const navLinks = page.locator("#main-nav .vendor-nav a");
       await expect(navLinks).toHaveCount(5);
+      await expect(page.locator('#main-nav .vendor-nav a[href="/vendor/verify"]')).toHaveCount(0);
 
       for (const [path, title] of pages) {
         const response = await page.goto(path);
@@ -265,6 +266,10 @@ test.describe("Vendor Profile V2", () => {
         await expect(page).toHaveTitle(`${title} - Flash Foods`);
         await expect(page.locator("body")).not.toContainText("Something went wrong");
       }
+
+      // The removed page is no longer a route.
+      const legacy = await page.goto("/vendor/verify");
+      expect(legacy.status(), "/vendor/verify should be gone").toBe(404);
     });
 
     test("stays usable on a mobile viewport", async ({ page }) => {

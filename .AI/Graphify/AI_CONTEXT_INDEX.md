@@ -3,7 +3,7 @@
 Quick routing table for AI sessions. Full context: `.AI/Graphify/AI_CONTEXT.md` · Graph: `graphify-out/graph.json` · Report: `graphify-out/GRAPH_REPORT.md`.
 Permanent project memory: `.AI/Status.md` · `.AI/Architecture.md` · `.AI/Orchestrator.md`.
 
-**Generated** 2026-11-04 · rev `bfc763d` (working tree graph update).
+**Generated** 2026-11-05 · working tree graph update (legacy Verify Pickup page removed).
 
 | Need | Go to |
 |---|---|

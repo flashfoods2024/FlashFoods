@@ -154,6 +154,8 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
   `POST /vendor/verify-qr`); replay returns 409.
 - Backup: 6-digit OTP (`utils/otp.js`, `POST /vendor/verify`), scoped to the vendor's shop
   and `ready_for_pickup`.
+- Verification UI lives on **Pending Orders** (OTP bar, per-order OTP, QR scanner). There is
+  no dedicated Verify Pickup page; `GET /vendor/verify` returns 404.
 - Neither expires by time; credential validity is the order status. Completion invalidates
   both.
 - Forbidden: vendor pickup-confirm buttons, extra pickup states, student-scans-vendor.

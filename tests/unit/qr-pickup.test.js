@@ -389,10 +389,13 @@ test("the student order page shows the QR while awaiting pickup", async () => {
   assert.ok(html.includes("data:image/png;base64,"));
 });
 
-test("the vendor verify page offers the QR form", async () => {
-  const res = await request("/vendor/verify", { user: vendorA, accept: "text/html" });
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.ok(html.includes('action="/vendor/verify-qr"'));
-  assert.ok(html.includes('name="qr"'));
+test("the vendor verify page is gone and Pending Orders offers the QR scanner", async () => {
+  const legacy = await request("/vendor/verify", { user: vendorA, accept: "text/html" });
+  assert.equal(legacy.status, 404);
+
+  const pending = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
+  assert.equal(pending.status, 200);
+  const html = await pending.text();
+  assert.ok(html.includes('id="global-qr-scan-btn"'));
+  assert.ok(!html.includes('href="/vendor/verify"'));
 });

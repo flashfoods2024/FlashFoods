@@ -174,6 +174,15 @@ label stays unambiguous.
 restore the number input or Update button. `+` is disabled for unavailable,
 out-of-stock or stock-capped rows; `−` at quantity 1 removes the line.
 
+**Vendor discount & parcel cards (2026-11-05):** the Discount and Parcel Packaging
+settings cards in `views/partials/menu-manager.ejs` use the shared
+`.shop-settings-card` treatment (cream card, orange border, 14px radius, 36px peach
+icon square, header toggle, divider, compact controls, peach "How it works" panel).
+They intentionally replace the previous tall `.card` + separate toggle rows at every
+viewport. Keep the two cards visually identical; do not reintroduce a separate toggle
+section or restore the left orange bar. Toggle is a native checkbox with a styled
+track (orange when enabled, grey when disabled), so no new JS is required.
+
 ---
 
 ## Section F — F09 navigation motion and continuity (planned)

@@ -659,9 +659,8 @@
       form.appendChild(el);
     }
 
-    // Handover card: same data as the /vendor/verify handover card, rendered
-    // from the verify/verify-qr JSON response. No confirmation button — the
-    // order is already completed when this shows.
+    // Handover card rendered from the verify/verify-qr JSON response. No
+    // confirmation button — the order is already completed when this shows.
     function showHandover(h) {
       var box = document.getElementById("global-handover");
       if (!box || !h) return;
@@ -771,7 +770,7 @@
         });
     }
 
-    // Camera scanning (same BarcodeDetector pattern as /vendor/verify).
+    // Camera scanning via BarcodeDetector.
     if (globalQrScanBtn && globalQrVideo && "BarcodeDetector" in window && navigator.mediaDevices) {
       var qrStream = null;
       var qrTimer = null;

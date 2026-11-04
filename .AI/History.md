@@ -198,6 +198,37 @@
 - Verified with 11 focused tests (including the Playwright confirmation accept/cancel flow) and
   497/497 unit tests. Import Ready keeps its historical rule (name + positive price).
 
+## 2026-11-05 — Legacy Verify Pickup page removed
+
+- Deleted the dedicated `GET /vendor/verify` page route and `views/vendor/verify.ejs`. The
+  verification UI already existed on Pending Orders: global OTP bar, per-ready-order OTP
+  form and the `BarcodeDetector` QR scanner with handover card.
+- Removed the Verify pickup entry from `views/partials/vendor-nav.ejs` and the vendor
+  shortcut on `views/home.ejs`. Unmatched `GET /vendor/verify` now returns Express's default
+  404; no redirect alias was kept.
+- Backend completion endpoints are untouched (`POST /vendor/verify`,
+  `POST /vendor/verify-qr`): OTP/QR validation, shop ownership, atomic completion,
+  inventory, invoice, Socket.IO and FCM behaviour stay the same. Their HTML fallbacks now
+  flash and redirect to `/vendor/orders/pending` instead of rendering the deleted view.
+- Shared assets kept: `.verify-form` CSS and `utils/qr-pickup.js` / `utils/otp.js`.
+- Verified with focused unit suites (legacy 404, Pending Orders QR/OTP UI, OTP/QR success,
+  invalid/replay/ownership) and the isolated vendor-profile Playwright suite.
+
+## 2026-11-05 — Compact Discount & Parcel Packaging cards
+
+- Replaced the tall `.card` + separate toggle rows for the vendor Discount and Parcel
+  Packaging settings with a shared compact `.shop-settings-card` treatment in
+  `views/partials/menu-manager.ejs`: cream background, subtle orange border, 14 px radius,
+  36 px peach icon square, title/description + right-aligned native toggle, divider,
+  desktop input/hint row, compact save button, and a peach "How it works" panel for parcel.
+- Toggle is a styled native checkbox (orange on, grey off) — no new JS. Discount keeps the
+  existing `enabled`/`percent` fields; parcel keeps `parcelChargeEnabled`/`parcelCharge`.
+- No endpoint, schema, validation, CSRF or pricing change. The parcel card is shared with
+  the admin menu page through the same partial.
+- Verified at 320/360/375/390/414/768/1280: no horizontal overflow, aligned headers,
+  stacked mobile controls, desktop shared row; toggle/percent/charge save + reload and
+  invalid-discount rejection exercised in a browser. Added 4 focused unit tests (501 pass).
+
 ## Lessons that still bind
 
 1. Test isolation is a security control, not hygiene (2026-08-19).

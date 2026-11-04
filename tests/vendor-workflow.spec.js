@@ -80,8 +80,9 @@ test.describe('Vendor Workflow', () => {
     await expect(page).toHaveURL('/vendor/payment/settings');
   });
 
-  test('vendor can access verify pickup page', async ({ page }) => {
-    await page.goto('/vendor/verify');
-    await expect(page).toHaveURL('/vendor/verify');
+  test('legacy verify pickup page is removed', async ({ page }) => {
+    const response = await page.goto('/vendor/verify');
+    expect(response.status()).toBe(404);
+    await expect(page.locator('body')).not.toContainText('Verify pickup');
   });
 });

@@ -943,29 +943,6 @@ vendorRouter.post(
   },
 );
 
-vendorRouter.get(
-  "/vendor/verify",
-  requireDb,
-  requireAuth,
-  requireVendor,
-  requireVendorShop,
-  async (req, res) => {
-    const readyOrders = await Order.find({
-      shop: req.vendorShopId,
-      status: "ready_for_pickup",
-    })
-      .sort({ pickupTime: 1, createdAt: 1 })
-      .populate("customer", "name")
-      .lean();
-
-    return res.render("vendor/verify", {
-      pageTitle: "Verify Pickup",
-      waitingPickup: readyOrders.length,
-      orders: readyOrders,
-    });
-  },
-);
-
 vendorRouter.post(
   "/vendor/verify",
   requireDb,
@@ -981,7 +958,7 @@ vendorRouter.post(
         return res.status(400).json({ error: "Enter the 6-digit pickup code." });
       }
       req.flash("error", "Enter the 6-digit pickup code.");
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     const now = new Date();
@@ -996,7 +973,7 @@ vendorRouter.post(
         return res.status(404).json({ error: "No order waiting for pickup matches that code." });
       }
       req.flash("error", "No order waiting for pickup matches that code.");
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     console.log("Completing order via OTP:", {
@@ -1026,7 +1003,7 @@ vendorRouter.post(
         return res.status(409).json({ error: "This order was already marked collected." });
       }
       req.flash("error", "This order was already marked collected.");
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     await order.populate("customer", "name email phone");
@@ -1060,7 +1037,7 @@ vendorRouter.post(
       "success",
       `Pickup verified for ${order.customer?.name || "customer"}.`,
     );
-    return res.redirect("/vendor/verify");
+    return res.redirect("/vendor/orders/pending");
   },
 );
 
@@ -1084,7 +1061,7 @@ vendorRouter.post(
     if (!raw) {
       if (wantsJson) return res.status(400).json({ error: "Scan or enter a pickup QR code." });
       req.flash("error", "Scan or enter a pickup QR code.");
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     // Server-authoritative validation: signature and shop binding. Pickup
@@ -1103,7 +1080,7 @@ vendorRouter.post(
           return res.status(404).json({ error: "This pickup QR code is not for this canteen." });
         }
         req.flash("error", "This pickup QR code is not for this canteen.");
-        return res.redirect("/vendor/verify");
+        return res.redirect("/vendor/orders/pending");
       }
       // malformed / forged
       console.warn("[QR] rejected pickup QR:", {
@@ -1112,7 +1089,7 @@ vendorRouter.post(
       });
       if (wantsJson) return res.status(400).json({ error: "Invalid pickup QR code." });
       req.flash("error", "Invalid pickup QR code.");
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     // Atomic completion scoped to this vendor's shop. A replayed or already
@@ -1145,7 +1122,7 @@ vendorRouter.post(
           ? "This order was already collected or is not ready for pickup."
           : "Order not found.",
       );
-      return res.redirect("/vendor/verify");
+      return res.redirect("/vendor/orders/pending");
     }
 
     await order.populate("customer", "name phone");
@@ -1169,29 +1146,11 @@ vendorRouter.post(
       });
     }
 
-    const readyOrders = await Order.find({
-      shop: req.vendorShopId,
-      status: "ready_for_pickup",
-    })
-      .sort({ pickupTime: 1, createdAt: 1 })
-      .populate("customer", "name")
-      .lean();
-
-    return res.render("vendor/verify", {
-      pageTitle: "Verify Pickup",
-      waitingPickup: readyOrders.length,
-      orders: readyOrders,
-      handover: {
-        orderNumber: String(order._id).slice(-6).toUpperCase(),
-        studentName: order.customer?.name || "Customer",
-        phone: order.customer?.phone || "",
-        items: (order.items || []).map((i) => ({ name: i.name, quantity: i.quantity })),
-        total: order.total,
-        pickupTime: order.pickupTime || null,
-        collectedAt: order.collectedAt || null,
-        method: "qr",
-      },
-    });
+    req.flash(
+      "success",
+      `Pickup verified for ${order.customer?.name || "customer"}.`,
+    );
+    return res.redirect("/vendor/orders/pending");
   }
 );
 

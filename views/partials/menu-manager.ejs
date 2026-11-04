@@ -12,6 +12,231 @@
     parcelChargeAction – POST URL for the parcel settings form (optional). When provided, renders the Parcel Packaging card between Shop Status and Add New Item.
 %>
 <% var shopAvailability = locals.availability || { available: !!shop.isOpen && shop.isActive !== false, configured: false, withinHours: true, openingTime: shop.openingTime || "", closingTime: shop.closingTime || "", hoursLabel: "Hours not set", label: shop.isOpen ? "Shop Open" : "Shop Closed" }; %>
+
+<style>
+  .shop-settings-card {
+    background: #fffdf9;
+    border: 1px solid rgba(255, 122, 0, 0.28);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(255, 122, 0, 0.05);
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .shop-settings-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .shop-settings-card__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #fff0e2;
+    color: var(--orange, #ff7a00);
+  }
+  .shop-settings-card__icon svg {
+    width: 19px;
+    height: 19px;
+    display: block;
+  }
+  .shop-settings-card__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .shop-settings-card__heading h2 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.25;
+    font-weight: 800;
+    color: var(--text, #1f1f1f);
+  }
+  .shop-settings-card__heading p {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted, #6b7280);
+  }
+  .shop-settings-card__toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin-top: 4px;
+    cursor: pointer;
+  }
+  .shop-settings-card__toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    margin: 0;
+  }
+  .shop-settings-card__track {
+    position: relative;
+    display: block;
+    width: 42px;
+    height: 24px;
+    margin: 0;
+    border-radius: 999px;
+    background: #d1d5db;
+    transition: background 0.18s ease;
+  }
+  .shop-settings-card__track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+  }
+  .shop-settings-card__toggle input:checked + .shop-settings-card__track {
+    background: var(--orange, #ff7a00);
+  }
+  .shop-settings-card__toggle input:checked + .shop-settings-card__track::after {
+    transform: translateX(18px);
+  }
+  .shop-settings-card__toggle input:focus-visible + .shop-settings-card__track {
+    outline: 2px solid rgba(255, 122, 0, 0.55);
+    outline-offset: 2px;
+  }
+  .shop-settings-card__divider {
+    height: 1px;
+    margin: 14px 0;
+    background: #f2e3d5;
+  }
+  .shop-settings-card__row {
+    display: grid;
+    grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+  .shop-settings-field > label,
+  .shop-settings-field > span {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #4b5563;
+  }
+  .shop-settings-input {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .shop-settings-input input {
+    width: 100%;
+    height: 42px;
+    padding: 0 36px 0 12px;
+    border: 1px solid #e7d9cc;
+    border-radius: 9px;
+    background: #ffffff;
+    color: var(--text, #1f1f1f);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .shop-settings-input input:focus {
+    outline: none;
+    border-color: var(--orange, #ff7a00);
+    box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.14);
+  }
+  .shop-settings-input--prefix input {
+    padding-left: 30px;
+    padding-right: 12px;
+  }
+  .shop-settings-suffix,
+  .shop-settings-prefix {
+    position: absolute;
+    color: #9ca3af;
+    font-size: 13px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .shop-settings-suffix {
+    right: 12px;
+  }
+  .shop-settings-prefix {
+    left: 12px;
+  }
+  .shop-settings-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    color: var(--muted, #6b7280);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .shop-settings-hint svg {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    color: var(--orange, #ff7a00);
+  }
+  .shop-settings-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 1px solid #f6d9bf;
+    border-radius: 10px;
+    background: #fff4e9;
+  }
+  .shop-settings-info svg {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    color: var(--orange, #ff7a00);
+  }
+  .shop-settings-info strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12.5px;
+    color: #7c3f0a;
+  }
+  .shop-settings-info p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #8a5a32;
+  }
+  .shop-settings-card__footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+  .shop-settings-card__footer .btn {
+    padding: 8px 18px;
+    font-size: 13.5px;
+  }
+  @media (max-width: 640px) {
+    .shop-settings-card {
+      padding: 14px;
+    }
+    .shop-settings-card__row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    .shop-settings-hint {
+      max-width: 100%;
+    }
+  }
+  @media (max-width: 480px) {
+    .shop-settings-card__footer .btn {
+      width: 100%;
+    }
+  }
+</style>
 <div class="card">
   <div class="row row--split">
     <span class="tag <%= shopAvailability.available ? "tag--ok" : "tag--warn" %>">
@@ -41,23 +266,49 @@
 <% var foodTypeLabels = { unknown: "Unclassified" }; foodTypeOptions.forEach(function (option) { foodTypeLabels[option.value] = option.label; }); %>
 <% var discountCfg = locals.discountSettings || (shop && shop.discount) || {}; %>
 <% if (locals.discountAction) { %>
-<div class="card">
-  <h2 class="h2" style="margin-top:0;">Discount</h2>
-  <p class="muted small" style="margin-top:0;">Apply a percentage discount to the food subtotal. Packaging (parcel) charges are never discounted, and all totals are calculated on the server.</p>
-  <form method="post" action="<%= discountAction %>" class="form">
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
-      <input name="enabled" type="checkbox" value="true" <%= discountCfg.enabled ? "checked" : "" %> />
-      Enable discount
-    </label>
-    <label>
-      <span>Discount (%)</span>
-      <input name="percent" type="number" min="0" max="100" step="0.01" value="<%= discountCfg.percent || 0 %>" style="max-width:220px;width:100%;" />
-    </label>
-    <div style="display:flex;justify-content:flex-end;">
-      <button class="btn" type="submit">Save Discount</button>
+<form method="post" action="<%= discountAction %>" class="shop-settings-card">
+  <div class="shop-settings-card__head">
+    <span class="shop-settings-card__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="19" y1="5" x2="5" y2="19"></line>
+        <circle cx="6.5" cy="6.5" r="2.5"></circle>
+        <circle cx="17.5" cy="17.5" r="2.5"></circle>
+      </svg>
+    </span>
+    <div class="shop-settings-card__heading">
+      <h2>Discount</h2>
+      <p>Apply a percentage discount to the food subtotal. Packaging (parcel) charges are never discounted, and all tax are calculated on the server.</p>
     </div>
-  </form>
-</div>
+    <label class="shop-settings-card__toggle" title="Enable Discount">
+      <input name="enabled" type="checkbox" value="true" aria-label="Enable Discount" <%= discountCfg.enabled ? "checked" : "" %> />
+      <span class="shop-settings-card__track" aria-hidden="true"></span>
+    </label>
+  </div>
+
+  <div class="shop-settings-card__divider" role="presentation"></div>
+
+  <div class="shop-settings-card__row">
+    <div class="shop-settings-field">
+      <label for="shop-discount-percent">Discount (%)</label>
+      <div class="shop-settings-input">
+        <input id="shop-discount-percent" name="percent" type="number" min="0" max="100" step="0.01" value="<%= discountCfg.percent || 0 %>" />
+        <span class="shop-settings-suffix" aria-hidden="true">%</span>
+      </div>
+    </div>
+    <div class="shop-settings-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <line x1="12" y1="11" x2="12" y2="16"></line>
+        <line x1="12" y1="8" x2="12" y2="8.01"></line>
+      </svg>
+      <span>Enter a value between 0 and 100</span>
+    </div>
+  </div>
+
+  <div class="shop-settings-card__footer">
+    <button class="btn" type="submit">Save Discount</button>
+  </div>
+</form>
 <% } %>
 
 <% var slotCfg = locals.slotSettings || (shop && shop.pickupSlots) || {}; %>
@@ -277,31 +528,62 @@
 <% } %>
 
 <% if (locals.parcelChargeAction) { %>
-<div class="card" style="border-left:4px solid var(--orange,#ff7a00);">
-  <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;">
-    <span style="font-size:22px;line-height:1;">&#x1F4E6;</span>
-    <div>
-      <h2 class="h2" style="margin:0;">Parcel Packaging</h2>
-      <p class="muted small" style="margin:2px 0 0;">Configure packaging charges for this shop.</p>
+<form method="post" action="<%= parcelChargeAction %>" class="shop-settings-card">
+  <div class="shop-settings-card__head">
+    <span class="shop-settings-card__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z"></path>
+        <path d="M3 8.5 12 14l9-5.5"></path>
+        <line x1="12" y1="14" x2="12" y2="21"></line>
+      </svg>
+    </span>
+    <div class="shop-settings-card__heading">
+      <h2>Parcel Packaging</h2>
+      <p>Configure packaging charges for this shop.</p>
+    </div>
+    <label class="shop-settings-card__toggle" title="Enable Parcel Orders">
+      <input name="parcelChargeEnabled" type="checkbox" value="true" aria-label="Enable Parcel Orders" <%= shop.parcelChargeEnabled ? "checked" : "" %> />
+      <span class="shop-settings-card__track" aria-hidden="true"></span>
+    </label>
+  </div>
+
+  <div class="shop-settings-card__divider" role="presentation"></div>
+
+  <div class="shop-settings-card__row">
+    <div class="shop-settings-field">
+      <label for="shop-parcel-charge">Parcel Charge (&#8377;)</label>
+      <div class="shop-settings-input shop-settings-input--prefix">
+        <span class="shop-settings-prefix" aria-hidden="true">&#8377;</span>
+        <input id="shop-parcel-charge" name="parcelCharge" type="number" min="0" step="0.50"
+          value="<%= Number(shop.parcelCharge || 0).toFixed(2) %>" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="shop-settings-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <line x1="12" y1="11" x2="12" y2="16"></line>
+        <line x1="12" y1="8" x2="12" y2="8.01"></line>
+      </svg>
+      <span>Customers selecting Parcel will automatically be charged this amount. Historical orders are unaffected.</span>
     </div>
   </div>
-  <form method="post" action="<%= parcelChargeAction %>" class="form">
-    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;margin-bottom:12px;">
-      <input name="parcelChargeEnabled" type="checkbox" value="true" <%= shop.parcelChargeEnabled ? "checked" : "" %> />
-      Enable Parcel Orders
-    </label>
-    <label>
-      <span>Parcel Charge (&#8377;)</span>
-      <input name="parcelCharge" type="number" min="0" step="0.50"
-        value="<%= Number(shop.parcelCharge || 0).toFixed(2) %>" placeholder="0.00"
-        style="max-width:220px;width:100%;" />
-      <p class="muted small" style="margin-top:4px;">Customers selecting Parcel will automatically be charged this amount. Historical orders are unaffected.</p>
-    </label>
-    <div style="display:flex;justify-content:flex-end;">
-      <button class="btn" type="submit">Save Settings</button>
+
+  <div class="shop-settings-info">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <line x1="12" y1="11" x2="12" y2="16"></line>
+      <line x1="12" y1="8" x2="12" y2="8.01"></line>
+    </svg>
+    <div>
+      <strong>How it works</strong>
+      <p>When a customer selects Parcel, the specified charge will be added to their order. If parcel orders are disabled, customers will only have the option to dine-in/pickup.</p>
     </div>
-  </form>
-</div>
+  </div>
+
+  <div class="shop-settings-card__footer">
+    <button class="btn" type="submit">Save Settings</button>
+  </div>
+</form>
 <% } %>
 
 <div class="card">

@@ -417,3 +417,71 @@ test("vendor menu page renders the discount settings form", async () => {
   assert.ok(html.includes('action="/vendor/shop/discount"'));
   assert.ok(html.includes('name="percent"'));
 });
+
+test("vendor menu page renders both compact settings cards", async () => {
+  const res = await request("/vendor/menu", { user: vendorA, accept: "text/html" });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.equal((html.match(/class="shop-settings-card"/g) || []).length, 2);
+  assert.ok(html.includes("<h2>Discount</h2>"));
+  assert.ok(html.includes("<h2>Parcel Packaging</h2>"));
+  assert.ok(html.includes("Discount (%)"));
+  assert.ok(html.includes("Parcel Charge (&#8377;)"));
+  assert.ok(html.includes("Enter a value between 0 and 100"));
+  assert.ok(html.includes("How it works"));
+  assert.match(html, /name="enabled"[^>]*checked/);
+  assert.ok(!/name="parcelChargeEnabled"[^>]*checked/.test(html));
+});
+
+test("vendor can save parcel settings and they persist on reload", async () => {
+  const res = await request("/vendor/menu/parcel-charge", {
+    method: "POST",
+    user: vendorA,
+    form: { parcelChargeEnabled: "true", parcelCharge: "25.50" },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/vendor/menu");
+  assert.equal(lastFlash?.type, "success");
+
+  const shop = await Shop.findById(shopDiscount._id).lean();
+  assert.equal(shop.parcelChargeEnabled, true);
+  assert.equal(shop.parcelCharge, 25.5);
+
+  const page = await request("/vendor/menu", { user: vendorA, accept: "text/html" });
+  const html = await page.text();
+  assert.match(html, /name="parcelChargeEnabled"[^>]*checked/);
+  assert.ok(html.includes('value="25.50"'));
+});
+
+test("vendor can disable parcel orders without losing the stored charge", async () => {
+  await Shop.updateOne(
+    { _id: shopDiscount._id },
+    { $set: { parcelChargeEnabled: true, parcelCharge: 25.5 } },
+  );
+  const res = await request("/vendor/menu/parcel-charge", {
+    method: "POST",
+    user: vendorA,
+    form: { parcelCharge: "25.50" },
+  });
+  assert.equal(res.status, 302);
+  const shop = await Shop.findById(shopDiscount._id).lean();
+  assert.equal(shop.parcelChargeEnabled, false);
+  assert.equal(shop.parcelCharge, 25.5);
+});
+
+test("negative or non-numeric parcel charges never overwrite the stored charge", async () => {
+  await Shop.updateOne(
+    { _id: shopDiscount._id },
+    { $set: { parcelCharge: 25.5 } },
+  );
+  for (const charge of ["-1", "abc"]) {
+    const res = await request("/vendor/menu/parcel-charge", {
+      method: "POST",
+      user: vendorA,
+      form: { parcelChargeEnabled: "true", parcelCharge: charge },
+    });
+    assert.equal(res.status, 302);
+    const shop = await Shop.findById(shopDiscount._id).lean();
+    assert.equal(shop.parcelCharge, 25.5, `charge ${charge} must not persist`);
+  }
+});

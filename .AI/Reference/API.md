@@ -83,8 +83,8 @@ Shop settings: `POST /vendor/shop/toggle`, `/hours`, `/pickup-slots`, `/discount
 
 Orders: `GET /vendor/orders/pending` (+ `.json` for 5 s polling),
 `POST /vendor/orders/:id/{accept,ready,cancel,adjust,toggle-parcel,mark-reminder-sent}`,
-`GET /vendor/{verify,order-details,completed,adjust}`, `POST /vendor/verify` (OTP),
-`POST /vendor/verify-qr` (QR).
+`GET /vendor/{order-details,completed,adjust}`, `POST /vendor/verify` (OTP),
+`POST /vendor/verify-qr` (QR). Verification UI is on `GET /vendor/orders/pending`.
 
 Payments: `GET|POST /vendor/payment/settings`.
 

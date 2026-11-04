@@ -187,8 +187,8 @@ test("F07: concurrent duplicate scans single-close", async () => {
   assert.equal(after.pickupMethod, "qr");
 });
 
-// P4: HTML form success renders handover with no confirmation button
-test("F07: real browser Accept header renders the handover page, not raw JSON", async () => {
+// P4: HTML form fallback redirects to Pending Orders (no legacy handover page)
+test("F07: real browser Accept header redirects to Pending Orders, not raw JSON", async () => {
   const order = await makeOrder();
   const token = createPickupQr(order);
   const res = await request("/vendor/verify-qr", {
@@ -197,11 +197,11 @@ test("F07: real browser Accept header renders the handover page, not raw JSON", 
     form: { qr: token },
     accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   });
-  assert.equal(res.status, 200);
-  assert.match(res.headers.get("content-type") || "", /html/);
-  const html = await res.text();
-  assert.ok(html.includes('id="handover-card"'));
-  assert.ok(!html.trimStart().startsWith("{"));
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/vendor/orders/pending");
+  const after = await Order.findById(order._id).lean();
+  assert.equal(after.status, "completed");
+  assert.equal(after.pickupMethod, "qr");
 });
 
 test("F07: JSON API path still returns JSON", async () => {
@@ -221,7 +221,7 @@ test("F07: JSON API path still returns JSON", async () => {
   assert.equal(data.handover.method, "qr");
 });
 
-test("F07: HTML QR success renders handover card and no pickup-confirmation button", async () => {
+test("F07: HTML QR form fallback redirects to Pending Orders", async () => {
   const order = await makeOrder();
   const token = createPickupQr(order);
   const res = await request("/vendor/verify-qr", {
@@ -230,13 +230,11 @@ test("F07: HTML QR success renders handover card and no pickup-confirmation butt
     form: { qr: token },
     accept: "text/html",
   });
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.ok(html.includes('id="handover-card"'));
-  assert.ok(html.includes(`Order #${String(order._id).slice(-6).toUpperCase()}`));
-  assert.ok(html.includes("Student One"));
-  assert.ok(html.includes("9876543210"));
-  assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), "/vendor/orders/pending");
+  const after = await Order.findById(order._id).lean();
+  assert.equal(after.status, "completed");
+  assert.equal(after.pickupMethod, "qr");
 });
 
 test("F07: pending orders page is the primary pickup surface (QR + OTP UI)", async () => {
@@ -257,6 +255,7 @@ test("F07: pending orders page is the primary pickup surface (QR + OTP UI)", asy
   assert.ok(panel.includes("Verify OTP"));
   assert.doesNotMatch(panel, /Pickup code|Verify QR|global-qr-form|global-qr-input/);
   assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));
+  assert.ok(!html.includes('href="/vendor/verify"'));
 });
 
 test("F07: OTP JSON success includes handover with method=otp", async () => {
@@ -272,13 +271,12 @@ test("F07: OTP JSON success includes handover with method=otp", async () => {
   assert.equal(data.handover.total, 250);
 });
 
-test("F07: legacy /vendor/verify page still renders QR + OTP forms", async () => {
+test("F07: legacy /vendor/verify page is gone (404)", async () => {
   const res = await request("/vendor/verify", { user: vendorA, accept: "text/html" });
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 404);
   const html = await res.text();
-  assert.ok(html.includes('action="/vendor/verify-qr"'));
-  assert.ok(html.includes('name="qr"'));
-  assert.ok(html.includes('name="otp"'));
+  assert.ok(!html.includes('action="/vendor/verify-qr"'));
+  assert.ok(!html.includes('name="qr"'));
 });
 
 test("F07: OTP stays valid regardless of elapsed time (no time-based expiry)", async () => {
@@ -315,8 +313,8 @@ test("F07: concurrent OTP verifications single-close", async () => {
   assert.equal(after.pickupMethod, "otp");
 });
 
-test("F07: verify page has no post-scan pickup-confirmation button", async () => {
-  const res = await request("/vendor/verify", { user: vendorA, accept: "text/html" });
+test("F07: pending orders verification UI has no pickup-confirmation button", async () => {
+  const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));

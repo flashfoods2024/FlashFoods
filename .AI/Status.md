@@ -24,7 +24,7 @@
 | Razorpay, Easebuzz, PhonePe payment paths | working | verify/callback/webhook unit tests |
 | Razorpay webhook (signature, idempotency) | working | webhook signature + idempotency tests |
 | Cancel / partial adjustment / refunds | working for Razorpay + PhonePe | cancel/adjust suites |
-| QR pickup (primary) + OTP (backup) | working | QR/OTP guard suites, replay tests |
+| QR pickup (primary) + OTP (backup) | working; verification UI lives on Pending Orders, legacy `GET /vendor/verify` page removed (404) | QR/OTP guard suites, replay tests |
 | Vendor order console, pending counts | working | vendor E2E, socket emit sites |
 | FCM vendor/student notifications | working | dispatch/targeting unit tests |
 | Menu import (Gemini), menu edit, reset | working | unit + admin flows |
@@ -32,6 +32,7 @@
 | Menu food-type classification (Veg / Egg / Non-Veg / Both) | working; vendor + admin forms persist the canonical `MenuItem.foodType`; chips filter on it by exact value, so Both stays distinct | `utils/food-type.js`, `routes/vendor.js`, `routes/admin.js`, `tests/unit/menu-food-type.test.js` |
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
+| Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
@@ -50,6 +51,10 @@
 - **Uncommitted:** menu-import “Import All” — the `importMode=all` confirm path, session claim
   helpers, the result summary view, the secondary toolbar action and its confirmation, plus
   `tests/unit/menu-import-all.test.js`. Import Ready is unchanged.
+- **Uncommitted:** legacy dedicated Verify Pickup page removed — `GET /vendor/verify` route
+  and `views/vendor/verify.ejs` deleted, vendor nav/home link removed, OTP/QR HTML fallbacks
+  redirect to `/vendor/orders/pending`. Backend `POST /vendor/verify` and
+  `/vendor/verify-qr` unchanged.
 
 ## 4. In-flight features
 
