@@ -1414,7 +1414,9 @@ vendorRouter.get(
       status: { $in: ["completed", "cancelled"] },
     })
       .sort({ createdAt: -1 })
-      .limit(50)
+      // Intentionally no hard cap: the page filters client-side, so the complete
+      // authorized history must be rendered for search to cover it (not just the
+      // first 50 cards). Authorization stays shop-scoped via req.vendorShopId.
       .populate("customer", "name phone")
       .lean();
 
@@ -1425,9 +1427,16 @@ vendorRouter.get(
       studentContact: formatContactPhone(order.customer?.phone),
     }));
 
+    const counts = {
+      total: orders.length,
+      completed: orders.filter((o) => o.status === "completed").length,
+      cancelled: orders.filter((o) => o.status === "cancelled").length,
+    };
+
     return res.render("vendor/completed-orders", {
       pageTitle: "Completed & Cancelled Orders",
       orders: cards,
+      counts,
     });
   },
 );

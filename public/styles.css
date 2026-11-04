@@ -899,6 +899,11 @@ fieldset.fieldset legend {
     box-shadow 0.15s ease;
 }
 
+/* Hide order cards filtered out by search/status. The UA [hidden] rule is
+   overridden by .vendor-order-card { display: grid } above, so an explicit
+   rule is required (mirrors .student-order-card[hidden]). */
+.vendor-order-card[hidden] { display: none; }
+
 .vendor-order-card:hover,
 .vendor-order-card:has(.vendor-order-card__overlay:focus-visible) {
   border-color: #ffd4ad;
@@ -3462,4 +3467,57 @@ html.liquidgl-pending .portal-nav {
     display: flex;
     margin-top: 0;
   }
+}
+
+/* ── Vendor order search & filter chips (shared with Vendor Inventory) ──
+   Defined once here so views/vendor/completed-orders.ejs and
+   views/partials/inventory-manager.ejs reuse the identical styling. */
+.inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.inv-search { flex: 1 1 220px; min-width: 0; }
+.inv-search input {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.inv-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.inv-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.inv-filter:hover { border-color: var(--orange, #ff7a00); color: var(--text, #1f1f1f); }
+.inv-filter.is-active { background: var(--orange, #ff7a00); border-color: var(--orange, #ff7a00); color: #fff; }
+.inv-filter__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+.inv-filter.is-active .inv-filter__count { background: rgba(255, 255, 255, 0.25); }
+@media (max-width: 640px) {
+  .inv-filters {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .inv-filters::-webkit-scrollbar { display: none; }
+  .inv-filter { flex: 0 0 auto; }
 }

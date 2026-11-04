@@ -230,7 +230,7 @@ test("missing student phone falls back without a tel link", async () => {
   await makeOrder({ customer: noPhoneStudent, status: "cancelled", pickupOtp: "222333" });
 
   const html = await (await fetchAs("/vendor/orders/completed", "va")).text();
-  const card = html.split('<article class="card vendor-order-card">')[1] || "";
+  const card = html.split('<article')[1] || "";
 
   assert.ok(card.includes("Neha Rao"));
   assert.ok(card.includes("Phone not available"));
@@ -311,6 +311,253 @@ test("a vendor cannot see or open another shop's order details", async () => {
   assert.equal(mine.status, 200);
 });
 
+// --- Search + filter chips -----------------------------------------------
+
+async function openCompletedList() {
+  const page = await browser.newPage();
+  await page.goto(`${baseUrl}/vendor/orders/completed?as=va`, {
+    waitUntil: "domcontentloaded",
+  });
+  return page;
+}
+
+async function visibleCardCount(page) {
+  return page.locator("[data-order-search]:visible").count();
+}
+
+async function chipCount(page, key) {
+  return (await page.locator("[data-order-count='" + key + "']").first().textContent()).trim();
+}
+
+test("chip counts render server-side and All is selected by default", async () => {
+  await makeOrder();
+  await makeOrder({ status: "cancelled" });
+  await makeOrder({ status: "cancelled" });
+
+  const page = await openCompletedList();
+  try {
+    assert.equal(await chipCount(page, "all"), "3");
+    assert.equal(await chipCount(page, "completed"), "1");
+    assert.equal(await chipCount(page, "cancelled"), "2");
+    assert.equal(await visibleCardCount(page), 3);
+    assert.ok(
+      await page.locator("[data-order-filter='all']").evaluate((el) => el.classList.contains("is-active")),
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test("search by student name is case-insensitive and trims whitespace", async () => {
+  await makeOrder({ pickupOtp: "100001", customer: studentA }); // Asha Verma
+  await makeOrder({ pickupOtp: "100002", customer: studentB, status: "cancelled" }); // Rohit Sen
+
+  const page = await openCompletedList();
+  try {
+    assert.equal(await visibleCardCount(page), 2);
+    await page.locator("#vendor-order-search-input").fill("asha");
+    assert.equal(await visibleCardCount(page), 1);
+    await page.locator("#vendor-order-search-input").fill("  ASHA  ");
+    assert.equal(await visibleCardCount(page), 1);
+    await page.locator("#vendor-order-search-input").fill("zzzzzz");
+    assert.equal(await visibleCardCount(page), 0);
+    assert.ok(await page.locator("#vendor-order-search-empty").isVisible());
+  } finally {
+    await page.close();
+  }
+});
+
+test("search by pickup OTP preserves leading zeros (treated as a string)", async () => {
+  await makeOrder({ pickupOtp: "012345", customer: studentA });
+  await makeOrder({ pickupOtp: "12345", customer: studentB }); // different OTP, no leading zero
+
+  const page = await openCompletedList();
+  try {
+    await page.locator("#vendor-order-search-input").fill("012345");
+    assert.equal(await visibleCardCount(page), 1);
+    const visible = page.locator("[data-order-search]:not([hidden])");
+    assert.ok((await visible.first().innerText()).includes("012345"));
+  } finally {
+    await page.close();
+  }
+});
+
+test("search by item name returns the whole multi-item order", async () => {
+  await makeOrder({
+    pickupOtp: "200001",
+    items: [
+      { name: "Badam Milk", price: 40, quantity: 1, variantName: "Regular", variantPrice: 45 },
+      { name: "Masala Tea", price: 25, quantity: 2 },
+    ],
+    total: 90,
+  });
+  await makeOrder({ pickupOtp: "200002", items: [{ name: "Veg Sandwich", price: 60, quantity: 1 }], total: 60 });
+
+  const page = await openCompletedList();
+  try {
+    await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    assert.equal(await visibleCardCount(page), 1);
+    // Matching one item returns the entire order (both items present).
+    assert.ok(
+      (await page.locator("[data-order-search]:not([hidden])").first().innerText()).includes(
+        "Masala Tea",
+      ),
+    );
+    await page.locator("#vendor-order-search-input").fill("Masala Tea");
+    assert.equal(await visibleCardCount(page), 1);
+    await page.locator("#vendor-order-search-input").fill("Veg Sandwich");
+    assert.equal(await visibleCardCount(page), 1);
+  } finally {
+    await page.close();
+  }
+});
+test("search combines with the Completed chip", async () => {
+  await makeOrder({
+    pickupOtp: "300001",
+    customer: studentA,
+    items: [{ name: "Badam Milk", price: 40, quantity: 1 }],
+    total: 40,
+  });
+  await makeOrder({
+    pickupOtp: "300002",
+    customer: studentB,
+    status: "cancelled",
+    items: [{ name: "Badam Milk", price: 40, quantity: 1 }],
+    total: 40,
+  });
+
+  const page = await openCompletedList();
+  try {
+    await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    assert.equal(await visibleCardCount(page), 2);
+    await page.locator("[data-order-filter='completed']").click();
+    assert.equal(await visibleCardCount(page), 1);
+    assert.ok(
+      await page
+        .locator("[data-order-filter='completed']")
+        .evaluate((el) => el.classList.contains("is-active")),
+    );
+    await page.locator("[data-order-filter='all']").click();
+    assert.equal(await visibleCardCount(page), 2);
+  } finally {
+    await page.close();
+  }
+});
+
+test("search combines with the Cancelled chip", async () => {
+  await makeOrder({
+    pickupOtp: "400001",
+    customer: studentA,
+    items: [{ name: "Badam Milk", price: 40, quantity: 1 }],
+    total: 40,
+  });
+  await makeOrder({
+    pickupOtp: "400002",
+    customer: studentA,
+    status: "cancelled",
+    items: [{ name: "Badam Milk", price: 40, quantity: 1 }],
+    total: 40,
+  });
+  await makeOrder({
+    pickupOtp: "400003",
+    customer: studentB,
+    status: "cancelled",
+    items: [{ name: "Masala Tea", price: 25, quantity: 1 }],
+    total: 25,
+  });
+
+  const page = await openCompletedList();
+  try {
+    await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    await page.locator("[data-order-filter='cancelled']").click();
+    assert.equal(await visibleCardCount(page), 1); // only Asha's cancelled Badam Milk
+    // Clearing the search restores the selected status filter's full result set.
+    await page.locator("#vendor-order-search-input").fill("");
+    assert.equal(await visibleCardCount(page), 2); // both cancelled orders
+    assert.ok(
+      await page
+        .locator("[data-order-filter='cancelled']")
+        .evaluate((el) => el.classList.contains("is-active")),
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test("chip counts update consistently with the search query", async () => {
+  await makeOrder({
+    pickupOtp: "500001",
+    customer: studentA,
+    items: [{ name: "Badam Milk", price: 40, quantity: 1 }],
+    total: 40,
+  });
+  await makeOrder({
+    pickupOtp: "500002",
+    customer: studentB,
+    status: "cancelled",
+    items: [{ name: "Masala Tea", price: 25, quantity: 1 }],
+    total: 25,
+  });
+
+  const page = await openCompletedList();
+  try {
+    assert.equal(await chipCount(page, "all"), "2");
+    assert.equal(await chipCount(page, "completed"), "1");
+    assert.equal(await chipCount(page, "cancelled"), "1");
+
+    await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    assert.equal(await chipCount(page, "all"), "1");
+    assert.equal(await chipCount(page, "completed"), "1");
+    assert.equal(await chipCount(page, "cancelled"), "0");
+
+    // Clearing the search restores the selected filter's complete result set.
+    await page.locator("#vendor-order-search-input").fill("");
+    assert.equal(await chipCount(page, "all"), "2");
+    assert.equal(await chipCount(page, "completed"), "1");
+    assert.equal(await chipCount(page, "cancelled"), "1");
+  } finally {
+    await page.close();
+  }
+});
+
+test("clearing the search restores the selected status filter's results", async () => {
+  await makeOrder({ pickupOtp: "600001", customer: studentA, status: "completed" });
+  await makeOrder({ pickupOtp: "600002", customer: studentB, status: "cancelled" });
+
+  const page = await openCompletedList();
+  try {
+    await page.locator("[data-order-filter='cancelled']").click();
+    assert.equal(await visibleCardCount(page), 1);
+    await page.locator("#vendor-order-search-input").fill("zzzzzz");
+    assert.equal(await visibleCardCount(page), 0);
+    assert.ok(await page.locator("#vendor-order-search-empty").isVisible());
+    await page.locator("#vendor-order-search-clear").click();
+    assert.equal(await visibleCardCount(page), 1); // cancelled filter restored
+    assert.equal(await page.locator("#vendor-order-search-input").inputValue(), "");
+    assert.ok(
+      await page
+        .locator("[data-order-filter='cancelled']")
+        .evaluate((el) => el.classList.contains("is-active")),
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+test("search only exposes the authenticated vendor's own shop orders", async () => {
+  await makeOrder({ pickupOtp: "700001", customer: studentA, shop: shopA }); // vendor A's shop
+  await makeOrder({ pickupOtp: "700002", customer: studentB, shop: shopB }); // vendor B's shop
+
+  const page = await openCompletedList(); // signed in as vendor A
+  try {
+    await page.locator("#vendor-order-search-input").fill("700002");
+    assert.equal(await visibleCardCount(page), 0); // cannot see another shop's order by OTP
+    await page.locator("#vendor-order-search-input").fill("700001");
+    assert.equal(await visibleCardCount(page), 1);
+  } finally {
+    await page.close();
+  }
+});
 // --- Responsive ------------------------------------------------------------
 
 test("cards fit mobile widths and still open the order detail page", async () => {

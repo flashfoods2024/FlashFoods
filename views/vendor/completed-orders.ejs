@@ -11,9 +11,33 @@
     <p class="muted">No completed or cancelled orders yet.</p>
   </div>
 <% } else { %>
+  <!-- Search + status filter toolbar. Reuses the Vendor Inventory inv-search /
+       inv-filter styling (single source in public/styles.css). -->
+  <div class="card inv-toolbar">
+    <label class="inv-search" role="search">
+      <span class="sr-only">Search completed and cancelled orders</span>
+      <input type="search" id="vendor-order-search-input" placeholder="Search by student, OTP or item..." aria-label="Search orders" autocomplete="off" />
+    </label>
+    <button type="button" id="vendor-order-search-clear" class="canteen-search__clear" aria-label="Clear search" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+    </button>
+    <div class="inv-filters" role="group" aria-label="Filter by order status">
+      <button type="button" class="inv-filter is-active" data-order-filter="all">
+        All <span class="inv-filter__count" data-order-count="all"><%= counts.total %></span>
+      </button>
+      <button type="button" class="inv-filter" data-order-filter="completed">
+        Completed <span class="inv-filter__count" data-order-count="completed"><%= counts.completed %></span>
+      </button>
+      <button type="button" class="inv-filter" data-order-filter="cancelled">
+        Cancelled <span class="inv-filter__count" data-order-count="cancelled"><%= counts.cancelled %></span>
+      </button>
+    </div>
+  </div>
+
   <div class="vendor-order-grid">
     <% orders.forEach((order) => { %>
-      <article class="card vendor-order-card">
+      <% const searchable = [order.studentName || "", order.pickupOtp || "", ...(order.items || []).map((it) => it.name || "")].join(" ").toLowerCase(); %>
+      <article class="card vendor-order-card" data-order-search="<%= searchable %>" data-order-status="<%= order.status %>">
         <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order details for <%= order.studentName %>"></a>
         <div class="vendor-order-card__head">
           <div class="vendor-order-card__identity">
@@ -66,6 +90,76 @@
       </article>
     <% }) %>
   </div>
+
+  <div class="card empty-state" id="vendor-order-search-empty" hidden>
+    <p><strong>No orders found</strong></p>
+    <p class="muted">Try another student name, OTP or item name.</p>
+  </div>
+
+  <script>
+    // Client-side search + status filtering over the vendor's complete
+    // authorized completed/cancelled history (rendered server-side). No request
+    // per keystroke; OTP and item names are matched as strings.
+    (function () {
+      var input = document.getElementById("vendor-order-search-input");
+      var empty = document.getElementById("vendor-order-search-empty");
+      var clear = document.getElementById("vendor-order-search-clear");
+      if (!input) return;
+      var chips = Array.prototype.slice.call(document.querySelectorAll("[data-order-filter]"));
+      var countEl = {};
+      ["all", "completed", "cancelled"].forEach(function (key) {
+        countEl[key] = document.querySelector("[data-order-count='" + key + "']");
+      });
+      var cards = Array.prototype.slice.call(document.querySelectorAll("[data-order-search]"));
+      var active = "all";
+
+      function apply() {
+        var q = String(input.value || "").trim().toLowerCase();
+        var totals = { all: 0, completed: 0, cancelled: 0 };
+        var visible = 0;
+        cards.forEach(function (card) {
+          var status = card.getAttribute("data-order-status") || "";
+          var searchable = card.getAttribute("data-order-search") || "";
+          var matchesSearch = !q || searchable.indexOf(q) !== -1;
+          var matchesStatus = active === "all" || status === active;
+          var show = matchesSearch && matchesStatus;
+          card.hidden = !show;
+          if (show) visible += 1;
+          if (matchesSearch) {
+            totals.all += 1;
+            if (status === "completed") totals.completed += 1;
+            if (status === "cancelled") totals.cancelled += 1;
+          }
+        });
+        ["all", "completed", "cancelled"].forEach(function (key) {
+          if (countEl[key]) countEl[key].textContent = totals[key];
+        });
+        chips.forEach(function (chip) {
+          chip.classList.toggle("is-active", chip.getAttribute("data-order-filter") === active);
+        });
+        if (empty) empty.hidden = !(q && visible === 0);
+        if (clear) clear.hidden = !q;
+      }
+
+      input.addEventListener("input", apply);
+      input.addEventListener("search", apply);
+
+      chips.forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          active = chip.getAttribute("data-order-filter") || "all";
+          apply();
+        });
+      });
+
+      if (clear) {
+        clear.addEventListener("click", function () {
+          input.value = "";
+          apply();
+          input.focus();
+        });
+      }
+    })();
+  </script>
 <% } %>
 
 <%- include("../partials/footer") %>
