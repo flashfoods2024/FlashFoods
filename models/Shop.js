@@ -92,6 +92,23 @@ const shopSchema = new mongoose.Schema(
       default: null,
     },
 
+    // IANA timezone used for the shop's daily inventory reset and business
+    // date. The app currently operates in IST; an unset or invalid value falls
+    // back to Asia/Kolkata (utils/inventory-reset.js) rather than the server's
+    // local timezone.
+    timezone: {
+      type: String,
+      default: "Asia/Kolkata",
+      trim: true,
+    },
+    // Local time (HH:MM in Shop.timezone) at which current stock is restored
+    // to each item's default stock. Defaults to midnight.
+    inventoryResetTime: {
+      type: String,
+      default: "00:00",
+      trim: true,
+    },
+
     parcelChargeEnabled: {
       type: Boolean,
       default: false,

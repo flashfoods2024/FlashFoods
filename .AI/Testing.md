@@ -7,7 +7,7 @@
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (36 files; 422 tests in the final run) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (440 tests in the latest run; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -61,6 +61,7 @@ its own fixtures. New E2E work must follow it.
 | Money, totals, discounts, parcel | unit math tests + checkout path |
 | Order status transitions | atomic transition tests incl. illegal transition |
 | Inventory | direct availability, confirmation deduction, idempotent restoration, concurrency, autosave and live availability (`inventory.test.js`) |
+| Inventory page / daily reset / prep time | default-vs-current separation, scheduled idempotency + catch-up, reset no-clobber, manual reset, validation, authorization, order prep snapshot, responsive browser checks (`vendor-inventory.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
 | Invoices | render, numbering, immutability, fallback |

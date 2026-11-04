@@ -54,6 +54,18 @@ existing sessions are cleared by `attachUser`.
   deprecated historical audit fields and never affect availability. Stock is deducted only
   when a verified payment/mock confirmation atomically confirms the order, not at cart,
   checkout or payment initiation. See `.AI/Reference/Inventory.md`.
+- Default stock vs current stock are separate fields. Vendors edit either independently from
+  the Inventory page; only a reset sets current = default. Low stock = tracked item with
+  `0 < stock <= 5` (documented threshold, one rule across the UI).
+- Daily reset: at `Shop.inventoryResetTime` (default 00:00) in `Shop.timezone`
+  (default/fallback `Asia/Kolkata`), current stock is restored to each item's default. The
+  scheduled run is idempotent per shop and business date (unique `InventoryReset` claim),
+  catches up after downtime, and never overwrites a purchase/edit newer than the run
+  (`utils/inventory-reset.js`). Untracked items and items without a default are skipped;
+  orders/history are never modified. Vendors can also run the same reset manually after a
+  confirmation.
+- Preparation time is per item (`prepTimeMinutes`, 1–240 whole minutes, nullable), shown to
+  students on the menu and snapshotted into `Order.items[].prepTimeMinutes` at order creation.
 - Images: max 5 MB, Cloudinary.
 - Admin menu import: upload → split → Gemini vision → preview → confirm
   (`POST /admin/vendors/:vendorId/menu/import/confirm`), guarded by `menuMutationLock`.

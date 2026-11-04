@@ -14,6 +14,9 @@ const orderItemSchema = new mongoose.Schema(
     variantId: { type: Number, default: null },
     variantName: { type: String, default: null },
     variantPrice: { type: Number, default: null },
+    // Snapshot of the item's preparation time at order-creation time. Later
+    // menu edits must never rewrite this historical value.
+    prepTimeMinutes: { type: Number, default: null, min: 1, max: 240 },
   },
   { _id: false },
 );

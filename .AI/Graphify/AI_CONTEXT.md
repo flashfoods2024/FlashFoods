@@ -2,7 +2,7 @@
 
 > Persistent architectural context for AI coding sessions.
 > **Generated:** 2026-11-03 · **Revision:** `7ce7d00a284ec5834e2d158561c9bc6201b4c967` (main)
-> **Companion graph:** `graphify-out/graph.json` (1664 nodes, 4117 links, 93 communities) · **Index:** [`AI_CONTEXT_INDEX.md`](AI_CONTEXT_INDEX.md)
+> **Companion graph:** `graphify-out/graph.json` (1551 nodes, 3899 links, 102 communities) · **Index:** [`AI_CONTEXT_INDEX.md`](AI_CONTEXT_INDEX.md)
 >
 > Every claim below was checked against source at the revision above. Documentation drift is confined to
 > `.AI/Reports/Archive/` (historical evidence) — prefer the code (see §15).
@@ -180,7 +180,7 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 
 ## 14. Testing
 
-- **Unit:** `npm test` → `node --test "tests/unit/**/*.test.js"` — 36 files covering direct inventory, money, discounts, order math/cancel/adjust, pickup slots, QR/OTP, signatures, webhook verification, payment verification, FCM dispatch/targeting, invoice pipeline, menu reset, shop hours, permissions, vendor analytics (422 tests in the final run).
+- **Unit:** `npm test` → `node --test "tests/unit/**/*.test.js"` — 37 files covering direct inventory, money, discounts, order math/cancel/adjust, pickup slots, QR/OTP, signatures, webhook verification, payment verification, FCM dispatch/targeting, invoice pipeline, menu reset, shop hours, permissions, vendor analytics (440 tests in the latest run).
 - **E2E:** Playwright — `playwright.config.js` (`npm run test:e2e`) plus `playwright.billing.config.js`, `playwright.invoice-view.config.js`, `playwright.vendor-profile.config.js`; specs in `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/`.
 - `tests/global-setup.mjs` / `tests/global-teardown.mjs` manage the test Mongo instance; `tests/instrumentation/*` cover FCM/notification lifecycle.
 

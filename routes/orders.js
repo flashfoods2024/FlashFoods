@@ -39,6 +39,7 @@ import {
 } from "../utils/payment-verification.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import { getFile } from "../utils/invoice/storage.js";
+import { formatContactPhone } from "../utils/vendor-contact.js";
 import {
   InventoryError,
   createOrderWithInventory,
@@ -47,6 +48,22 @@ import {
   cancelPendingPaymentOrder,
 } from "../utils/inventory.js";
 export const ordersRouter = express.Router();
+
+// Resolve the contact number from the order's own shop/vendor. Attached to the
+// lean order object for rendering; never stored on the order or accepted from
+// client input.
+function withVendorContact(order) {
+  if (!order) return order;
+  order.vendorContact = formatContactPhone(order.shop?.vendor?.phone);
+  return order;
+}
+
+// Snapshot of an item's preparation time at order-creation time. Menu edits
+// later must never rewrite the value on an existing order.
+function prepTimeSnapshot(value) {
+  const minutes = Number(value);
+  return Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 240 ? minutes : null;
+}
 
 // Build a single order item from a cart line, looking up current MenuItem data.
 // Returns null when the menu item is no longer available.
@@ -73,13 +90,14 @@ async function buildOrderItemFromLine(line) {
     variantId: variantId,
     variantName: variantName,
     variantPrice: variantPrice,
+    prepTimeMinutes: prepTimeSnapshot(m.prepTimeMinutes),
   };
 }
 
 // Build order line items + total from the session cart, validating each item
 // against the shop. Shared by all payment gateway flows. Returns null when
 // nothing orderable remains.
-async function buildOrderItemsFromCart(cart, shop, orderType) {
+export async function buildOrderItemsFromCart(cart, shop, orderType) {
   const ids = cart.items.map((l) => l.menuItemId);
   const menuItems = await MenuItem.find({
     _id: { $in: ids },
@@ -122,6 +140,7 @@ async function buildOrderItemsFromCart(cart, shop, orderType) {
       variantId: variantId,
       variantName: variantName,
       variantPrice: variantPrice,
+      prepTimeMinutes: prepTimeSnapshot(m.prepTimeMinutes),
     });
     foodTotalPaise += unitPaise * q;
   }
@@ -1249,9 +1268,16 @@ ordersRouter.get(
   async (req, res) => {
     const orders = await Order.find({ customer: req.session.userId })
       .sort({ createdAt: -1 })
-      .populate("shop", "name slug")
+      .populate({
+        path: "shop",
+        select: "name slug vendor",
+        populate: { path: "vendor", select: "phone" },
+      })
       .lean();
-    return res.render("orders/index", { pageTitle: "Orders", orders });
+    return res.render("orders/index", {
+      pageTitle: "Orders",
+      orders: orders.map(withVendorContact),
+    });
   },
 );
 
@@ -1291,7 +1317,13 @@ ordersRouter.get(
       req.flash("error", "Order not found.");
       return res.redirect("/orders");
     }
-    const order = await Order.findById(id).populate("shop", "name slug").lean();
+    const order = await Order.findById(id)
+      .populate({
+        path: "shop",
+        select: "name slug vendor",
+        populate: { path: "vendor", select: "phone" },
+      })
+      .lean();
     if (!order || String(order.customer) !== String(req.session.userId)) {
       req.flash("error", "Order not found.");
       return res.redirect("/orders");
@@ -1321,7 +1353,7 @@ ordersRouter.get(
 
     return res.render("orders/show", {
       pageTitle: `Order ${String(order._id).slice(-6)}`,
-      order,
+      order: withVendorContact(order),
       pickupQr,
       customInvoice,
     });

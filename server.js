@@ -13,6 +13,7 @@ import { MenuItem } from "./models/MenuItem.js";
 import { Order } from "./models/Order.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
 import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
+import { sweepDueInventoryResets } from "./utils/inventory-reset.js";
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
@@ -23,6 +24,7 @@ import { ordersRouter } from "./routes/orders.js";
 import { billingRouter } from "./routes/billing.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { vendorRouter } from "./routes/vendor.js";
+import { vendorInventoryRouter } from "./routes/vendor-inventory.js";
 import { menuRouter } from "./routes/menu.js";
 import { adminRouter } from "./routes/admin.js";
 import { profileRouter } from "./routes/profile.js";
@@ -320,6 +322,7 @@ app.use(cartRouter);
 app.use(ordersRouter);
 app.use(menuRouter);
 app.use(vendorRouter);
+app.use(vendorInventoryRouter);
 app.use(billingRouter);
 app.use("/api/fcm", fcmRouter);
 app.use("/admin", adminRouter);
@@ -395,6 +398,23 @@ function sweepExpiredCheckouts() {
 }
 sweepExpiredCheckouts();
 setInterval(sweepExpiredCheckouts, 10 * 60 * 1000).unref();
+
+// Daily stock reset. Each shop's current stock returns to its configured
+// default at its local reset time (Shop.inventoryResetTime in Shop.timezone).
+// A unique scheduled-reset record per shop/business date makes repeated sweeps,
+// restarts and multiple instances safe; a missed run is caught up on the next
+// sweep because due-ness is derived from stored reset records, not tick counts.
+function sweepDailyInventoryResets() {
+  sweepDueInventoryResets()
+    .then((result) => {
+      if (result.resetsRun) {
+        console.log("[Inventory] daily reset sweep:", JSON.stringify(result));
+      }
+    })
+    .catch((err) => console.error("[Inventory] daily reset sweep failed:", err.message));
+}
+sweepDailyInventoryResets();
+setInterval(sweepDailyInventoryResets, 60 * 1000).unref();
 
 // FCM hygiene: drop tokens that are both long-unseen and repeatedly failed.
 // Live bindings re-register on every app open (lastSeenAt stays fresh), so

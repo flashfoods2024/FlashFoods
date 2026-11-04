@@ -718,6 +718,53 @@ fieldset.fieldset legend {
   text-decoration: none;
 }
 
+/* Vendor contact on student order cards. Compact, cream/orange tinted and
+   safe for long numbers at 320px (wraps instead of forcing overflow). */
+.vendor-contact {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ffe0c2;
+  border-radius: var(--radius);
+  background: #fffaf3;
+}
+
+.vendor-contact__label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vendor-contact__phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.vendor-contact__phone--missing {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.vendor-contact__note {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .order-detail h1 {
   margin: 0;
   font-size: 30px;
@@ -838,7 +885,7 @@ fieldset.fieldset legend {
 
 .vendor-order-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 
@@ -910,6 +957,83 @@ fieldset.fieldset legend {
 
 .vendor-order-card__actions > a {
   display: block;
+}
+
+/* Completed/cancelled card identity: pickup OTP replaces the order number. */
+.vendor-order-card__identity {
+  min-width: 0;
+}
+
+.vendor-order-card__otp-label {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vendor-order-card__otp {
+  margin: 2px 0 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__otp--missing {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.vendor-order-card__student {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vendor-order-card__student-name {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__student-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__student-phone--missing {
+  position: static;
+  z-index: auto;
+  font-size: 13px;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.vendor-order-card__item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__item-qty {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.vendor-detail-phone {
+  overflow-wrap: anywhere;
 }
 
 .vendor-section {
@@ -3215,5 +3339,127 @@ html.liquidgl-pending .portal-nav {
     width: 100%;
     min-height: 32px;
     accent-color: var(--orange, #ff6b00);
+  }
+}
+
+
+/* Student order cards share the vendor card language (cream/orange, chips,
+   item list, total) but keep student actions and no contact warning. */
+.student-order-card {
+  display: grid;
+  gap: 12px;
+}
+
+.student-order-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.student-order-card__identity {
+  min-width: 0;
+}
+
+.student-order-card__label {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.student-order-card__ref {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__ref a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.student-order-card__status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.student-order-card__shop {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-order-card__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.student-order-card__items li:last-child {
+  border-bottom: 0;
+}
+
+.student-order-card__item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__item-qty {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.student-order-card__line {
+  margin: 0;
+  font-size: 13px;
+}
+
+.vendor-contact--compact {
+  margin-top: 0;
+  padding: 4px 10px;
+}
+
+.vendor-contact--compact .vendor-contact__phone {
+  font-size: 13.5px;
+}
+
+
+/* Student orders search: the shared canteen-search pill stays visible on
+   desktop too, unlike the canteens-list version. */
+.canteen-search--orders {
+  margin: 0 0 16px;
+}
+
+.student-order-card[hidden] {
+  display: none;
+}
+
+.orders-search-empty {
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .canteen-search.canteen-search--orders {
+    display: flex;
+    margin-top: 0;
   }
 }

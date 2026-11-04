@@ -32,6 +32,7 @@ import { verifyPickupQr } from "../utils/qr-pickup.js";
 import { cancelOrderPaid } from "../utils/order-cancel.js";
 import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
+import { formatContactPhone } from "../utils/vendor-contact.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import {
@@ -1414,11 +1415,19 @@ vendorRouter.get(
     })
       .sort({ createdAt: -1 })
       .limit(50)
+      .populate("customer", "name phone")
       .lean();
+
+    // Attach render-only student contact data; nothing is written back.
+    const cards = orders.map((order) => ({
+      ...order,
+      studentName: order.customer?.name || "Student",
+      studentContact: formatContactPhone(order.customer?.phone),
+    }));
 
     return res.render("vendor/completed-orders", {
       pageTitle: "Completed & Cancelled Orders",
-      orders,
+      orders: cards,
     });
   },
 );
@@ -1437,7 +1446,7 @@ vendorRouter.get(
     }
 
     const order = await Order.findById(id)
-      .populate("customer", "name email")
+      .populate("customer", "name email phone")
       .populate("shop", "name slug")
       .lean();
 
@@ -1467,6 +1476,7 @@ vendorRouter.get(
     return res.render("vendor/order-details", {
       pageTitle: `Order #${String(order._id).slice(-6).toUpperCase()}`,
       order,
+      studentContact: formatContactPhone(order.customer?.phone),
       backHref,
     });
   },

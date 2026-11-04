@@ -8,6 +8,11 @@ import {
 import { releaseSlot } from "./pickup-slots.js";
 
 export const MAX_INVENTORY_QUANTITY = 1_000_000_000;
+export const MAX_PREP_TIME_MINUTES = 240;
+// Single documented low-stock rule, used by the inventory page and its server
+// summary. A tracked item is low stock when 0 < current stock <= threshold.
+// "In stock" therefore includes low-stock items; "low" is a subset of it.
+export const LOW_STOCK_THRESHOLD = 5;
 export const PENDING_PAYMENT_TTL_MS = 60 * 60 * 1000;
 // Compatibility name for callers and reports written during the reservation
 // implementation. Pending payments no longer hold inventory.
@@ -43,6 +48,42 @@ export function parseInventoryQuantity(value, { required = false } = {}) {
     return { ok: false, error: "Stock quantity must be between 0 and 1,000,000,000." };
   }
   return { ok: true, value: parsed };
+}
+
+/**
+ * Parse a per-item preparation time. Blank/absent clears it; accepted values
+ * are whole minutes from 1 to MAX_PREP_TIME_MINUTES.
+ */
+export function parsePrepTimeMinutes(value) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return { ok: true, value: null };
+  }
+
+  const raw = typeof value === "number" ? value : String(value).trim();
+  if (typeof raw === "string" && !/^\d+$/.test(raw)) {
+    return { ok: false, error: "Preparation time must be a whole number of minutes." };
+  }
+
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > MAX_PREP_TIME_MINUTES) {
+    return {
+      ok: false,
+      error: `Preparation time must be between 1 and ${MAX_PREP_TIME_MINUTES} minutes.`,
+    };
+  }
+  return { ok: true, value: parsed };
+}
+
+function optionalQuantity(value) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function optionalPrepTime(value) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= MAX_PREP_TIME_MINUTES
+    ? parsed
+    : null;
 }
 
 /** Parse the explicit boolean values accepted by the JSON and HTML clients. */
@@ -102,6 +143,48 @@ export function isOutOfStock(item) {
     getPhysicalQuantity(item) <= 0;
 }
 
+/**
+ * Stock classification used by the inventory page.
+ *   untracked – inventory tracking disabled (unlimited)
+ *   out       – tracked, zero or negative sellable stock
+ *   low       – tracked, above zero but at/below LOW_STOCK_THRESHOLD
+ *   in        – tracked and comfortably in stock
+ */
+export function getStockState(item) {
+  if (item?.inventoryEnabled !== true) return "untracked";
+  const quantity = getPhysicalQuantity(item);
+  if (quantity <= 0) return "out";
+  if (quantity <= LOW_STOCK_THRESHOLD) return "low";
+  return "in";
+}
+
+/** Page-level counters for the inventory overview. */
+export function summarizeInventory(items = []) {
+  const summary = {
+    total: items.length,
+    tracked: 0,
+    unlimited: 0,
+    inStock: 0,
+    lowStock: 0,
+    outOfStock: 0,
+  };
+  for (const item of items) {
+    const state = getStockState(item);
+    if (state === "untracked") {
+      summary.unlimited += 1;
+      continue;
+    }
+    summary.tracked += 1;
+    if (state === "out") {
+      summary.outOfStock += 1;
+    } else {
+      summary.inStock += 1;
+      if (state === "low") summary.lowStock += 1;
+    }
+  }
+  return summary;
+}
+
 /** Apply effective availability while preserving the vendor's manual choice. */
 export function applyEffectiveAvailability(item) {
   if (!item) return item;
@@ -128,6 +211,10 @@ export function inventorySummary(item) {
     manualAvailable,
     outOfStock: isOutOfStock(item),
     available: isMenuItemOrderable(item),
+    defaultStock: optionalQuantity(item?.defaultStock),
+    prepTimeMinutes: optionalPrepTime(item?.prepTimeMinutes),
+    stockState: getStockState(item),
+    lowStock: getStockState(item) === "low",
     updatedAt: item?.inventoryUpdatedAt || null,
   };
 }
@@ -140,6 +227,9 @@ export function decorateMenuItem(item) {
   copy.manualAvailable = manualAvailable;
   copy.available = isMenuItemOrderable(copy);
   copy.outOfStock = isOutOfStock(copy);
+  copy.defaultStock = optionalQuantity(copy.defaultStock);
+  copy.prepTimeMinutes = optionalPrepTime(copy.prepTimeMinutes);
+  copy.stockState = getStockState(copy);
   copy.inventory = inventorySummary(copy);
   return copy;
 }
@@ -159,6 +249,9 @@ export function serializeMenuItem(item) {
     available: decorated.available,
     manualAvailable: decorated.manualAvailable,
     outOfStock: decorated.outOfStock,
+    defaultStock: decorated.defaultStock,
+    prepTimeMinutes: decorated.prepTimeMinutes,
+    stockState: decorated.stockState,
     variants: decorated.variants,
     inventory: decorated.inventory,
   };
@@ -347,8 +440,27 @@ export function validateInventoryUpdate(item, { enabled: enabledRaw, quantity: q
   };
 }
 
-/** Update one menu item's vendor-controlled inventory state. */
-export async function updateMenuItemInventory({ shopId, itemId, enabled, quantity } = {}) {
+/**
+ * Update one menu item's vendor-controlled inventory state.
+ *
+ * Every field is optional and independent:
+ *   enabled          – turn tracking on/off (existing value when omitted)
+ *   quantity         – current sellable stock (existing value when omitted)
+ *   defaultStock     – daily baseline; never touches current stock unless the
+ *                      caller explicitly sends quantity too
+ *   prepTimeMinutes  – per-item preparation time; null/"" clears it
+ *
+ * Field-level omissions are what let the inventory page save current stock,
+ * default stock and preparation time without overwriting each other.
+ */
+export async function updateMenuItemInventory({
+  shopId,
+  itemId,
+  enabled,
+  quantity,
+  defaultStock,
+  prepTimeMinutes,
+} = {}) {
   const normalizedShopId = String(shopId || "");
   const normalizedItemId = String(itemId || "");
   if (!mongoose.isValidObjectId(normalizedShopId) || !mongoose.isValidObjectId(normalizedItemId)) {
@@ -359,24 +471,73 @@ export async function updateMenuItemInventory({ shopId, itemId, enabled, quantit
     const item = await MenuItem.findOne({ _id: normalizedItemId, shop: normalizedShopId });
     if (!item) throw new InventoryError("MENU_ITEM_NOT_FOUND", "Menu item not found.");
 
-    const verdict = validateInventoryUpdate(item, { enabled, quantity });
-    if (!verdict.ok) {
-      throw new InventoryError(verdict.code, verdict.error, { itemName: item.name, itemId: item._id });
+    const context = { itemName: item.name, itemId: item._id };
+
+    const nextEnabled = enabled === undefined
+      ? item.inventoryEnabled === true
+      : parseInventoryEnabled(enabled);
+    if (nextEnabled === null) {
+      throw new InventoryError(
+        "INVALID_INVENTORY_ENABLED",
+        "Inventory tracking must be enabled or disabled.",
+        context,
+      );
+    }
+
+    let nextQuantity = quantity === undefined ? undefined : getPhysicalQuantity(item);
+    if (quantity !== undefined) {
+      const parsed = parseInventoryQuantity(quantity, { required: nextEnabled });
+      if (!parsed.ok) {
+        throw new InventoryError("INVALID_INVENTORY_QUANTITY", parsed.error, context);
+      }
+      nextQuantity = parsed.value;
+    }
+    // Enabling tracking for the first time needs an explicit quantity; an
+    // already-tracked item keeps its current stock when only other fields change.
+    if (nextEnabled && nextQuantity === undefined && item.inventoryStock == null) {
+      throw new InventoryError(
+        "INVALID_INVENTORY_QUANTITY",
+        "Enter a whole-number stock quantity.",
+        context,
+      );
+    }
+
+    let nextDefaultStock;
+    if (defaultStock !== undefined) {
+      if (defaultStock === null || String(defaultStock).trim() === "") {
+        nextDefaultStock = null;
+      } else {
+        const parsed = parseInventoryQuantity(defaultStock);
+        if (!parsed.ok) {
+          throw new InventoryError("INVALID_DEFAULT_STOCK", parsed.error, context);
+        }
+        nextDefaultStock = parsed.value;
+      }
+    }
+
+    let nextPrepTime;
+    if (prepTimeMinutes !== undefined) {
+      const parsed = parsePrepTimeMinutes(prepTimeMinutes);
+      if (!parsed.ok) {
+        throw new InventoryError("INVALID_PREP_TIME", parsed.error, context);
+      }
+      nextPrepTime = parsed.value;
     }
 
     const manualAvailable = getManualAvailability(item);
-    const effectiveAvailable = manualAvailable && (
-      !verdict.enabled || verdict.quantity > 0
-    );
+    const stockForAvailability =
+      nextQuantity !== undefined ? nextQuantity : getPhysicalQuantity(item);
     const update = {
       $set: {
         manualAvailable,
-        inventoryEnabled: verdict.enabled,
-        available: effectiveAvailable,
+        inventoryEnabled: nextEnabled,
+        available: manualAvailable && (!nextEnabled || stockForAvailability > 0),
         inventoryUpdatedAt: new Date(),
       },
     };
-    if (verdict.enabled) update.$set.inventoryStock = verdict.quantity;
+    if (nextQuantity !== undefined) update.$set.inventoryStock = nextQuantity;
+    if (nextDefaultStock !== undefined) update.$set.defaultStock = nextDefaultStock;
+    if (nextPrepTime !== undefined) update.$set.prepTimeMinutes = nextPrepTime;
 
     const updated = await MenuItem.findOneAndUpdate(
       { _id: normalizedItemId, shop: normalizedShopId },
@@ -387,7 +548,7 @@ export async function updateMenuItemInventory({ shopId, itemId, enabled, quantit
       throw new InventoryError(
         "INVENTORY_CONFLICT",
         "Stock changed while this update was being saved. Refresh and try again.",
-        { itemName: item.name, itemId: item._id },
+        context,
       );
     }
     return serializeMenuItem(updated);

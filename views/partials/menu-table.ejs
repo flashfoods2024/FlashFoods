@@ -717,7 +717,12 @@ categories.sort();
       <td>
         <img class="menu-item-img" src="<%= item.image || '/food-placeholder.svg' %>" alt="<%= item.name %>" loading="lazy" />
       </td>
-      <td class="cell--text portal-ink"><%= item.name %></td>
+      <td class="cell--text portal-ink">
+        <%= item.name %>
+        <% if (item.prepTimeMinutes) { %>
+          <span class="cell--muted" style="display:block;font-size:11px;font-weight:600;margin-top:2px;">~<%= item.prepTimeMinutes %> min prep</span>
+        <% } %>
+      </td>
       <td><span class="cell--muted portal-soft"><%= item.category || '—' %></span></td>
       <td>
         <span class="ft-badge ft-badge--<%= item.foodType %>">

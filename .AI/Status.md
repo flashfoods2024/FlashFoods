@@ -27,13 +27,19 @@
 | FCM vendor/student notifications | working | dispatch/targeting unit tests |
 | Menu import (Gemini), menu edit, reset | working | unit + admin flows |
 | Vendor/admin menu item card (availability pill, inventory stepper) | working; isolated browser interaction checks | `views/partials/menu-manager.ejs`, `tests/unit/inventory.test.js` |
+| Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites (361 unit at last run) |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
-| Graphify knowledge graph | updated 2026-11-04 after direct-stock migration (1,664 nodes, 4,117 links, 93 communities) | `graphify-out/graph.json` |
+| Graphify knowledge graph | updated 2026-11-04 after the Inventory page/reset work (1,551 nodes, 3,899 links, 102 communities) | `graphify-out/graph.json` |
 
 ## 3. Uncommitted work in the tree
 
+- **Vendor Inventory page + daily stock reset — implemented in the working tree, not committed.**
+  `defaultStock`/`prepTimeMinutes`, `Shop.inventoryResetTime`/`timezone`, `InventoryReset`,
+  `utils/inventory-reset.js`, `routes/vendor-inventory.js`, the new page/partial and the
+  focused test file are active uncommitted work. Image upload reuses the existing Cloudinary
+  pipeline; no upload was exercised because no Cloudinary credentials are configured locally.
 - **Direct-stock inventory migration — implemented in the working tree, not committed.**
   `utils/inventory.js`, the order deduction ledger, payment confirmation paths, vendor/student
   UI and focused tests are active uncommitted work. Legacy reservation fields remain only for
@@ -79,9 +85,10 @@
 
 - Last recorded full runs (2026-11-01): 361 unit tests, billing E2E 2/2, invoice-view 3/3,
   vendor-profile 15/15. These predate the current uncommitted inventory changes.
-- Latest local run (2026-11-04): 422 unit tests pass, including 22 inventory tests covering
-  direct availability, confirmation deduction, idempotent restoration, concurrency, autosave
-  and live student availability.
+- Latest local run (2026-11-04): 440 unit tests pass (37 files, in-memory MongoDB), including
+  22 direct-stock inventory tests and 18 vendor-inventory tests covering default/current
+  separation, scheduled-reset idempotency and catch-up, reset no-clobber, manual reset,
+  validation, authorization, order prep snapshots and responsive browser checks.
   The cart stepper remains covered by its isolated in-memory browser harness.
 - A read-only audit of the configured remote database found one completed order holding two
   stale legacy reserved units; no production order, menu item or reservation was modified.

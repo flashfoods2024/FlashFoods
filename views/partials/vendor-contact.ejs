@@ -1,0 +1,18 @@
+<%
+  var contact = typeof vendorContact !== "undefined" ? vendorContact : null;
+  var showNote = typeof withNote === "undefined" ? true : withNote;
+  var isCompact = typeof compact !== "undefined" && compact;
+%>
+<div class="vendor-contact<%= isCompact ? " vendor-contact--compact" : "" %>">
+  <% if (!isCompact) { %>
+    <p class="vendor-contact__label">Vendor Contact</p>
+  <% } %>
+  <% if (contact) { %>
+    <a class="vendor-contact__phone" href="tel:<%= contact.tel %>"><span aria-hidden="true">&#128222;</span><span><%= contact.display %></span></a>
+  <% } else { %>
+    <span class="vendor-contact__phone vendor-contact__phone--missing">Contact number not available</span>
+  <% } %>
+  <% if (showNote) { %>
+    <p class="vendor-contact__note">If the vendor doesn't accept or cancels your order, please contact them.</p>
+  <% } %>
+</div>

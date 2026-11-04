@@ -26,8 +26,16 @@ const menuItemSchema = new mongoose.Schema(
     // retained for audit and must never be subtracted from stock.
     inventoryEnabled: { type: Boolean, default: false },
     inventoryStock: { type: Number, default: null, min: 0 },
+    // Daily baseline restored by the shop's scheduled/manual reset. Kept
+    // separate from inventoryStock so editing one never silently changes the
+    // other; reset sets inventoryStock = defaultStock.
+    defaultStock: { type: Number, default: null, min: 0 },
+    // Per-item preparation time in whole minutes. null means "not configured";
+    // 1-240 are the accepted values (validated in utils/inventory.js).
+    prepTimeMinutes: { type: Number, default: null, min: 1, max: 240 },
     inventoryReserved: { type: Number, default: 0, min: 0 },
     inventoryUpdatedAt: { type: Date, default: null },
+
     foodType: {
       type: String,
       enum: ["veg", "non-veg", "egg", "unknown"],

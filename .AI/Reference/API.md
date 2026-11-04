@@ -70,6 +70,15 @@ Menu: `GET /vendor/menu`, `POST /vendor/menu`, `PATCH /vendor/menu/:id`,
 there is no Save action; 4xx responses include the stored `item` for client
 reconciliation), `DELETE /vendor/menu/:id`.
 
+Inventory (`routes/vendor-inventory.js`): `GET /vendor/inventory`,
+`POST /vendor/inventory/items` (multipart: name, price, category, description, image,
+`initialStock`, `defaultStock`, `prepTimeMinutes`, `available`),
+`PATCH /vendor/inventory/:id` (field-level body — any of `quantity`, `defaultStock`,
+`prepTimeMinutes`, `enabled`; omitted fields are preserved; 4xx includes stored `item`),
+`POST /vendor/inventory/reset` (manual reset; JSON `{ ok, itemsReset, itemsSkipped,
+itemsUnchanged, businessDate }` or redirect), `POST /vendor/inventory/reset-time`
+(`{ resetTime: "HH:MM" }`).
+
 Shop settings: `POST /vendor/shop/toggle`, `/hours`, `/pickup-slots`, `/discount`.
 
 Orders: `GET /vendor/orders/pending` (+ `.json` for 5 s polling),

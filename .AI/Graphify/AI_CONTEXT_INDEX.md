@@ -3,7 +3,7 @@
 Quick routing table for AI sessions. Full context: `.AI/Graphify/AI_CONTEXT.md` · Graph: `graphify-out/graph.json` · Report: `graphify-out/GRAPH_REPORT.md`.
 Permanent project memory: `.AI/Status.md` · `.AI/Architecture.md` · `.AI/Orchestrator.md`.
 
-**Generated** 2026-11-04 · rev `7ce7d00` (working tree graph update).
+**Generated** 2026-11-04 · rev `bfc763d` (working tree graph update).
 
 | Need | Go to |
 |---|---|
@@ -16,7 +16,7 @@ Permanent project memory: `.AI/Status.md` · `.AI/Architecture.md` · `.AI/Orche
 | Admin functionality | `routes/admin.js`, `views/admin/`, `menu-import/` |
 | Payment logic | `routes/orders.js` (initiate/verify), `routes/webhooks.js` (Razorpay webhook), `config/{razorpay,easebuzz,phonepe}.js`, `utils/{payment-verification,webhook-signature,signature}.js` |
 | Refunds / adjustments | `utils/order-cancel.js`, `utils/order-adjust.js`, `routes/vendor.js` |
-| Inventory | `utils/inventory.js`, `models/MenuItem.js` (`inventoryEnabled`/`inventoryStock`), `models/Order.js` (`inventoryDeduction`; legacy `inventoryReservation`), `utils/menu-reset.js` |
+| Inventory | `utils/inventory.js`, `utils/inventory-reset.js`, `models/InventoryReset.js`, `routes/vendor-inventory.js`, `models/MenuItem.js` (`inventoryEnabled`/`inventoryStock`/`defaultStock`/`prepTimeMinutes`), `models/Order.js` (`inventoryDeduction`, `items[].prepTimeMinutes`; legacy `inventoryReservation`), `utils/menu-reset.js` |
 | Invoices / PDF | `utils/invoice/`, `models/Invoice*.js`, `routes/billing.js` |
 | Realtime / push | `socket/index.js`, `utils/notification-dispatch.js`, `routes/api/fcm.js`, `public/js/{notification-manager,firebase-client}.js` |
 | PWA / service worker | `public/sw.template.js`, `build-scripts/generate-version.js`, `public/js/update-manager.js`, `views/partials/update-banner.ejs` |

@@ -65,6 +65,14 @@
       <strong><%= order.customer?.name || "Customer" %></strong>
     </div>
     <div>
+      <span>Student Phone</span>
+      <% if (studentContact) { %>
+        <strong><a class="vendor-detail-phone mono" href="tel:<%= studentContact.tel %>"><%= studentContact.display %></a></strong>
+      <% } else { %>
+        <strong class="muted">Not available</strong>
+      <% } %>
+    </div>
+    <div>
       <span>Shop Name</span>
       <strong><%= order.shop?.name || "Canteen" %></strong>
     </div>

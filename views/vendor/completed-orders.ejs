@@ -14,13 +14,18 @@
   <div class="vendor-order-grid">
     <% orders.forEach((order) => { %>
       <article class="card vendor-order-card">
-        <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order #<%= String(order._id).slice(-6).toUpperCase() %> details"></a>
+        <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order details for <%= order.studentName %>"></a>
         <div class="vendor-order-card__head">
-          <div>
+          <div class="vendor-order-card__identity">
             <p class="eyebrow"><%= new Date(order.createdAt).toLocaleString("en-IN", {
   timeZone: "Asia/Kolkata"
 }) %></p>
-            <h2>#<%= String(order._id).slice(-6).toUpperCase() %></h2>
+            <p class="vendor-order-card__otp-label">Pickup OTP</p>
+            <% if (order.pickupOtp) { %>
+              <h2 class="vendor-order-card__otp mono"><%= order.pickupOtp %></h2>
+            <% } else { %>
+              <h2 class="vendor-order-card__otp vendor-order-card__otp--missing">OTP unavailable</h2>
+            <% } %>
           </div>
           <div class="vendor-order-card__status">
             <% const statusLabel = order.status === "completed" ? "Completed" : order.status === "cancelled" ? "Cancelled" : order.status; %>
@@ -34,15 +39,23 @@
             <span class="tag tag--muted">Pickup: <%= formatPickupTime(order.pickupTime) %></span>
           </div>
         </div>
+        <div class="vendor-order-card__student">
+          <strong class="vendor-order-card__student-name"><%= order.studentName %></strong>
+          <% if (order.studentContact) { %>
+            <a class="vendor-order-card__student-phone" href="tel:<%= order.studentContact.tel %>"><span aria-hidden="true">&#128222;</span><span><%= order.studentContact.display %></span></a>
+          <% } else { %>
+            <span class="vendor-order-card__student-phone vendor-order-card__student-phone--missing">Phone not available</span>
+          <% } %>
+        </div>
         <ul class="vendor-order-card__items">
           <% order.items.forEach((item) => { %>
             <li>
-              <span><%= item.name %>
+              <span class="vendor-order-card__item-name"><%= item.name %>
                 <% if (item.variantName) { %>
                   <span class="muted small">(<%= item.variantName %>)</span>
                 <% } %>
               </span>
-              <strong><%= item.quantity %> x</strong>
+              <strong class="vendor-order-card__item-qty">&times;<%= item.quantity %></strong>
             </li>
           <% }) %>
         </ul>

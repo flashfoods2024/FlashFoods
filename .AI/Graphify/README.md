@@ -16,7 +16,7 @@ or copy it into `.AI/`; this folder only documents it.
 | `.AI/Graphify/AI_CONTEXT.md` | compact verified context (2.5k words) |
 | `.AI/Graphify/AI_CONTEXT_INDEX.md` | routing index (<400 words) |
 
-Final task graph (2026-11-04, working tree from commit `7ce7d00`): 1,664 nodes · 4,117 links · 93 communities.
+Final task graph (2026-11-04, working tree from commit `bfc763d`): 1,551 nodes · 3,899 links · 102 communities.
 The 2026-11-03 build recorded 98% extracted / 2% inferred, 238 curated files, 15 workflows;
 the 2026-11-04 incremental update did not recompute those semantic figures.
 

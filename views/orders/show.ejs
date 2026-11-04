@@ -30,6 +30,8 @@
 }) %></p>
   <p class="pickup-meta"><strong><%= (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong>Pickup time:</strong> <%= formatPickupTime(order.pickupTime) %></p>
 
+  <%- include("../partials/vendor-contact", { vendorContact: order.vendorContact }) %>
+
   <% if (isAdjusted) { %>
     <div class="adjust-notice">
       <p><strong>Order Updated</strong></p>
@@ -97,6 +99,7 @@
       <li class="<%= line.status === 'removed' ? 'item-removed' : '' %>">
         <%= line.quantity %> x <%= line.name %>
         <% if (line.variantName) { %><span class="muted">(Variant: <%= line.variantName %>)</span><% } %>
+        <% if (line.prepTimeMinutes) { %><span class="muted small">· ~<%= line.prepTimeMinutes %> min prep</span><% } %>
         - &#8377;<%= (line.price * line.quantity).toFixed(2) %>
         <% if (line.status === "removed") { %><span class="muted small"> (unavailable)</span><% } %>
       </li>

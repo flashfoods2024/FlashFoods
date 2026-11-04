@@ -72,6 +72,7 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 | `/` | `routes/orders.js` | student guards; invoice download enforces `order.customer` |
 | `/` | `routes/menu.js` | `requireDb, requireAuth, requireVendor` |
 | `/` | `routes/vendor.js` | `requireDb, requireAuth, requireVendor[, requireVendorShop]` |
+| `/` | `routes/vendor-inventory.js` | `requireDb, requireAuth, requireVendor, requireVendorShop` |
 | `/` | `routes/billing.js` | `requireVendor, requireVendorShop` |
 | `/` | `routes/vendor-profile.js` | vendor guards |
 | `/` | `routes/profile.js` | student guards |
@@ -87,9 +88,9 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 |---|---|
 | `server.js` | middleware chain, mounts, boot, `/sw.js` + `/version.json` responses |
 | `routes/` | controllers (auth, catalog, cart, orders, vendor, billing, admin, webhooks, api) |
-| `models/` | `User`, `Shop`, `MenuItem`, `Order`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
+| `models/` | `User`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
 | `middleware/` | `auth.js`, `requireDb.js`, `csrfOriginProtection.js`, `csrfConfig.js`, `upload.js`, `billingUpload.js` |
-| `utils/` | money/order math, inventory, pickup slots, shop hours, QR/OTP, cancel/adjust, payment verification, webhook signatures, notifications, analytics, menu reset |
+| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, shop hours, QR/OTP, cancel/adjust, payment verification, webhook signatures, notifications, analytics, menu reset |
 | `utils/invoice/` | template service, mapping, data/snapshot, numbering, renderer, storage, header measurement |
 | `views/` | `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | `js/`, `styles.css`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored pdf.js/liquid-gl |

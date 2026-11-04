@@ -1,0 +1,29 @@
+<%- include("../partials/header", { pageTitle }) %>
+
+<section class="hero hero--compact">
+  <div class="inv-hero">
+    <div class="inv-hero__copy">
+      <h1>Inventory</h1>
+      <p class="muted">Manage product stock, daily quantities and preparation times.</p>
+    </div>
+    <a class="btn inv-hero__add" href="#inv-add" data-inv-add-open>Add Item</a>
+  </div>
+</section>
+
+<%- include("../partials/inventory-manager", {
+  shop,
+  menuItems,
+  inventorySummary,
+  categories,
+  lastReset,
+  resetTime,
+  timezone,
+  inventoryResetAction,
+  inventoryResetTimeAction,
+  inventoryCreateAction,
+  inventoryApiUrl,
+  menuApiUrl,
+  toggleApiUrl,
+}) %>
+
+<%- include("../partials/footer") %>

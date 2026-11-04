@@ -5,6 +5,19 @@
   <h1 class="portal-ink">My orders</h1>
 </section>
 
+<% if (orders.length) { %>
+<div class="canteen-search canteen-search--orders" role="search">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+  <input id="orders-search-input" type="search" placeholder="Search orders by shop, OTP or item..." aria-label="Search orders" autocomplete="off" />
+  <button type="button" class="canteen-search__clear" id="orders-search-clear" aria-label="Clear search" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+  </button>
+  <button type="button" class="canteen-search__filter" aria-label="Filter options">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="15" cy="7" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="9" cy="12" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/></svg>
+  </button>
+</div>
+<% } %>
+
 <% if (!orders.length) { %>
   <div class="card portal-card"><p class="muted portal-soft">No orders yet.</p></div>
 <% } else { %>
@@ -13,22 +26,89 @@
       <% const isAdjusted = !!(o.adjustedAt); %>
       <% const label = o.status === "completed" ? "Completed" : o.status === "cancelled" ? "Cancelled" : isAdjusted ? "Order Updated" : o.status === "pending_payment" ? "Payment pending" : o.status === "paid" ? "Paid — waiting for canteen" : o.status === "accepted" ? "Order Accepted" : o.status === "ready_for_pickup" ? "Ready for pickup" : o.status; %>
       <% const tagClass = o.status === "completed" ? "ok" : o.status === "cancelled" ? "warn" : isAdjusted ? "warn" : o.status === "ready_for_pickup" || o.status === "accepted" || o.status === "paid" ? "pending" : "muted"; %>
-      <li class="card order-list__item portal-card">
-        <div class="order-list__meta">
-          <a class="portal-ink" href="/orders/<%= o._id %>">Order …<%= String(o._id).slice(-6) %></a>
-          <span class="tag tag--<%= tagClass %> portal-pill<%= tagClass === "ok" ? " portal-pill--ok" : "" %>"><%= label %></span>
-        </div>
-        <p class="muted small portal-soft"><%= o.shop?.name || "Canteen" %> · <%= (o.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %><%= o.parcelCharge ? " · Parcel: ₹" + Number(o.parcelCharge).toFixed(2) : "" %> · ₹<%= (o.updatedTotal || o.total).toFixed(2) %> · <%= new Date(o.createdAt).toLocaleString("en-IN", {
+      <li class="card order-list__item portal-card student-order-card" data-order-search="<%= [o.shop?.name || "Canteen", o.pickupOtp || "", ...o.items.map((it) => it.name)].join(" ").toLowerCase() %>">
+        <div class="student-order-card__head">
+          <div class="student-order-card__identity">
+            <p class="eyebrow"><%= new Date(o.createdAt).toLocaleString("en-IN", {
   timeZone: "Asia/Kolkata"
 }) %></p>
-        <% if (isAdjusted) { %>
-          <p class="muted small portal-soft">Refund: ₹<%= (o.refundAmount || 0).toFixed(2) %></p>
+            <p class="student-order-card__label">Pickup OTP</p>
+            <h2 class="student-order-card__ref"><a class="portal-ink" href="/orders/<%= o._id %>"><%= o.pickupOtp || "OTP unavailable" %></a></h2>
+          </div>
+          <div class="student-order-card__status">
+            <span class="tag tag--<%= tagClass %> portal-pill<%= tagClass === "ok" ? " portal-pill--ok" : "" %>"><%= label %></span>
+            <% if ((o.orderType || "dinein") === "parcel") { %>
+              <span class="tag tag--warn">Parcel</span>
+            <% } else { %>
+              <span class="order-type-badge order-type-badge--dinein">Dine In</span>
+            <% } %>
+            <span class="tag tag--muted">Pickup: <%= formatPickupTime(o.pickupTime) %></span>
+          </div>
+        </div>
+        <p class="student-order-card__shop"><%= o.shop?.name || "Canteen" %></p>
+        <%- include("../partials/vendor-contact", { vendorContact: o.vendorContact, withNote: false, compact: true }) %>
+        <ul class="student-order-card__items">
+          <% o.items.forEach((item) => { %>
+            <li>
+              <span class="student-order-card__item-name"><%= item.name %>
+                <% if (item.variantName) { %>
+                  <span class="muted small">(<%= item.variantName %>)</span>
+                <% } %>
+                <% if (item.status === "removed") { %>
+                  <span class="muted small"> (unavailable)</span>
+                <% } %>
+              </span>
+              <strong class="student-order-card__item-qty">&times;<%= item.quantity %></strong>
+            </li>
+          <% }) %>
+        </ul>
+        <% if (o.parcelCharge) { %>
+          <p class="student-order-card__line"><strong>Parcel Charge:</strong> &#8377;<%= Number(o.parcelCharge).toFixed(2) %></p>
         <% } %>
-        <p class="pickup-meta pickup-meta--compact"><strong>Pickup:</strong> <%= formatPickupTime(o.pickupTime) %></p>
+        <% if (isAdjusted) { %>
+          <p class="student-order-card__line muted small"><strong>Refund:</strong> &#8377;<%= (o.refundAmount || 0).toFixed(2) %></p>
+        <% } %>
+        <p class="cart-total"><strong>Total:</strong> &#8377;<%= (o.updatedTotal || o.total).toFixed(2) %></p>
       </li>
     <% }) %>
   </ul>
+  <div class="card portal-card orders-search-empty" id="orders-search-empty" hidden>
+    <p><strong>No orders found</strong></p>
+    <p class="muted portal-soft">Try searching by shop name, OTP or item name.</p>
+  </div>
 <% } %>
+
+<script>
+  // Client-side search over the student's own orders. The page renders the
+  // complete authorized history, so filtering needs no request per keystroke.
+  (function () {
+    var input = document.getElementById("orders-search-input");
+    var empty = document.getElementById("orders-search-empty");
+    var clear = document.getElementById("orders-search-clear");
+    if (!input) return;
+    var cards = Array.prototype.slice.call(document.querySelectorAll("[data-order-search]"));
+    function apply() {
+      var q = input.value.trim().toLowerCase();
+      var visible = 0;
+      cards.forEach(function (card) {
+        var match = !q || (card.getAttribute("data-order-search") || "").indexOf(q) !== -1;
+        card.hidden = !match;
+        if (match) visible += 1;
+      });
+      if (empty) empty.hidden = !(q && visible === 0);
+      if (clear) clear.hidden = !q;
+    }
+    input.addEventListener("input", apply);
+    input.addEventListener("search", apply);
+    if (clear) {
+      clear.addEventListener("click", function () {
+        input.value = "";
+        apply();
+        input.focus();
+      });
+    }
+  })();
+</script>
 
 <%- include("../partials/student-bottomnav") %>
 </div>
