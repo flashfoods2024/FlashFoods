@@ -37,14 +37,16 @@ export function storeFrost(v) {
 // Slider 0–100 → GPU frost radius (px). 50 ≈ 1.0 keeps the current clear-glass look.
 export const lensFrostFor = (v) => clampFrost(v) / 50;
 
-// Slider 0–100 → CSS material. Defaults reproduce the current treatment
-// (blur 24px, alpha 0.65, saturate 180%) at v=50.
+// Slider 0–100 → CSS material. Defaults at v=50 are blur 30px, alpha 0.74,
+// saturate 140%. The larger blur radius is what keeps high-contrast page
+// content (white dish images, orange CTAs) from reading as torn noise through
+// the bar; the lower saturation stops the warm backdrop from amplifying.
 export function paintFrostVars(v) {
   const n = clampFrost(v);
   const root = document.documentElement.style;
-  root.setProperty("--nav-frost-blur", `${(6 + n * 0.36).toFixed(1)}px`);
-  root.setProperty("--nav-frost-alpha", (0.45 + n * 0.004).toFixed(3));
-  root.setProperty("--nav-frost-sat", `${Math.round(140 + n * 0.8)}%`);
+  root.setProperty("--nav-frost-blur", `${(16 + n * 0.28).toFixed(1)}px`);
+  root.setProperty("--nav-frost-alpha", (0.58 + n * 0.0032).toFixed(3));
+  root.setProperty("--nav-frost-sat", `${Math.round(110 + n * 0.6)}%`);
 }
 
 function lenses() {

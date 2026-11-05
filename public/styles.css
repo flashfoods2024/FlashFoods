@@ -718,53 +718,6 @@ fieldset.fieldset legend {
   text-decoration: none;
 }
 
-/* Vendor contact on student order cards. Compact, cream/orange tinted and
-   safe for long numbers at 320px (wraps instead of forcing overflow). */
-.vendor-contact {
-  min-width: 0;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid #ffe0c2;
-  border-radius: var(--radius);
-  background: #fffaf3;
-}
-
-.vendor-contact__label {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.vendor-contact__phone {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  max-width: 100%;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.vendor-contact__phone--missing {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.vendor-contact__note {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
 .order-detail h1 {
   margin: 0;
   font-size: 30px;
@@ -885,7 +838,7 @@ fieldset.fieldset legend {
 
 .vendor-order-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 16px;
 }
 
@@ -898,11 +851,6 @@ fieldset.fieldset legend {
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
-
-/* Hide order cards filtered out by search/status. The UA [hidden] rule is
-   overridden by .vendor-order-card { display: grid } above, so an explicit
-   rule is required (mirrors .student-order-card[hidden]). */
-.vendor-order-card[hidden] { display: none; }
 
 .vendor-order-card:hover,
 .vendor-order-card:has(.vendor-order-card__overlay:focus-visible) {
@@ -962,83 +910,6 @@ fieldset.fieldset legend {
 
 .vendor-order-card__actions > a {
   display: block;
-}
-
-/* Completed/cancelled card identity: pickup OTP replaces the order number. */
-.vendor-order-card__identity {
-  min-width: 0;
-}
-
-.vendor-order-card__otp-label {
-  margin: 8px 0 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.vendor-order-card__otp {
-  margin: 2px 0 0;
-  font-size: 26px;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
-  overflow-wrap: anywhere;
-}
-
-.vendor-order-card__otp--missing {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--muted);
-}
-
-.vendor-order-card__student {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.vendor-order-card__student-name {
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
-
-.vendor-order-card__student-phone {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  max-width: 100%;
-  position: relative;
-  z-index: 2;
-  font-size: 13px;
-  color: var(--muted);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.vendor-order-card__student-phone--missing {
-  position: static;
-  z-index: auto;
-  font-size: 13px;
-  font-style: italic;
-  pointer-events: none;
-}
-
-.vendor-order-card__item-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.vendor-order-card__item-qty {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.vendor-detail-phone {
-  overflow-wrap: anywhere;
 }
 
 .vendor-section {
@@ -1672,7 +1543,7 @@ fieldset.fieldset legend {
 }
 
 .adjust-item-row:hover {
-  background: var(--bg-alt);
+  background: var(--orange-soft);
 }
 
 .adjust-summary {
@@ -2448,7 +2319,9 @@ fieldset.fieldset legend {
 .pill-status--ok { background: rgba(16, 185, 129, 0.12); color: #10b981; }
 .bottom-nav-spacer { height: 88px; }
 @media (min-width: 768px) {
-  .bottom-nav, .bottom-nav-spacer { display: none; }
+  /* Student portal keeps the floating mobile nav at every width. */
+  body:not(.student-mobile-shell) .bottom-nav,
+  body:not(.student-mobile-shell) .bottom-nav-spacer { display: none; }
 }
 .student-home .home-dish-media {
   background: linear-gradient(135deg, #FFE8D6 0%, #FFD4B8 100%);
@@ -2550,9 +2423,9 @@ html.reduced-effects {
   display: none !important;
 }
 
-/* ── Student Home mobile-only treatment (≤767px) ── */
-/* Frosted peach-glass material applies only on mobile viewports. */
-@media (max-width: 767px) {
+/* ── Student Home treatment (width-independent) ── */
+/* The student portal is locked to its approved mobile presentation at every
+   viewport width; these selectors only exist on student-portal pages. */
 .bottom-nav__link.is-active { background: #ff6b00; color: #ffffff; }
 .ticket-strip {
   display: flex;
@@ -2725,9 +2598,9 @@ body.student-portal .topbar {
   left: 12px;
   right: 12px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  background: rgba(255, 255, 255, var(--nav-frost-alpha, 0.65));
-  -webkit-backdrop-filter: blur(var(--nav-frost-blur, 24px)) saturate(var(--nav-frost-sat, 180%));
-  backdrop-filter: blur(var(--nav-frost-blur, 24px)) saturate(var(--nav-frost-sat, 180%));
+  background: rgba(255, 255, 255, var(--nav-frost-alpha, 0.74));
+  -webkit-backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
+  backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 28px;
   box-shadow: 0 12px 32px rgba(255, 107, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
@@ -2769,50 +2642,6 @@ body.student-portal::before {
     filter: none;
   }
 }
-}
-
-/* ── Student Home desktop restores: solid pre-redesign material (≥768px) ── */
-@media (min-width: 768px) {
-  body.student-portal { background: var(--bg); }
-  body.student-portal::before { display: none; }
-  body.student-portal .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background-color: transparent;
-    border-bottom: none;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    box-shadow: none;
-  }
-  .student-home .ticket-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
-    padding: 12px 14px;
-    background: var(--card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    color: #111827;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-    box-shadow: var(--shadow-sm);
-  }
-  .student-home .home-dish-card,
-  .student-home .home-empty,
-  .student-home .why-card {
-    background: var(--card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
-  }
-}
 
 /* ── F08 student portal component classes (mobile-only, ≤767px) ── */
 /* Locked tokens: CTA orange→red (F08-D1), card 35% fill (F08-D2).
@@ -2820,8 +2649,8 @@ body.student-portal::before {
 @media (max-width: 767px) {
   .portal-card {
     background: rgb(255 255 255 / 35%);
-    /* -webkit-backdrop-filter: blur(20px) saturate(160%); */
-    /* backdrop-filter: blur(20px) saturate(160%); */
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.6);
     border-bottom-color: rgba(255, 180, 120, 0.55);
     border-radius: 16px;
@@ -2876,9 +2705,9 @@ body.student-portal::before {
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 100;
     display: flex;
-    background: rgba(255, 255, 255, var(--nav-frost-alpha, 0.65));
-    -webkit-backdrop-filter: blur(var(--nav-frost-blur, 24px)) saturate(var(--nav-frost-sat, 180%));
-    backdrop-filter: blur(var(--nav-frost-blur, 24px)) saturate(var(--nav-frost-sat, 180%));
+    background: rgba(255, 255, 255, var(--nav-frost-alpha, 0.74));
+    -webkit-backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
+    backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
     border: 1px solid rgba(255, 255, 255, 0.6);
     border-radius: 28px;
     box-shadow: 0 12px 32px rgba(255, 107, 0, 0.12),
@@ -3031,23 +2860,25 @@ body.student-portal::before {
 .canteen-search--menu { margin: 6px 0 0; }
 
 @media (min-width: 768px) {
-  body:has(.portal-root)::before { display: none; }
-  .portal-nav { display: none; }
-  .canteen-search--menu { margin-top: 0; }
+  /* Guest/auth desktop keeps its existing presentation; student portal pages
+     opt out and keep the approved mobile layout via body.student-mobile-shell. */
+  body:not(.student-mobile-shell):has(.portal-root)::before { display: none; }
+  body:not(.student-mobile-shell) .portal-nav { display: none; }
+  body:not(.student-mobile-shell) .canteen-search--menu { margin-top: 0; }
   /* Canteens desktop: preserve the pre-redesign grid rhythm. */
-  .canteen-list {
+  body:not(.student-mobile-shell) .canteen-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 14px;
   }
   /* The shop-details menu search keeps the same component on desktop. */
-  .canteen-search:not(.canteen-search--menu) { display: none; }
+  body:not(.student-mobile-shell) .canteen-search:not(.canteen-search--menu) { display: none; }
   /* Desktop keeps the pre-redesign text-card look: hide mobile-only media. */
-  .canteen-card__media,
-  .canteen-card__fav { display: none; }
-  .canteen-card__body,
-  .canteen-card__title-row,
-  .canteen-card__meta { display: block; }
+  body:not(.student-mobile-shell) .canteen-card__media,
+  body:not(.student-mobile-shell) .canteen-card__fav { display: none; }
+  body:not(.student-mobile-shell) .canteen-card__body,
+  body:not(.student-mobile-shell) .canteen-card__title-row,
+  body:not(.student-mobile-shell) .canteen-card__meta { display: block; }
 }
 
 /* ── Canteens list redesign (mobile-only, ≤767px) ── */
@@ -3102,6 +2933,7 @@ body.student-portal::before {
     display: flex;
     gap: 0;
     width: 100%;
+    min-width: 0;
     padding: 12px;
     border-radius: 16px;
     color: inherit;
@@ -3177,12 +3009,13 @@ body.student-portal::before {
     line-height: 1.35;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .canteen-card__meta {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px 8px;
     margin-top: auto;
@@ -3259,7 +3092,7 @@ html.liquidgl-pending .portal-nav {
    persistent visual surface is deliberately excluded to avoid a second
    navbar fade on top of the Liquid GL canvas. This is an entrance hint for
    full-document navigation, never a click-blocking exit animation. */
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   @keyframes student-page-in {
     from { opacity: 0; transform: translateY(7px); }
     to { opacity: 1; transform: translateY(0); }
@@ -3315,284 +3148,15 @@ html.liquidgl-pending .portal-nav {
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
-@media (min-width: 768px) {
-  .student-navigation-skeleton { display: none !important; }
-}
 /* The shell surfaces are never part of the content animation. */
 .bottom-nav, .portal-nav, .student-glass, .liquid-glass-canvas {
   animation: none !important;
 }
-/* ── Student portal: the mobile presentation is the only presentation ──
-   Every student portal route keeps its ≤767px layout above 767px instead of
-   switching to a desktop treatment: the photographic backdrop, the floating
-   four-item bottom nav, the hidden header link row, the glass cards and the
-   mobile Browse cards. The shell is scoped to body.student-mobile-shell, which
-   header.ejs adds for the student portal routes only, and capped into a
-   readable centred column rather than stretched across a monitor. */
-body.student-mobile-shell .page-content {
-  width: 100%;
-  max-width: 760px;
-  margin-inline: auto;
-}
-
-/* The phone edit row is toggled with [hidden]; the profile row's display rule
-   must never win over the attribute at any width. */
-body.student-mobile-shell #phone-edit-row[hidden] { display: none; }
-
-@media (min-width: 768px) {
-  /* The desktop link row would replace the bottom bar; Home never shows it. */
-  body.student-mobile-shell .nav-main { display: none !important; }
-  body.student-mobile-shell .nav-toggle { display: none !important; }
-
-  /* The photographic portal backdrop, exactly as on mobile. The mobile rule
-     itself lives inside the ≤767px block, so Home re-declares it here. */
-  body.student-mobile-shell { background: transparent; }
-  body.student-mobile-shell::before {
-    content: "";
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background-image: url("/images/student_home_background.png");
-    background-size: cover;
-    background-position: center top;
-    background-repeat: no-repeat;
-    filter: blur(var(--bg-image-blur, 0px));
-    transform: scale(var(--bg-image-scale));
-    transform-origin: center;
-    opacity: var(--bg-image-opacity);
-    pointer-events: none;
-  }
-
-  /* Floating bottom bar, same as ≤767px, spanning the portal width. */
-  body.student-mobile-shell .bottom-nav {
-    display: flex;
-    position: fixed;
-    left: 16px;
-    right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    z-index: 100;
-    gap: 0;
-    padding: 8px;
-    background: rgba(255, 250, 244, 0.78);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    border-radius: 1rem;
-    box-shadow: 0 -4px 20px rgba(255, 122, 77, 0.08);
-  }
-  body.student-mobile-shell .bottom-nav__link {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 4px;
-    border-radius: 8px;
-    color: #6b7280;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-decoration: none;
-    min-height: 48px;
-  }
-  body.student-mobile-shell .bottom-nav__link.is-active {
-    background: #ff6b00; color: #ffffff;
-  }
-  body.student-mobile-shell .portal-nav__badge {
-    position: absolute;
-    top: 2px;
-    right: calc(50% - 18px);
-    min-width: 16px;
-    height: 16px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--cta-gradient, linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%));
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 800;
-    line-height: 16px;
-    text-align: center;
-    box-shadow: 0 2px 6px rgba(255, 107, 0, 0.4);
-    pointer-events: none;
-  }
-  body.student-mobile-shell .bottom-nav-spacer { display: block; height: 88px; }
-
-  /* Mobile glass surfaces instead of the desktop opaque restore. */
-  body.student-mobile-shell .student-home .home-dish-card,
-  body.student-mobile-shell .student-home .home-empty,
-  body.student-mobile-shell .student-home .why-card {
-    background: rgb(255 255 255 / 35%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    border-bottom-color: rgba(255, 180, 120, 0.55);
-    border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  }
-  body.student-mobile-shell .student-home .ticket-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
-    padding: 12px 14px;
-    background: rgba(255, 255, 255, 0.82);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(229, 231, 235, 0.7);
-    border-radius: 14px;
-    color: #111827;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-    box-shadow: none;
-  }
-
-  /* Portal components keep their mobile recipes at every width. */
-  body.student-mobile-shell .portal-card {
-    background: rgb(255 255 255 / 35%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    border-bottom-color: rgba(255, 180, 120, 0.55);
-    border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  }
-  body.student-mobile-shell .portal-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 52px;
-    padding: 0 24px;
-    background-image: var(--cta-gradient, linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%));
-    color: #ffffff;
-    border: none;
-    border-radius: 12px;
-    font-size: 16px;
-    font-weight: 800;
-    text-decoration: none;
-    cursor: pointer;
-    box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    -webkit-tap-highlight-color: transparent;
-    text-align: center;
-  }
-  body.student-mobile-shell .portal-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(255, 122, 0, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    color: #FF6B00;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-  body.student-mobile-shell .portal-pill--ok {
-    background: rgba(16, 185, 129, 0.12);
-    color: #10b981;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
-  }
-  body.student-mobile-shell .hero--compact { padding: 12px 0 8px; }
-  body.student-mobile-shell .hero--compact h1 {
-    margin: 0 0 6px;
-    font-size: 22px;
-  }
-  body.student-mobile-shell .hero--compact p {
-    margin: 0 0 10px;
-    font-size: 14px;
-  }
-  body.student-mobile-shell .student-profile .profile-row {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  body.student-mobile-shell .student-profile .profile-row__label {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  body.student-mobile-shell .student-profile .profile-row__value {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  body.student-mobile-shell .student-profile .profile-row .btn { flex: 0 0 auto; }
-  body.student-mobile-shell .student-profile .appearance-slider {
-    width: 100%;
-    min-height: 32px;
-    accent-color: var(--orange, #ff6b00);
-  }
-
-  /* Browse used a desktop 3-up text-card grid that hides the card media and
-     the search field; the shell keeps the mobile horizontal cards instead. */
-  body.student-mobile-shell .canteen-search:not(.canteen-search--menu) { display: flex; }
-  body.student-mobile-shell .canteen-list {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-top: 14px;
-  }
-  body.student-mobile-shell .canteen-card {
-    display: flex;
-    gap: 0;
-    width: 100%;
-    padding: 12px;
-    border-radius: 16px;
-    color: inherit;
-    text-decoration: none;
-  }
-  body.student-mobile-shell .canteen-card__media {
-    display: inline-flex;
-    position: relative;
-    flex: 0 0 96px;
-    width: 96px;
-    height: 96px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    overflow: hidden;
-    background: linear-gradient(135deg, #FFE8D6 0%, #FFD4B8 100%);
-    color: #FF6B00;
-  }
-  body.student-mobile-shell .canteen-card__fav { display: inline-flex; }
-  body.student-mobile-shell .canteen-card__body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding-left: 12px;
-  }
-  body.student-mobile-shell .canteen-card__title-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  body.student-mobile-shell .canteen-card__meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: auto;
-    padding-top: 6px;
-  }
-  body.student-mobile-shell .canteen-card__cta { margin-left: auto; }
-  body.student-mobile-shell .canteen-head__title {
-    margin: 0 0 4px;
-    font-size: 32px;
-    line-height: 1.1;
-  }
-  body.student-mobile-shell .canteen-head__sub {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.4;
-  }
-}
-
-/* ── Student Profile mobile fixes + Appearance slider (≤767px, append-only) ── */
-@media (max-width: 767px) {
+/* ── Student Profile mobile fixes + Appearance slider (append-only) ── */
+/* Student profile only: keep the approved mobile layout at every width. */
+  /* The edit row is toggled with [hidden]; the .profile-row flex rule must
+     never win over the attribute. */
+  body.student-mobile-shell #phone-edit-row[hidden] { display: none; }
   /* Account rows: label on its own line so values use the full card width
      instead of squeezing into a narrow column (fixes vertical digit wrap). */
   .student-profile .profile-row { flex-wrap: wrap; row-gap: 2px; }
@@ -3617,179 +3181,654 @@ body.student-mobile-shell #phone-edit-row[hidden] { display: none; }
     min-height: 32px;
     accent-color: var(--orange, #ff6b00);
   }
-}
 
-
-/* Student order cards share the vendor card language (cream/orange, chips,
-   item list, total) but keep student actions and no contact warning. */
-.student-order-card {
-  display: grid;
-  gap: 12px;
-}
-
-.student-order-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.student-order-card__identity {
-  min-width: 0;
-}
-
-.student-order-card__label {
-  margin: 8px 0 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.student-order-card__ref {
-  margin: 2px 0 0;
-  font-size: 20px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.student-order-card__ref a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.student-order-card__status {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.student-order-card__shop {
-  margin: 0;
-  font-size: 14.5px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.student-order-card__items {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.student-order-card__items li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.student-order-card__items li:last-child {
-  border-bottom: 0;
-}
-
-.student-order-card__item-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.student-order-card__item-qty {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.student-order-card__line {
-  margin: 0;
-  font-size: 13px;
-}
-
-.vendor-contact--compact {
-  margin-top: 0;
-  padding: 4px 10px;
-}
-
-.vendor-contact--compact .vendor-contact__phone {
-  font-size: 13.5px;
-}
-
-
-/* Student orders search: the shared canteen-search pill stays visible on
-   desktop too, unlike the canteens-list version. */
-.canteen-search--orders {
-  margin: 0 0 16px;
-}
-
-.student-order-card[hidden] {
-  display: none;
-}
-
-.orders-search-empty {
-  text-align: center;
-}
-
-@media (min-width: 768px) {
-  .canteen-search.canteen-search--orders {
-    display: flex;
-    margin-top: 0;
-  }
-}
-
-/* ── Vendor order search & filter chips (shared with Vendor Inventory) ──
-   Defined once here so views/vendor/completed-orders.ejs and
-   views/partials/inventory-manager.ejs reuse the identical styling. */
-.inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.inv-search { flex: 1 1 220px; min-width: 0; }
-.inv-search input {
-  width: 100%;
-  min-height: 40px;
-  box-sizing: border-box;
-}
-.inv-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.inv-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted, #6b7280);
-  background: #fff;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.inv-filter:hover { border-color: var(--orange, #ff7a00); color: var(--text, #1f1f1f); }
-.inv-filter.is-active { background: var(--orange, #ff7a00); border-color: var(--orange, #ff7a00); color: #fff; }
-.inv-filter__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  font-size: 10px;
-  font-weight: 800;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
-}
-.inv-filter.is-active .inv-filter__count { background: rgba(255, 255, 255, 0.25); }
-@media (max-width: 640px) {
-  .inv-filters {
+/* ── Student Portal wide-screen presentation (≥767px) ───────────────────
+   The approved Student Portal design is the mobile presentation used up to
+   766px. Above that width the same markup, styles and floating bottom nav
+   keep their mobile identity while the shell, gutters, grids and type scale
+   up to the available viewport width: there is no fixed-width canvas and no
+   desktop header. Scoped to body.student-mobile-shell, a class set only on
+   student portal routes (home, shops, orders, cart, profile). Vendor, admin
+   and auth pages never receive it. */
+@media (min-width: 767px) {
+  /* 1. Shell: the approved canvas becomes the page. Full width, fluid
+     gutters, backdrop left full-bleed (the fixed ::before layer already
+     covers the viewport, so no clip or width override is needed). */
+  body.student-mobile-shell { background: var(--bg); }
+  body.student-mobile-shell .page-content {
     width: 100%;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
+    max-width: none;
+    margin-inline: 0;
   }
-  .inv-filters::-webkit-scrollbar { display: none; }
-  .inv-filter { flex: 0 0 auto; }
+  body.student-mobile-shell .page-background,
+  body.student-mobile-shell .update-banner {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  /* 2. Compact mobile header (same values as the ≤768px block). */
+  body.student-mobile-shell .topbar { padding: 2px 0; }
+  body.student-mobile-shell .topbar__inner { gap: 4px; }
+  body.student-mobile-shell .topbar__brand-row { gap: 8px; }
+  body.student-mobile-shell .brand {
+    font-size: clamp(22px, 0.5vw + 18px, 30px);
+  }
+  body.student-mobile-shell .brand::before {
+    width: 28px;
+    height: 28px;
+    background-size: 18px 18px;
+    box-shadow: 0 6px 14px rgba(255, 122, 0, 0.2);
+  }
+  body.student-mobile-shell .topbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  /* No desktop navigation: the bottom nav is the only portal navigation. */
+  body.student-mobile-shell .nav-toggle,
+  body.student-mobile-shell #main-nav { display: none !important; }
+  body.student-mobile-shell .container {
+    width: 100%;
+    padding-inline: clamp(16px, 4vw, 40px);
+  }
+  body.student-mobile-shell .breadcrumb { margin: 6px 0 2px; font-size: 12px; }
+  body.student-mobile-shell .hero--compact { padding: 12px 0 8px; }
+  body.student-mobile-shell .hero--compact h1 { font-size: 22px; margin: 0 0 6px; }
+  body.student-mobile-shell .hero--compact p { font-size: 14px; margin: 0 0 10px; }
+  body.student-mobile-shell .hero--compact .tag {
+    min-height: 24px;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  body.student-mobile-shell .footer {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.7rem;
+  }
+
+  /* 3. F08 portal component classes, re-applied outside the ≤767px query. */
+  :where(body.student-mobile-shell) .portal-card {
+    background: rgb(255 255 255 / 35%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-bottom-color: rgba(255, 180, 120, 0.55);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  :where(body.student-mobile-shell) .portal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 24px;
+    background-image: linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    -webkit-tap-highlight-color: transparent;
+    text-align: center;
+  }
+  :where(body.student-mobile-shell) .portal-btn:active { transform: scale(0.98); }
+  :where(body.student-mobile-shell) .portal-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 122, 0, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    color: #FF6B00;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  :where(body.student-mobile-shell) .portal-pill--ok {
+    background: rgba(16, 185, 129, 0.12);
+    color: #10b981;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+  }
+  :where(body.student-mobile-shell) .portal-nav {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 100;
+    display: flex;
+    background: rgba(255, 255, 255, var(--nav-frost-alpha, 0.74));
+    -webkit-backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
+    backdrop-filter: blur(var(--nav-frost-blur, 30px)) saturate(var(--nav-frost-sat, 140%));
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 28px;
+    box-shadow: 0 12px 32px rgba(255, 107, 0, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    padding: 8px;
+    gap: 4px;
+  }
+  :where(body.student-mobile-shell) .portal-nav__link {
+    flex: 1 1 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    min-height: 48px;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+  :where(body.student-mobile-shell) .portal-nav__link svg { flex: 0 0 auto; }
+  :where(body.student-mobile-shell) .portal-nav__link.is-active {
+    background-image: linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  :where(body.student-mobile-shell) .portal-nav__badge {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 18px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--cta-gradient, linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%));
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(255, 107, 0, 0.4);
+    pointer-events: none;
+  }
+  :where(body.student-mobile-shell) .portal-ink { color: #1A0F08; letter-spacing: -0.02em; }
+  :where(body.student-mobile-shell) .portal-soft { color: #5C4033; }
+  :where(body.student-mobile-shell) .portal-price { color: #FF6B00; font-weight: 800; }
+  :where(body.student-mobile-shell) .portal-root { position: relative; isolation: isolate; }
+  :where(body.student-mobile-shell) .portal-root > *:not(.portal-nav) {
+    position: relative;
+    z-index: 1;
+  }
+  /* Kept at a higher specificity than the scoped menu-table card rules below,
+     which otherwise repaint the row with the opaque card colour. */
+  body.student-mobile-shell:has(.portal-root) .import-table tbody tr[data-available] {
+    background: rgb(255 255 255 / 35%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  /* 4. Canteens list redesign, re-applied outside the ≤767px query. */
+  :where(body.student-mobile-shell) .canteen-head { margin: 4px 0 12px; }
+  :where(body.student-mobile-shell) .canteen-head__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  :where(body.student-mobile-shell) .canteen-head__eyebrow {
+    color: #FF6B00;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  :where(body.student-mobile-shell) .canteen-head__live {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.65);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    color: #10b981;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  :where(body.student-mobile-shell) .canteen-head__title {
+    margin: 0 0 4px;
+    color: #1A0F08;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  :where(body.student-mobile-shell) .canteen-head__sub {
+    margin: 0;
+    color: #5C4033;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  :where(body.student-mobile-shell) .canteen-list { display: grid; gap: 12px; margin-top: 14px; }
+  :where(body.student-mobile-shell) .canteen-card {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+  :where(body.student-mobile-shell) .canteen-card__media {
+    position: relative;
+    flex: 0 0 96px;
+    width: 96px;
+    height: 96px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #FFE8D6 0%, #FFD4B8 100%);
+    color: #FF6B00;
+  }
+  :where(body.student-mobile-shell) .canteen-card__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  :where(body.student-mobile-shell) .canteen-card__media .portal-pill {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+  }
+  :where(body.student-mobile-shell) .canteen-card__status--closed {
+    background: rgba(239, 68, 68, 0.12);
+    color: #991b1b;
+  }
+  :where(body.student-mobile-shell) .canteen-card__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 12px;
+  }
+  :where(body.student-mobile-shell) .canteen-card__title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  :where(body.student-mobile-shell) .canteen-card__name {
+    color: #1A0F08;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  :where(body.student-mobile-shell) .canteen-card__fav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.5);
+    color: #6b7280;
+    cursor: pointer;
+    padding: 0;
+  }
+  :where(body.student-mobile-shell) .canteen-card__desc {
+    margin: 0;
+    color: #5C4033;
+    font-size: 13px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  :where(body.student-mobile-shell) .canteen-card__meta {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  :where(body.student-mobile-shell) .canteen-card__hours {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: #5C4033;
+    font-size: 11px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  :where(body.student-mobile-shell) .canteen-card__cta {
+    margin-left: auto;
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  :where(body.student-mobile-shell) .canteen-empty { text-align: center; color: #1A0F08; }
+  :where(body.student-mobile-shell) .canteen-empty svg { color: #FF6B00; }
+
+  /* 5. Shop menu table: keep the ≤768px card layout instead of the wide
+     desktop table. Mirrors views/partials/menu-table.ejs (its mobile rules are
+     media-gated there, so they are repeated here at shell specificity). */
+  body.student-mobile-shell .import-actions {
+ flex-wrap: wrap; }
+  body.student-mobile-shell .import-actions__right {
+ width: 100%; }
+  body.student-mobile-shell .import-search-wrap {
+ flex: 1; }
+  body.student-mobile-shell .import-actions {
+
+    top: 56px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+  }
+  body.student-mobile-shell .import-actions__left {
+ min-width: 0; }
+  body.student-mobile-shell .import-search-wrap {
+ flex: 1; }
+  body.student-mobile-shell .import-search-wrap input {
+
+    min-height: 40px;
+    font-size: 14px;
+    padding: 8px 10px 8px 30px;
+  }
+  body.student-mobile-shell .import-filters {
+
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    gap: 4px;
+    padding-bottom: 4px;
+  }
+  body.student-mobile-shell .import-filters::-webkit-scrollbar {
+ display: none; }
+  body.student-mobile-shell .filter-btn {
+
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  body.student-mobile-shell .cat-filter-wrap {
+ flex-shrink: 0; }
+  body.student-mobile-shell .cat-filter {
+
+    min-height: 32px;
+    font-size: 12px;
+    min-width: 80px;
+  }
+  body.student-mobile-shell .import-table-wrap {
+
+    overflow-x: visible;
+    border: none;
+    background: transparent;
+  }
+  body.student-mobile-shell .import-table {
+ min-width: 0; }
+  body.student-mobile-shell .import-table thead {
+ display: none; }
+  body.student-mobile-shell .import-table tbody tr[data-available] {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    height: auto;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available]:hover {
+ background: var(--card); }
+  body.student-mobile-shell .import-table tbody tr[data-available] td {
+
+    border: none;
+    padding: 0;
+    height: auto;
+    vertical-align: middle;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(1) {
+
+    flex: 0 0 80px;
+    order: 0;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .menu-item-img {
+
+    width: 80px;
+    height: 80px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .cell--text {
+
+    flex: 1 1 calc(100% - 90px);
+    order: 1;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 0;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(3),
+    body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(4) {
+
+    display: inline;
+    flex: 0 0 auto;
+    order: 2;
+    width: auto;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(4) {
+ margin-left: 4px; }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(3) .cell--muted {
+
+    font-size: 11px;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .ft-badge {
+
+    min-height: 20px;
+    padding: 1px 7px;
+    font-size: 9px;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(5) {
+
+    flex: 0 0 100%;
+    order: 3;
+    padding: 2px 0;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .variant-group {
+ flex-direction: row; flex-wrap: wrap; gap: 2px 6px; }
+  body.student-mobile-shell .import-table tbody tr[data-available] .variant-label {
+ font-size: 11px; }
+  body.student-mobile-shell .import-table tbody tr[data-available] .variant-price {
+ font-size: 14px; }
+  body.student-mobile-shell .import-table tbody tr[data-available] .cell--center {
+
+    flex: 1;
+    order: 4;
+    text-align: left;
+    padding: 0;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .avail-badge {
+
+    min-height: 20px;
+    padding: 1px 8px;
+    font-size: 10px;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(7) {
+
+    flex: 0 0 auto;
+    order: 4;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] .action-btn {
+
+    min-height: 36px;
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(7) .action-btn--ghost {
+
+    font-size: 12px;
+    padding: 4px 12px;
+    min-height: 32px;
+  }
+  body.student-mobile-shell .import-table tbody tr.is-hidden {
+ display: none; }
+
+  /* 6. Floating nav geometry: spans the student portal width instead of a
+     fixed 742px column. The gutters stay fluid so the bar keeps its floating
+     margin at every size while the four items share the full width. */
+  body.student-mobile-shell .bottom-nav,
+  body.student-mobile-shell .portal-nav {
+    display: flex;
+    justify-content: space-evenly;
+    left: clamp(12px, 2vw, 32px);
+    right: clamp(12px, 2vw, 32px);
+    width: auto;
+    max-width: none;
+    transform: none;
+    margin-inline: 0;
+  }
+  /* Equal slots that stop growing at 220px, so the active pill never becomes a
+     screen-wide bar on a large monitor. */
+  body.student-mobile-shell .portal-nav__link {
+    flex: 1 1 180px;
+    max-width: 220px;
+  }
+  body.student-mobile-shell .bottom-nav-spacer { display: block; }
+
+  /* 7. Fluid content. The approved cards are unchanged; they simply get more
+     room and more columns as the viewport grows. Card minimums are fluid too,
+     so a wider screen widens the cards instead of only adding columns. */
+  body.student-mobile-shell .dish-grid {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, clamp(240px, 15vw, 300px)), 1fr)
+    );
+    gap: clamp(12px, 1.1vw, 20px);
+  }
+  /* Four "Why" cards: two up, then all four in one row once there is room. */
+  body.student-mobile-shell .why-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(12px, 1.1vw, 20px);
+  }
+  body.student-mobile-shell .canteen-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    gap: clamp(12px, 1.1vw, 18px);
+  }
+  /* Canteen cards stay horizontal (thumbnail + copy); the thumbnail grows
+     with the card so it never becomes a thin strip on a wide screen. */
+  body.student-mobile-shell .canteen-card__media {
+    flex-basis: clamp(96px, 9vw, 132px);
+    width: clamp(96px, 9vw, 132px);
+    height: clamp(96px, 9vw, 132px);
+  }
+  body.student-mobile-shell .order-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+    gap: clamp(12px, 1.1vw, 18px);
+  }
+  /* Shop menu: the mobile card rows lay out as a responsive card grid. */
+  body.student-mobile-shell .import-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+    gap: clamp(10px, 1vw, 16px);
+  }
+  body.student-mobile-shell .import-table tbody tr[data-available] {
+    margin-bottom: 0;
+  }
+
+  /* 8. Typography: same faces and weights, scaled so headings and prices do
+     not read as a phone screenshot pasted onto a monitor. */
+  body.student-mobile-shell .hero-title {
+    font-size: clamp(36px, 2.6vw + 18px, 60px);
+    line-height: 1.1;
+  }
+  body.student-mobile-shell .hero-sub {
+    max-width: 64ch;
+    font-size: clamp(14px, 0.35vw + 12px, 18px);
+    line-height: 1.5;
+  }
+  body.student-mobile-shell .home-hero > .btn-orange-grad {
+    width: auto;
+    min-width: 220px;
+  }
+  body.student-mobile-shell .express-title {
+    font-size: clamp(17px, 0.45vw + 14px, 24px);
+  }
+  body.student-mobile-shell .dish-name {
+    font-size: clamp(15px, 0.3vw + 13px, 18px);
+  }
+  body.student-mobile-shell .canteen-head__title {
+    font-size: clamp(32px, 1.5vw + 20px, 48px);
+  }
+  body.student-mobile-shell .hero--compact h1 {
+    font-size: clamp(22px, 1vw + 15px, 34px);
+  }
+
+  @media (min-width: 1200px) {
+    body.student-mobile-shell .why-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* 9. Profile: pair the cards on wide screens instead of stretching each one
+     across the full page. Markup, card design and order are unchanged. */
+  @media (min-width: 1025px) {
+    body.student-mobile-shell .student-profile {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: 16px;
+      row-gap: 16px;
+    }
+    body.student-mobile-shell .student-profile > .hero--compact,
+    body.student-mobile-shell .student-profile > .profile-head {
+      grid-column: 1 / -1;
+      margin-block: 0;
+    }
+    body.student-mobile-shell .student-profile > .profile-section,
+    body.student-mobile-shell .student-profile > .profile-actions {
+      margin-top: 0;
+    }
+    body.student-mobile-shell .student-profile .profile-stats {
+      margin-bottom: 0;
+    }
+  }
 }

@@ -1,7 +1,8 @@
 # Status — Current State
 
-> Snapshot: **2026-11-05**. Revision `a82c340` plus the uncommitted Student Home
-> layout change (mobile presentation at every width) described below. Status answers "what is true now".
+> Snapshot: **2026-11-05**. Revision `9080008` plus the uncommitted Student Portal fluid-width
+> layout change (mobile presentation that fills every viewport) described below. Status answers
+> "what is true now".
 > History answers "what happened and why".
 
 ## 1. Runtime state
@@ -33,7 +34,7 @@
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
-| Student Home layout | working; the mobile presentation is the only presentation at every width (centred 760px column, portal backdrop, glass cards, floating nav, Liquid Glass lens) scoped to `student-home-page` body class only; **global mobile shell** (`student-mobile-shell`) now carries the same presentation to every student portal route (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`) at every width; other student pages keep their desktop layouts | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
+| Student Home layout | working; the approved mobile presentation is the only presentation at every width **and now fills the viewport** — no fixed 766px canvas. Scoped to `body.student-mobile-shell` (set in `header.ejs` for student routes `/`, `/shops`, `/shops/*`, `/orders`, `/orders/*`, `/cart`, `/profile`). Above 766px: full-width shell with `clamp(16px, 4vw, 40px)` gutters, fluid card grids (dish 3→5 columns, canteen/order/menu card grids), scaled headings, profile cards paired from 1025px, and a bottom nav that spans the portal width with equal 220px-max items. Other roles' pages never receive the class | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
@@ -51,14 +52,14 @@
   photographic backdrop, glass cards, floating four-item bottom nav and nav spacer; and
   `public/js/student-glass.js` boots the existing lens for that body class at any width. No
   other student page, route, model or business rule changed.
-- **Global mobile shell (2026-11-05):** `header.ejs` was extended to add `student-mobile-shell`
-  to all student portal routes (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`).
-  CSS in `public/styles.css` and JS in `public/js/student-glass.js` were re-scoped from
-  `.student-home-page` to `.student-mobile-shell`, so the mobile presentation (stacked hero,
-  two-up dish grid, single-column Why cards, 35% glass cards, photographic backdrop, floating
-  four-item bottom nav with Liquid Glass, profile avatar header, no desktop nav links) is
-  the only presentation at 320→1920 across every student portal page. Verified with 642
-  isolated browser assertions across all five routes at 320/375/390/414/766/1024/1280/1440/1920.
+- **Student Portal fluid width (2026-11-05):** the ≥767px block in `public/styles.css` no longer
+  caps `.page-content` at 766px; the shell, page gutters, fixed backdrop, update banner and
+  bottom nav are full-bleed/fluid. Card grids, type scale and the profile two-column layout
+  were added so wide screens gain columns and card width instead of stretching single cards.
+  The glass material default moved to blur 30px / alpha 0.74 / saturate 140% (`paintFrostVars`
+  plus the `--nav-frost-*` fallbacks) so content behind the bar reads as frost, not colour noise.
+  Only `public/styles.css` and `public/js/student-glass.js` changed; no template, route, model
+  or test was touched.
 
 ## 4. In-flight features
 
@@ -108,12 +109,14 @@
   add-to-cart badge `1`, all three other nav destinations resolve and stay outside the
   Home scope, and the notification control still reports state. No console errors or failed
   page requests.
-- **Global mobile shell (2026-11-05):** 642 isolated browser assertions pass at
-  320/375/390/414/766/1024/1280/1440/1920 across all student portal routes
-  (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`) — identical chrome (nav visible/frosted,
-  backdrop present, liquidgl lens, centred 760px column, no overflow, header links hidden,
-  glass cards, mobile canteen cards, search visible, stepper, badge) and layout signature
-  at every width. No desktop nav, no horizontal overflow, no new dependencies. {"pass": 642, "fail": 0}.
+- **Student Portal fluid width (2026-11-05):** 1045 isolated browser checks pass at
+  320/375/393/430/600/766/767/820/1024/1280/1440/1648/1920 across `/`, `/shops`, `/shops/main-canteen`,
+  `/orders`, `/orders/:id`, `/cart`, `/profile` — no horizontal overflow anywhere, ≤766px keeps the
+  approved two-up grid and single-column canteen list, ≥767px fills the viewport (gutter ≤ 40px),
+  dish grid 3→5 columns, canteen 1→4, orders 2→4, menu card grid, nav spans the portal width
+  with equal items, page end clears the nav, vendor + admin pages have no student shell/nav and
+  no overflow, nav destinations + active state, cart stepper and home add-to-cart all verified.
+  {"pass": 1045, "fail": 0}.
 - `node --check` on every changed server module, EJS compilation of the touched views and
   `git diff --check` were clean in the same session.
 - No deployment was performed or verified in this repository session.
