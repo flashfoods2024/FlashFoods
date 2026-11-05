@@ -1,4 +1,4 @@
-// Shared Student-portal Liquid Glass loader (mobile only, ≤767px).
+// Shared Student-portal Liquid Glass loader (mobile pages, plus Home at every width).
 // Single init per page load; the vendored ESM bundle is imported relatively
 // so no bundler or import-map is needed. Also owns the persisted
 // "Bottom Navigation Frost" preference (localStorage) and applies it both to
@@ -90,7 +90,11 @@ export function initStudentGlass() {
   try {
     if (window.__liquidGLStudentNav) return; // init no more than once
     if (new URLSearchParams(location.search).get("no-liquid") === "1") return;
-    if (!matchMedia("(max-width: 767px)").matches) return;
+    // The student portal keeps the mobile presentation above 767px, so its nav
+    // keeps the live lens at every width. Non-portal pages still initialise on
+    // mobile only.
+    const portalAtAnyWidth = document.body.classList.contains("student-mobile-shell");
+    if (!portalAtAnyWidth && !matchMedia("(max-width: 767px)").matches) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (navigator.connection && navigator.connection.saveData) return;
     const nav = document.querySelector(".portal-nav");

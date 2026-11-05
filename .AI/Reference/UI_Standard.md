@@ -128,16 +128,20 @@ be reused — never redefined globally.
 
 ---
 
-## Section D — Mobile-only scoping rules
+## Section D — Global mobile-shell scoping rules
 
 - New F08 CSS lives in `@media (max-width: 767px)` blocks, or under
-  page-class selectors (`.student-home`, future `.portal-root` markers)
-  that match student-portal markup only.
+  the page-class selector `.student-mobile-shell` which header.ejs adds to
+  every student portal route (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`).
+- The mobile presentation is the only presentation at 320→1920; desktop
+  presentation is frozen per Section E.
 - Reference canvas: **393×852**. Verify no overlap/clipping and full
   CTA clickability at this width.
 - Never use bare (unscoped, un-media-queried) selectors for new F08 rules.
 - `backdrop-filter` always paired with `-webkit-` prefix and a readable
   semi-opaque fallback background.
+- The `.student-mobile-shell` class replaces the former `.student-home-page`
+  scope; all other student screens keep their desktop rendering unchanged.
 
 ---
 
@@ -149,11 +153,25 @@ DO NOT MODIFY these at any viewport ≥768px:
 - .topbar base (sticky, #fbf1e6), .card, .btn, .tag, .table, .hero, .footer
 - Any vendor (views/vendor/*) or admin (views/admin/*) markup or style
 - The ≥768px restore blocks for student-home (topbar, backdrop, cards)
+- **The ≥768px mobile-shell restore**: `.student-mobile-shell .page-content` stays at
+  760px centred, `.bottom-nav.portal-nav` stays `display: flex`, the
+  photographic backdrop `body:has(.portal-root)::before` stays present, glass
+  cards stay at 35% fill with blur, the floating `.bottom-nav` stays visible and
+  centred, the nav spacer stays, Liquid Glass lens stays active. No desktop
+  header link row, no opaque card restore, no 3-col canteen list. These rules
+  are now scoped to `.student-mobile-shell` and apply at every width.
 ```
 
-**Sole exception (F08-D3):** Student Home desktop keeps its current
-buttons, typography, grid, and hero illustration. All other screens'
-desktop rendering must remain byte-identical to the F08 baseline commit.
+**Global mobile shell (2026-11-05, supersedes F08-D3 extension):** Every student
+portal route (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`) now carries
+its own `student-mobile-shell` body class. `header.ejs` adds this class on all
+student routes; `public/styles.css` and `public/js/student-glass.js` are scoped
+to `.student-mobile-shell` so the mobile presentation is the only presentation
+at every width. The 760px centred column, glass cards, backdrop, floating nav and
+nav spacer are preserved above 768px; desktop header links stay hidden;
+Browse keeps its mobile 1-col canteen cards with media and search; Orders,
+Cart and Profile keep their mobile component recipes. No other student page,
+no vendor/admin markup changed.
 
 **Vendor menu card exception (2026-11-04):** the shared vendor/admin menu manager is now a
 responsive item-card list (availability pill, overflow menu, orange inventory checkbox +

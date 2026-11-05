@@ -28,7 +28,7 @@
     <script src="/js/firebase-client.js"></script>
     <% } %>
   </head>
-  <body class="<%= currentUser && currentUser.role === 'student' ? 'student-portal' : '' %>">
+  <body class="<%= currentUser && currentUser.role === 'student' ? ('student-portal' + ((currentPath === '/' || currentPath === '/shops' || currentPath.indexOf('/shops/') === 0 || currentPath === '/orders' || currentPath.indexOf('/orders/') === 0 || currentPath === '/cart' || currentPath === '/profile') ? ' student-mobile-shell' : '')) : '' %>">
     <% if (typeof hidePageBackground === "undefined" || !hidePageBackground) { %>
       <%- include("./page-background") %>
     <% } %>

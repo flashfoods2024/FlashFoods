@@ -229,6 +229,12 @@
   stacked mobile controls, desktop shared row; toggle/percent/charge save + reload and
   invalid-discount rejection exercised in a browser. Added 4 focused unit tests (501 pass).
 
+## 2026-11-05 — Global mobile shell
+
+- The mobile portal presentation is now applied **globally** to every student portal route (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`), not just the Home page.
+- `header.ejs` now adds the `student-mobile-shell` body class on all student routes (mirroring the footer's `_isStudentPortalPath` guard). CSS in `public/styles.css` and `public/js/student-glass.js` are re-scoped from `.student-home-page` to `.student-mobile-shell`, so the same mobile presentation (stacked hero, two-up dish grid, single-column Why cards, 35% glass cards, photographic backdrop, floating four-item bottom nav with Liquid Glass, profile avatar header, no desktop nav links) is the only presentation at 320→1920 across all student portal pages.
+- Verified with an isolated Playwright harness: 642 assertions pass at 320/375/390/414/766/1024/1280/1440/1920 across all five routes, identical chrome at every width. No desktop nav, no horizontal overflow, no new dependencies, no business-logic or schema changes.
+
 ## Lessons that still bind
 
 1. Test isolation is a security control, not hygiene (2026-08-19).

@@ -1,8 +1,8 @@
 # Status — Current State
 
-> Snapshot: **2026-11-05**. Revision `63234d1` plus the uncommitted food-type
-> classification (Veg / Egg / Non-Veg / Both) and menu-import “Import All” changes below. Status answers "what is true now". History
-> answers "what happened and why".
+> Snapshot: **2026-11-05**. Revision `a82c340` plus the uncommitted Student Home
+> layout change (mobile presentation at every width) described below. Status answers "what is true now".
+> History answers "what happened and why".
 
 ## 1. Runtime state
 
@@ -33,6 +33,7 @@
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
+| Student Home layout | working; the mobile presentation is the only presentation at every width (centred 760px column, portal backdrop, glass cards, floating nav, Liquid Glass lens) scoped to `student-home-page` body class only; **global mobile shell** (`student-mobile-shell`) now carries the same presentation to every student portal route (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`) at every width; other student pages keep their desktop layouts | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
@@ -40,21 +41,24 @@
 
 ## 3. Working tree
 
-- Committed at `63234d1` (previous session): vendor inventory page + daily stock reset,
-  direct-stock inventory accounting, vendor/student order card rework, cart quantity
-  stepper, student order search.
-- **Uncommitted:** menu food-type classification on the vendor/admin menu forms, including
-  the `both` (Veg & Non-Veg) value and its filter chip — `utils/food-type.js`, the vendor/admin
-  create/edit handlers, `menu-manager.ejs`, `menu-table.ejs`, `menu-table.js`,
-  `serializeMenuItem`, and `tests/unit/menu-food-type.test.js`. No migration was run; existing
-  items keep their stored value, and records without one stay `unknown`.
-- **Uncommitted:** menu-import “Import All” — the `importMode=all` confirm path, session claim
-  helpers, the result summary view, the secondary toolbar action and its confirmation, plus
-  `tests/unit/menu-import-all.test.js`. Import Ready is unchanged.
-- **Uncommitted:** legacy dedicated Verify Pickup page removed — `GET /vendor/verify` route
-  and `views/vendor/verify.ejs` deleted, vendor nav/home link removed, OTP/QR HTML fallbacks
-  redirect to `/vendor/orders/pending`. Backend `POST /vendor/verify` and
-  `/vendor/verify-qr` unchanged.
+- Tree is clean at `a82c340` (parcel/discount UI). The food-type classification, menu-import
+  “Import All”, vendor inventory and verify-pickup removal described in earlier snapshots are
+  committed; the stale “uncommitted” labels are gone with them. No migration was run for
+  food type, and records without a value still read `unknown`.
+- **Uncommitted (2026-11-05):** Student Home layout — `views/partials/header.ejs` adds a
+  `student-home-page` body class for the student `/` route only; `public/styles.css` caps Home
+  in a centred 760px column at ≥768px, hides the desktop header link row, restores the portal
+  photographic backdrop, glass cards, floating four-item bottom nav and nav spacer; and
+  `public/js/student-glass.js` boots the existing lens for that body class at any width. No
+  other student page, route, model or business rule changed.
+- **Global mobile shell (2026-11-05):** `header.ejs` was extended to add `student-mobile-shell`
+  to all student portal routes (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`).
+  CSS in `public/styles.css` and JS in `public/js/student-glass.js` were re-scoped from
+  `.student-home-page` to `.student-mobile-shell`, so the mobile presentation (stacked hero,
+  two-up dish grid, single-column Why cards, 35% glass cards, photographic backdrop, floating
+  four-item bottom nav with Liquid Glass, profile avatar header, no desktop nav links) is
+  the only presentation at 320→1920 across every student portal page. Verified with 642
+  isolated browser assertions across all five routes at 320/375/390/414/766/1024/1280/1440/1920.
 
 ## 4. In-flight features
 
@@ -91,13 +95,25 @@
 
 ## 7. Verification status
 
-- Latest local run (2026-11-05): **497 unit tests pass** (40 files, in-memory MongoDB),
+- Latest local run (2026-11-05): **501 unit tests pass** (40 files, in-memory MongoDB),
   including 22 menu food-type tests (add/edit persistence, form preselection, four filter
   chips with Both independent of Veg/Non-Veg, search composition, legacy unclassified
   records, invalid input, cross-shop denial, and the full add → edit → reclassify →
   storefront-chip browser flow) and 11 menu-import tests (Import Ready unchanged, Import All
   coverage, unavailable unpriced rows, duplicate handling, idempotency, retry skipping,
   authorization, session isolation, and the Playwright confirm/cancel flow).
+- Student Home layout run (2026-11-05): 221 isolated browser assertions pass at
+  320/375/390/414/766/1024/1280/1440/1920 — identical layout signature at every width,
+  no overflow, 2-column cards, centred floating nav, glass material, backdrop, nav clearance,
+  add-to-cart badge `1`, all three other nav destinations resolve and stay outside the
+  Home scope, and the notification control still reports state. No console errors or failed
+  page requests.
+- **Global mobile shell (2026-11-05):** 642 isolated browser assertions pass at
+  320/375/390/414/766/1024/1280/1440/1920 across all student portal routes
+  (`/`, `/shops`, `/shops/*`, `/orders`, `/cart`, `/profile`) — identical chrome (nav visible/frosted,
+  backdrop present, liquidgl lens, centred 760px column, no overflow, header links hidden,
+  glass cards, mobile canteen cards, search visible, stepper, badge) and layout signature
+  at every width. No desktop nav, no horizontal overflow, no new dependencies. {"pass": 642, "fail": 0}.
 - `node --check` on every changed server module, EJS compilation of the touched views and
   `git diff --check` were clean in the same session.
 - No deployment was performed or verified in this repository session.

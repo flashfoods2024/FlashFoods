@@ -3182,8 +3182,9 @@ body.student-portal::before {
   }
   .canteen-card__meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     margin-top: auto;
     padding-top: 6px;
   }
@@ -3191,9 +3192,11 @@ body.student-portal::before {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    min-width: 0;
     color: #5C4033;
     font-size: 11px;
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
   .canteen-card__cta {
     margin-left: auto;
@@ -3319,6 +3322,275 @@ html.liquidgl-pending .portal-nav {
 .bottom-nav, .portal-nav, .student-glass, .liquid-glass-canvas {
   animation: none !important;
 }
+/* ── Student portal: the mobile presentation is the only presentation ──
+   Every student portal route keeps its ≤767px layout above 767px instead of
+   switching to a desktop treatment: the photographic backdrop, the floating
+   four-item bottom nav, the hidden header link row, the glass cards and the
+   mobile Browse cards. The shell is scoped to body.student-mobile-shell, which
+   header.ejs adds for the student portal routes only, and capped into a
+   readable centred column rather than stretched across a monitor. */
+body.student-mobile-shell .page-content {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+/* The phone edit row is toggled with [hidden]; the profile row's display rule
+   must never win over the attribute at any width. */
+body.student-mobile-shell #phone-edit-row[hidden] { display: none; }
+
+@media (min-width: 768px) {
+  /* The desktop link row would replace the bottom bar; Home never shows it. */
+  body.student-mobile-shell .nav-main { display: none !important; }
+  body.student-mobile-shell .nav-toggle { display: none !important; }
+
+  /* The photographic portal backdrop, exactly as on mobile. The mobile rule
+     itself lives inside the ≤767px block, so Home re-declares it here. */
+  body.student-mobile-shell { background: transparent; }
+  body.student-mobile-shell::before {
+    content: "";
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: url("/images/student_home_background.png");
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
+    filter: blur(var(--bg-image-blur, 0px));
+    transform: scale(var(--bg-image-scale));
+    transform-origin: center;
+    opacity: var(--bg-image-opacity);
+    pointer-events: none;
+  }
+
+  /* Floating bottom bar, same as ≤767px, spanning the portal width. */
+  body.student-mobile-shell .bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 100;
+    gap: 0;
+    padding: 8px;
+    background: rgba(255, 250, 244, 0.78);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 1rem;
+    box-shadow: 0 -4px 20px rgba(255, 122, 77, 0.08);
+  }
+  body.student-mobile-shell .bottom-nav__link {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    border-radius: 8px;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    min-height: 48px;
+  }
+  body.student-mobile-shell .bottom-nav__link.is-active {
+    background: #ff6b00; color: #ffffff;
+  }
+  body.student-mobile-shell .portal-nav__badge {
+    position: absolute;
+    top: 2px;
+    right: calc(50% - 18px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--cta-gradient, linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%));
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(255, 107, 0, 0.4);
+    pointer-events: none;
+  }
+  body.student-mobile-shell .bottom-nav-spacer { display: block; height: 88px; }
+
+  /* Mobile glass surfaces instead of the desktop opaque restore. */
+  body.student-mobile-shell .student-home .home-dish-card,
+  body.student-mobile-shell .student-home .home-empty,
+  body.student-mobile-shell .student-home .why-card {
+    background: rgb(255 255 255 / 35%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-bottom-color: rgba(255, 180, 120, 0.55);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  body.student-mobile-shell .student-home .ticket-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.82);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(229, 231, 235, 0.7);
+    border-radius: 14px;
+    color: #111827;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: none;
+  }
+
+  /* Portal components keep their mobile recipes at every width. */
+  body.student-mobile-shell .portal-card {
+    background: rgb(255 255 255 / 35%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-bottom-color: rgba(255, 180, 120, 0.55);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(255, 107, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  body.student-mobile-shell .portal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 24px;
+    background-image: var(--cta-gradient, linear-gradient(135deg, #ff7225 0%, #ff3d3d 100%));
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    -webkit-tap-highlight-color: transparent;
+    text-align: center;
+  }
+  body.student-mobile-shell .portal-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 122, 0, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    color: #FF6B00;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  body.student-mobile-shell .portal-pill--ok {
+    background: rgba(16, 185, 129, 0.12);
+    color: #10b981;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+  }
+  body.student-mobile-shell .hero--compact { padding: 12px 0 8px; }
+  body.student-mobile-shell .hero--compact h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+  }
+  body.student-mobile-shell .hero--compact p {
+    margin: 0 0 10px;
+    font-size: 14px;
+  }
+  body.student-mobile-shell .student-profile .profile-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  body.student-mobile-shell .student-profile .profile-row__label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  body.student-mobile-shell .student-profile .profile-row__value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  body.student-mobile-shell .student-profile .profile-row .btn { flex: 0 0 auto; }
+  body.student-mobile-shell .student-profile .appearance-slider {
+    width: 100%;
+    min-height: 32px;
+    accent-color: var(--orange, #ff6b00);
+  }
+
+  /* Browse used a desktop 3-up text-card grid that hides the card media and
+     the search field; the shell keeps the mobile horizontal cards instead. */
+  body.student-mobile-shell .canteen-search:not(.canteen-search--menu) { display: flex; }
+  body.student-mobile-shell .canteen-list {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  body.student-mobile-shell .canteen-card {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    padding: 12px;
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+  body.student-mobile-shell .canteen-card__media {
+    display: inline-flex;
+    position: relative;
+    flex: 0 0 96px;
+    width: 96px;
+    height: 96px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #FFE8D6 0%, #FFD4B8 100%);
+    color: #FF6B00;
+  }
+  body.student-mobile-shell .canteen-card__fav { display: inline-flex; }
+  body.student-mobile-shell .canteen-card__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 12px;
+  }
+  body.student-mobile-shell .canteen-card__title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  body.student-mobile-shell .canteen-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  body.student-mobile-shell .canteen-card__cta { margin-left: auto; }
+  body.student-mobile-shell .canteen-head__title {
+    margin: 0 0 4px;
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  body.student-mobile-shell .canteen-head__sub {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+}
+
 /* ── Student Profile mobile fixes + Appearance slider (≤767px, append-only) ── */
 @media (max-width: 767px) {
   /* Account rows: label on its own line so values use the full card width
