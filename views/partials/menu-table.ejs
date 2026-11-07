@@ -299,6 +299,25 @@ categories.sort();
   display: block;
 }
 
+/* menu item name/description/prep (student mode) */
+.menu-item-name { display: block; }
+.menu-item-desc {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.menu-item-prep {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 /* variants inline display */
 .variant-group { display: flex; flex-direction: column; gap: 3px; }
 .variant-row { display: flex; gap: 3px; align-items: center; }
@@ -724,9 +743,13 @@ categories.sort();
         <img class="menu-item-img" src="<%= item.image || '/food-placeholder.svg' %>" alt="<%= item.name %>" loading="lazy" />
       </td>
       <td class="cell--text portal-ink">
-        <%= item.name %>
-        <% if (item.prepTimeMinutes) { %>
-          <span class="cell--muted" style="display:block;font-size:11px;font-weight:600;margin-top:2px;">~<%= item.prepTimeMinutes %> min prep</span>
+        <span class="menu-item-name"><%= item.name %></span>
+        <% var itemDescription = item.description ? String(item.description).trim() : ""; %>
+        <% if (itemDescription) { %>
+          <span class="menu-item-desc"><%= itemDescription %></span>
+        <% } %>
+        <% if (item.prepTimeMinutes != null) { %>
+          <span class="menu-item-prep">~<%= item.prepTimeMinutes %> min prep</span>
         <% } %>
       </td>
       <td><span class="cell--muted portal-soft"><%= item.category || '—' %></span></td>

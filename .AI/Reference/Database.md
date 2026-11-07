@@ -13,9 +13,19 @@
 ## 2. Models
 
 ### `User` — `models/User.js`
-`name`, `email` (unique), `passwordHash`, `phone`, `role: student|vendor|admin`,
-`shop` → `Shop` (vendors), `isActive`, `disabledAt`, `resetPasswordToken`,
-`resetPasswordExpires`. Inactive users cannot authenticate.
+`name`, `email` (unique), `passwordHash` (required unless `googleId` is set), `phone`,
+`role: student|vendor|admin`, `shop` → `Shop` (vendors), `isActive`, `disabledAt`,
+`resetPasswordToken`, `resetPasswordExpires`, `googleId` (Google `sub`, unique + sparse).
+Inactive users cannot authenticate. A Google-registered student has no `passwordHash` and
+signs in with Google only; `googleId` is never set on vendor or admin accounts.
+
+### `OtpChallenge` — `models/OtpChallenge.js`
+Transient registration challenge, one document per (`purpose`, `email`) under a unique
+index: `purpose: student-registration`, `email`, `googleId`, `name`, `phone`, `otpHash`
+(HMAC-SHA256 — never plaintext), `attempts`, `sendCount`, `lastSentAt`, `expiresAt`
+(TTL index), `consumedAt`. Holds the verified Google identity and entered phone until the
+emailed code is verified; the account is created from these server-side values and the
+challenge is consumed atomically.
 
 ### `Shop` — `models/Shop.js`
 `name`, `slug` (unique), `vendor` → `User`, `isActive` (admin), `isOpen` (vendor),
@@ -23,15 +33,18 @@
 `paymentConfigured`, `paymentSettings.{razorpay,easebuzz,phonepe}` (embedded secrets),
 `pickupSlots { enabled, startTime, endTime, durationMinutes, capacity, daysAhead }`,
 `discount { enabled, percent }`, `parcelChargeEnabled`, `parcelCharge`.
+`pickupSlots.durationMinutes` is both the slot width and the fallback preparation time;
+`MenuItem.prepTimeMinutes` overrides it per item.
 
 ### `MenuItem` — `models/MenuItem.js`
 `shop` → `Shop`, `name`, `description`, `price`, `foodType`, `category`, `imageUrl`,
 `variants [{ label, price }]`, `manualAvailable` (vendor intent), `available` (effective),
-`inventoryEnabled`, `inventoryStock` (direct remaining quantity), deprecated `inventoryReserved`.
+`inventoryEnabled`, `inventoryStock` (direct remaining quantity), `prepTimeMinutes`
+(1–240 whole minutes or null), deprecated `inventoryReserved`.
 
 ### `Order` — `models/Order.js`
 `customer` → `User`, `shop` → `Shop`, embedded `items[]` snapshot
-(`name`, `price`, `quantity`, `variantId/Name/Price`, `status`, `lineTotal`), `total`,
+(`name`, `price`, `quantity`, `variantId/Name/Price`, `prepTimeMinutes`, `status`, `lineTotal`), `total`,
 `orderType`, `parcelCharge`, `status: pending_payment|paid|accepted|ready_for_pickup|completed|cancelled`,
 `pickupOtp`, `pickupTime`, `pickupMethod: qr|otp`, `collectedAt`,
 `razorpayOrderId`, `razorpayPaymentId`, `gatewayTxnId`, `webhookEventId` (idempotency),
@@ -68,6 +81,7 @@ Shop ──► PickupSlotBooking
 Shop ──► InvoiceCounter
 Order ──► Invoice ◄── Shop
 User ──► FcmToken
+OtpChallenge ──► User(student)
 Shop ──► InvoiceTemplate
 ```
 

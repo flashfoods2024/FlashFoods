@@ -16,7 +16,17 @@
 
 | Method | Path | Guard |
 |---|---|---|
-| GET/POST | `/signup` | public (`requireDb` on POST) |
+| GET | `/signup` | public (Google-only registration entry) |
+| POST | `/signup` | public; **closed** — redirects with a message, creates nothing |
+| GET | `/signup/phone` | pending Google registration (session) |
+| POST | `/signup/google/phone` | `requireDb` + pending Google registration |
+| GET | `/signup/verify` | pending Google registration + live challenge |
+| POST | `/signup/google/verify` | `requireDb` + pending Google registration |
+| POST | `/signup/google/resend` | `requireDb` + pending Google registration |
+| POST | `/signup/google/cancel` | pending Google registration |
+| GET | `/auth/google/login` | public — starts OAuth for an existing account |
+| GET | `/auth/google/register` | public — starts OAuth for registration |
+| GET | `/auth/google/callback` | `requireDb`; valid single-use `state` + PKCE required |
 | GET/POST | `/login` | public |
 | POST | `/logout` | authenticated session |
 | GET/POST | `/forgot-password` | public |
@@ -32,6 +42,9 @@ null; no guard.
 | GET | `/shops` | `requireDb` |
 | GET | `/shops/:slug` | `requireDb` |
 | PATCH | `/menu/:id/toggle` | `requireDb, requireAuth, requireVendor` |
+
+`GET /shops/:slug` renders the student menu from `MenuItem` records, including each
+item's stored `description` (blank descriptions are omitted) and `prepTimeMinutes`.
 
 ## 4. Cart — `routes/cart.js`
 
@@ -62,6 +75,10 @@ quantity and `409` for unavailable or over-stock items.
 
 Student routes use `requireDb, requireAuth, requireStudent`; the invoice route additionally
 verifies `order.customer`.
+
+All four order-creation paths derive the pickup lead from the DB-built order lines:
+MAX(item `prepTimeMinutes` ?? `Shop.pickupSlots.durationMinutes`). A client-submitted
+preparation time is never accepted.
 
 ## 6. Vendor — `routes/vendor.js`, `routes/billing.js`, `routes/vendor-profile.js`
 

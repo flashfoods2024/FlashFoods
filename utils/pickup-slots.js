@@ -5,14 +5,19 @@
 // through the PickupSlotBooking ledger so a slot can never be overbooked.
 //
 // The configured `durationMinutes` is the shop's "Preparation Time (minutes)"
-// — the minimum lead time before a pickup can occur. The earliest valid
-// pickup is `max(now + preparation time, window start)`; the first slot
+// — the fallback lead time before a pickup can occur. An order's lead is the
+// maximum effective preparation time of its items (utils/prep-time.js). The
+// earliest valid pickup is `max(now + lead, window start)`; the first slot
 // starts exactly there and later slots follow at `duration`-minute steps
 // (see `generateSlotInstants`). The same value is also the slot width.
 //
 // All wall-clock times are IST (Asia/Kolkata), matching the rest of the app.
 
 import { PickupSlotBooking } from "../models/PickupSlotBooking.js";
+import {
+  DEFAULT_PREP_TIME_MINUTES,
+  normalizePrepTimeMinutes,
+} from "./prep-time.js";
 import {
   parseTimeToMinutes,
   normalizeTime,
@@ -120,12 +125,17 @@ function istWallTimeToDate(y, m, d, minutes) {
 
 // Generate today's concrete slot instants (IST).
 //
-// earliestPickup = max(now + preparation time, window start). The first slot
-// starts EXACTLY at earliestPickup — it is never rounded forward to the old
-// window-start grid — and later slots follow at `duration`-minute steps. A
+// earliestPickup = max(now + effective preparation time, window start). The
+// first slot starts EXACTLY at earliestPickup — it is never rounded forward to
+// the old window-start grid — and later slots follow at `duration`-minute
+// steps. A
 // slot is emitted only when its full interval fits inside the window
 // (`start + duration <= window end`), so past slots never appear.
-export function generateSlotInstants(settings, now = new Date()) {
+export function generateSlotInstants(
+  settings,
+  now = new Date(),
+  prepMinutes = null,
+) {
   if (!settings || settings.enabled !== true) return [];
 
   const startMinutes = parseTimeToMinutes(settings.startTime);
@@ -142,6 +152,10 @@ export function generateSlotInstants(settings, now = new Date()) {
   }
 
   const stepMs = duration * 60 * 1000;
+  // The lead is the order's effective preparation time; the slot width itself
+  // stays `duration`. Omitting the override keeps the historical rule.
+  const leadMinutes = normalizePrepTimeMinutes(prepMinutes) ?? duration;
+  const leadMs = leadMinutes * 60 * 1000;
   const { y, m, d } = istDateParts(now);
   const windowStartMs = istWallTimeToDate(y, m, d, startMinutes).getTime();
   const windowEndMs = istWallTimeToDate(y, m, d, endMinutes).getTime();
@@ -150,7 +164,7 @@ export function generateSlotInstants(settings, now = new Date()) {
   // displayed slot stays bookable for checkout. Never rounded to the old
   // window-start grid; prep is only ever rounded UP, never cut short.
   const earliestMs =
-    Math.ceil(Math.max(now.getTime() + stepMs, windowStartMs) / 60000) * 60000;
+    Math.ceil(Math.max(now.getTime() + leadMs, windowStartMs) / 60000) * 60000;
   const out = [];
 
   for (let s = earliestMs; s + stepMs <= windowEndMs; s += stepMs) {
@@ -227,7 +241,12 @@ export async function releaseSlot(shopId, slotStart) {
 // the lattice anchor moves with `now` — exact-matching would reject honestly
 // displayed slots seconds after the cart page rendered them.
 const RESOLVE_SKEW_MS = 60 * 1000; // clock/round-trip tolerance, << prep range
-export function resolvePickupSlot(shop, value, now = new Date()) {
+export function resolvePickupSlot(
+  shop,
+  value,
+  now = new Date(),
+  prepMinutes = null,
+) {
   const settings = shop?.pickupSlots;
   if (!settings || settings.enabled !== true) {
     return { ok: false, error: "This shop does not use pickup slots." };
@@ -253,13 +272,15 @@ export function resolvePickupSlot(shop, value, now = new Date()) {
     return { ok: false, error: "Please choose a valid pickup slot." };
   }
   const stepMs = duration * 60 * 1000;
+  const leadMinutes = normalizePrepTimeMinutes(prepMinutes) ?? duration;
+  const leadMs = leadMinutes * 60 * 1000;
   const windowStartMs = istWallTimeToDate(y, m, d, startMinutes).getTime();
   const windowEndMs = istWallTimeToDate(y, m, d, endMinutes).getTime();
   if (t < windowStartMs || t + stepMs > windowEndMs) {
     return { ok: false, error: "Please choose a valid pickup slot." };
   }
-  // Preparation time: reject a slot that starts before now + prep.
-  if (t < now.getTime() + stepMs - RESOLVE_SKEW_MS) {
+  // Preparation time: reject a slot that starts before now + effective prep.
+  if (t < now.getTime() + leadMs - RESOLVE_SKEW_MS) {
     return { ok: false, error: "Please choose a valid pickup slot." };
   }
   if (!isWithinOperatingHours(shop, target)) {
@@ -272,16 +293,38 @@ export function resolvePickupSlot(shop, value, now = new Date()) {
 //
 // For shops without slots this preserves the existing free-form pickup-time
 // validation exactly (no reservation is taken).
-export async function reservePickupSlot(shop, rawValue, now = new Date()) {
+export async function reservePickupSlot(
+  shop,
+  rawValue,
+  now = new Date(),
+  prepMinutes = null,
+) {
   const settings = shop?.pickupSlots;
 
   if (!settings || settings.enabled !== true) {
     const validation = validatePickupTime(rawValue);
     if (!validation.valid) return { ok: false, error: validation.error };
+    // Free-form pickup is still unrestricted in choice, but the order cannot be
+    // ready before its effective preparation time. An empty value stays
+    // unrestricted, preserving the existing behaviour.
+    const leadMinutes =
+      normalizePrepTimeMinutes(prepMinutes) ??
+      normalizePrepTimeMinutes(settings?.durationMinutes) ??
+      DEFAULT_PREP_TIME_MINUTES;
+    if (
+      validation.date &&
+      validation.date.getTime() <
+        now.getTime() + leadMinutes * 60 * 1000 - RESOLVE_SKEW_MS
+    ) {
+      return {
+        ok: false,
+        error: `Pickup time must be at least ${leadMinutes} minutes from now.`,
+      };
+    }
     return { ok: true, date: validation.date || null, reserved: false };
   }
 
-  const resolved = resolvePickupSlot(shop, rawValue, now);
+  const resolved = resolvePickupSlot(shop, rawValue, now, prepMinutes);
   if (!resolved.ok) return { ok: false, error: resolved.error };
 
   const reserved = await reserveSlot(shop._id, resolved.slot.start, settings.capacity);
@@ -296,7 +339,11 @@ export async function reservePickupSlot(shop, rawValue, now = new Date()) {
 }
 
 // Slot list with live remaining capacity, for the student-facing UI.
-export async function getSlotAvailability(shop, now = new Date()) {
+export async function getSlotAvailability(
+  shop,
+  now = new Date(),
+  prepMinutes = null,
+) {
   const settings = shop?.pickupSlots;
   if (!settings || settings.enabled !== true) {
     return { enabled: false, slots: [] };
@@ -304,7 +351,7 @@ export async function getSlotAvailability(shop, now = new Date()) {
 
   // A slot is only offered when it also falls inside the shop's operating
   // hours (when those are configured) — an "outside-hours" slot is never valid.
-  const instants = generateSlotInstants(settings, now).filter((slot) =>
+  const instants = generateSlotInstants(settings, now, prepMinutes).filter((slot) =>
     isWithinOperatingHours(shop, slot.start),
   );
   const capacity = Number(settings.capacity);

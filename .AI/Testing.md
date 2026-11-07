@@ -1,13 +1,14 @@
 # Testing
 
-> Verified 2026-11-04 (`63234d1`). Commands below are the literal `package.json` scripts.
-> Never claim a suite passed without running it.
+> Verified 2026-11-07 (`5b220db` plus the uncommitted auth and prep-time changes).
+> Commands below are the literal `package.json` scripts. Never claim a suite passed
+> without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (40 files, 497 tests in the latest run; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (42 files, 560 tests in the latest run: 550 pass, 10 pre-existing browser failures — see §9; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -34,7 +35,9 @@ node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
 
 - In-memory MongoDB only; no configured database is touched.
 - Groups: inventory, money/order math, discounts, parcel charges, cancel/adjust,
-  pickup slots, QR/OTP, signatures, webhook verification, payment verification,
+  pickup slots, item prep precedence + menu descriptions (`item-prep-time.test.js`),
+  QR/OTP, Google authentication + registration OTP (`google-auth.test.js`),
+  signatures, webhook verification, payment verification,
   FCM dispatch/targeting, invoice pipeline (data, mapping, numbering, immutability,
   reset, field fitting, header measurement), menu reset, menu food-type classification,
   shop hours, permissions, vendor analytics.
@@ -62,12 +65,14 @@ its own fixtures. New E2E work must follow it.
 | Order status transitions | atomic transition tests incl. illegal transition |
 | Inventory | direct availability, confirmation deduction, idempotent restoration, concurrency, autosave and live availability (`inventory.test.js`) |
 | Inventory page / daily reset / prep time | default-vs-current separation, scheduled idempotency + catch-up, reset no-clobber, manual reset, validation, authorization, order prep snapshot, responsive browser checks (`vendor-inventory.test.js`) |
+| Item prep priority / student descriptions | effective item prep = item ?? shop global; order lead = MAX (not sum/first); both slot and free-form paths enforce it from DB records; capacity unchanged; item prep survives price/description/global edits; descriptions render once and blanks are omitted (`item-prep-time.test.js`) |
 | Menu food-type classification | add/edit persistence, edit preselection, the four chips (Both independent of Veg/Egg/Non-Veg), search + filter composition, legacy unclassified handling, invalid input rejection, cross-shop denial, browser add → edit → reclassify → storefront flow (`menu-food-type.test.js`) |
 | Admin menu import | Import Ready unchanged; Import All includes flagged/unpriced rows, unpriced rows stay unorderable, missing food type stays unclassified, duplicates import separately, same-session resubmit and retry cannot duplicate, non-admin and cross-shop denial, Playwright confirm/cancel (`menu-import-all.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
 | Invoices | render, numbering, immutability, fallback |
 | Auth/authorization | role blocks + cross-owner access |
+| Google auth / registration OTP | token verification (audience, issuer, expiry, verified email, malformed token), login linking/conflict/vendor refusal, OTP hash/expiry/replay/attempts/cooldown/concurrency, session rotation, password + reset regression (`google-auth.test.js`) |
 | Views/CSS | desktop unchanged (min-width 768) when mobile UI changes |
 
 ## 6. Destructive / blocked surfaces

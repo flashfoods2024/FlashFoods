@@ -3832,3 +3832,96 @@ html.liquidgl-pending .portal-nav {
     }
   }
 }
+
+/* ── Google authentication (login + Google-only registration) ──
+   Shared by the login page and the two registration steps. The white Google
+   button intentionally overrides the orange portal CTA gradient; declared
+   after the portal block so it wins at every width. */
+.auth-google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  background: #ffffff;
+  background-image: none;
+  color: #1a0f08;
+  border: 1px solid rgba(26, 15, 8, 0.14);
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(26, 15, 8, 0.06);
+}
+.auth-google-btn:hover { background: #fdf7f2; }
+.auth-google-btn:active { transform: scale(0.98); }
+.auth-google-btn svg { flex: 0 0 auto; }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: #8a7364;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(26, 15, 8, 0.12);
+}
+
+.auth-identity {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #0f7a57;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.auth-hint {
+  margin: 0 0 12px;
+  color: #5c4033;
+  font-size: 13px;
+}
+
+.auth-otp-input {
+  padding-left: 0.6em;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.6em;
+  text-align: center;
+}
+
+.auth-secondary-action {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.auth-link-btn {
+  padding: 8px;
+  background: none;
+  border: none;
+  color: #8a7364;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-link-btn:disabled {
+  color: #b4a79c;
+  cursor: progress;
+  text-decoration: none;
+}

@@ -318,10 +318,15 @@
   // ── PICKUP TIME OPTIONS ──
   var pickupSelect = document.getElementById("pickupTime");
   var slotsFromServer = <%= (typeof slotAvailability !== 'undefined' && slotAvailability && slotAvailability.enabled) ? 'true' : 'false' %>;
+  var minPrepMinutes = <%= typeof effectivePrepMinutes === "number" && effectivePrepMinutes > 0 ? effectivePrepMinutes : 0 %>;
   if (pickupSelect && !slotsFromServer) {
     (function generatePickupTimes() {
       var now = new Date();
-      for (var i = 5; i <= 120; i += 5) {
+      // Never offer a pickup the server will reject: start at this order's
+      // effective preparation time and step in five-minute increments.
+      var limit = Math.max(120, minPrepMinutes + 60);
+      for (var i = 5; i <= limit; i += 5) {
+        if (i < minPrepMinutes) continue;
         var time = new Date(now.getTime() + i * 60000);
         var value = time.toISOString();
         var label = time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

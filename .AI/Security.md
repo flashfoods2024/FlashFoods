@@ -15,7 +15,28 @@
   missing or inactive.
 - Password reset tokens are SHA-256 hashed at rest, expiring, single use.
   Existing sessions survive a reset (known limitation).
-- No email verification, no login rate limiting (product policy).
+- **Google sign-in (students only)** uses the authorization-code flow with `state` + PKCE
+  (S256) entirely server-side; no Google token reaches the browser. State and verifier live
+  in the session, are compared in constant time, and are deleted before any outcome. The
+  redirect URI is configuration (`GOOGLE_OAUTH_REDIRECT_URI` → `APP_URL`; a request-derived
+  value only outside production) — a client-supplied redirect is never accepted. ID tokens
+  are verified with `google-auth-library#verifyIdToken` (JWKS signature, audience, issuer,
+  expiry) plus explicit issuer/expiry assertions and `email_verified === true`. Provider
+  error messages are never logged or returned (they can echo token fragments).
+- Google identity is `User.googleId` (Google `sub`, unique sparse index), not the email. A
+  first sign-in links the verified subject with an atomic conditional update; an existing
+  different link is never replaced, duplicate-key races are handled, and vendor/admin
+  accounts are never linked, converted or authenticated through Google. Login never creates
+  an account.
+- **Registration email OTP:** 6-digit CSPRNG code, HMAC-SHA256 at rest keyed by
+  `OTP_SECRET`/`SESSION_SECRET` and bound to purpose + email, 10-minute expiry, 5 attempts,
+  5 sends, 60-second resend cooldown enforced inside the atomic update filter, atomic single
+  consumption. The code is emailed only to the verified Google address and never appears in
+  logs, responses, storage or templates. Accounts are created only after verification from
+  server-side challenge data, with the role assigned server-side.
+- `POST /signup` is closed and creates nothing; student registration is Google-only.
+  Vendor/admin authentication and password login/reset are unchanged.
+- No global rate limiting (product policy); the OTP flow carries its own cooldown and caps.
 
 ## 2. Authorization
 
@@ -101,7 +122,9 @@
 | MemoryStore sessions | loss on restart, no horizontal scale | open |
 | No admin audit log | actions are unattributable | open |
 | Password reset keeps sessions | compromised account stays logged in | open |
-| No email verification | fake accounts possible | open |
+| No email verification for legacy/password accounts | pre-existing password accounts stay unverified | resolved for new students (Google + email OTP); legacy accounts unchanged |
+| Google OAuth + Resend not exercised live | flow correctness proven only against stubs | open — requires `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`RESEND_API_KEY` |
+| Mobile number is not verified | contact data is user-entered | by design (no SMS provider) |
 | No rate limiting | brute force possible by policy decision | accepted |
 | Paytm/BharatPe selectable but unimplemented | checkout errors | open |
 | Easebuzz refunds unimplemented | manual refunds | open |

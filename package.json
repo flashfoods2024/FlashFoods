@@ -34,6 +34,7 @@
     "express": "^5.2.1",
     "express-session": "^1.18.1",
     "firebase-admin": "^13.2.0",
+    "google-auth-library": "^9.15.1",
     "helmet": "^8.2.0",
     "liquid-gl": "3.0.0",
     "mongodb": "^7.2.0",

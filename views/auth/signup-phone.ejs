@@ -1,0 +1,47 @@
+<%- include("../partials/header", { pageTitle }) %>
+
+<div class="portal-root auth-page">
+<div class="card portal-card">
+  <h2 class="portal-ink">Your mobile number</h2>
+
+  <p class="auth-identity">Google verified: <%= verifiedEmail %></p>
+  <p class="muted portal-soft">Add a mobile number so the canteen can reach you about your orders.</p>
+
+  <form method="post" action="/signup/google/phone" class="form" data-single-submit>
+    <label>
+      <span>Mobile Number</span>
+      <input
+        name="phone"
+        type="tel"
+        inputmode="numeric"
+        autocomplete="tel"
+        placeholder="10-digit mobile number"
+        maxlength="15"
+        required
+        autofocus
+      />
+    </label>
+    <button class="btn portal-btn" type="submit">Send verification code</button>
+  </form>
+
+  <form method="post" action="/signup/google/cancel" class="auth-secondary-action">
+    <button class="auth-link-btn" type="submit">Cancel</button>
+  </form>
+</div>
+</div>
+
+<script>
+  (function () {
+    var form = document.querySelector('form[data-single-submit]');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+      var btn = form.querySelector('button[type="submit"]');
+      if (!btn || btn.disabled) return;
+      // Prevent a double submission while the code is being issued.
+      btn.disabled = true;
+      btn.textContent = 'Sending\u2026';
+    });
+  })();
+</script>
+
+<%- include("../partials/footer") %>

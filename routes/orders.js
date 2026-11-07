@@ -9,6 +9,10 @@ import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireStudent } from "../middleware/auth.js";
 import { generateOtp } from "../utils/otp.js";
 import { reservePickupSlot, releaseSlot } from "../utils/pickup-slots.js";
+import {
+  effectiveOrderPrepTimeMinutes,
+  globalPrepTimeMinutes,
+} from "../utils/prep-time.js";
 import { createRazorpayFromShop } from "../config/razorpay.js";
 import {
   getEasebuzzFromShop,
@@ -56,6 +60,18 @@ function withVendorContact(order) {
   if (!order) return order;
   order.vendorContact = formatContactPhone(order.shop?.vendor?.phone);
   return order;
+}
+
+// Reserve the pickup slot using the server-authoritative preparation time:
+// the MAX effective prep across the DB-built order lines. Client-submitted
+// values never influence this calculation.
+function reserveOrderPickupSlot(shop, orderItems, pickupTime) {
+  return reservePickupSlot(
+    shop,
+    pickupTime,
+    new Date(),
+    effectiveOrderPrepTimeMinutes(orderItems, globalPrepTimeMinutes(shop)),
+  );
 }
 
 // Snapshot of an item's preparation time at order-creation time. Menu edits
@@ -267,7 +283,11 @@ ordersRouter.post(
       if (buildError) return res.status(409).json({ error: buildError });
       const { orderItems, total, parcelCharge, totalPaise } = built;
 
-      const pickupReservation = await reservePickupSlot(shop, pickupTime);
+      const pickupReservation = await reserveOrderPickupSlot(
+        shop,
+        orderItems,
+        pickupTime,
+      );
       if (!pickupReservation.ok) {
         return res.status(400).json({ error: pickupReservation.error });
       }
@@ -603,7 +623,11 @@ ordersRouter.post(
           .json({ error: "Easebuzz is not configured for this shop." });
       }
 
-      const pickupReservation = await reservePickupSlot(shop, pickupTime);
+      const pickupReservation = await reserveOrderPickupSlot(
+        shop,
+        orderItems,
+        pickupTime,
+      );
       if (!pickupReservation.ok) {
         return res.status(400).json({ error: pickupReservation.error });
       }
@@ -847,7 +871,11 @@ ordersRouter.post(
           .json({ error: "PhonePe is not configured for this shop." });
       }
 
-      const pickupReservation = await reservePickupSlot(shop, pickupTime);
+      const pickupReservation = await reserveOrderPickupSlot(
+        shop,
+        orderItems,
+        pickupTime,
+      );
       if (!pickupReservation.ok) {
         return res.status(400).json({ error: pickupReservation.error });
       }
@@ -1189,7 +1217,11 @@ ordersRouter.post(
     }
     const { orderItems, total, parcelCharge, totalPaise } = built;
 
-    const pickupReservation = await reservePickupSlot(shop, req.body.pickupTime);
+    const pickupReservation = await reserveOrderPickupSlot(
+      shop,
+      orderItems,
+      req.body.pickupTime,
+    );
     if (!pickupReservation.ok) {
       req.flash("error", pickupReservation.error);
       return res.redirect("/cart");

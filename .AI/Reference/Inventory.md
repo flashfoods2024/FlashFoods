@@ -47,6 +47,10 @@ Inventory-disabled items retain unlimited-stock behavior. Manual unavailability 
 - `prepTimeMinutes` accepts whole minutes 1–240; blank clears it. The order line snapshots
   the value at creation so later menu edits never rewrite history. Student menu shows
   `~N min prep` when set.
+- Effective prep = the item's own `prepTimeMinutes` when set, else
+  `Shop.pickupSlots.durationMinutes` (default 15). Order prep = MAX across lines
+  (`utils/prep-time.js`). Slot generation, slot resolution and free-form pickup validation
+  use that order value; the slot width remains `durationMinutes`.
 
 ## 2. Public API (`utils/inventory.js`)
 
@@ -124,6 +128,8 @@ date maths (`businessDateFor`, `minutesOfDayFor`), `runInventoryReset` and
   vendor edit that landed after the run started.
 - Only one scheduled reset per shop per business date; a second sweep/manual retry is a no-op.
 - Preparation time on an existing order never changes when the menu item is edited.
+- Item prep overrides the global value; the global value is only the fallback, and a
+  multi-item order uses the maximum, never the sum.
 - No pending/failed payment reduces stock.
 - Successful confirmation deducts exactly once; duplicate webhooks and retries do not double-deduct.
 - Cancellation/adjustment restores only eligible deducted quantities and never completed/collected orders.
@@ -134,5 +140,6 @@ date maths (`businessDateFor`, `minutesOfDayFor`), `runInventoryReset` and
 
 - Focused direct-stock: `node --test tests/unit/inventory.test.js` — 22/22.
 - Focused inventory page/reset/prep: `node --test tests/unit/vendor-inventory.test.js` — 18/18.
-- Full unit suite: `npm test` — 440/440.
+- Focused effective prep + descriptions: `node --test tests/unit/item-prep-time.test.js` — 20/20.
+- Full unit suite: `npm test` — 560 tests, 550 pass, 10 pre-existing browser failures.
 - Syntax and whitespace: `node --check` on changed server modules and `git diff --check`.

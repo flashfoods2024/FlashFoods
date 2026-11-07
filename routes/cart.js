@@ -7,6 +7,10 @@ import { requireAuth, requireStudent } from "../middleware/auth.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { isShopAvailable } from "../utils/shop-hours.js";
 import { getSlotAvailability } from "../utils/pickup-slots.js";
+import {
+  effectiveOrderPrepTimeMinutes,
+  globalPrepTimeMinutes,
+} from "../utils/prep-time.js";
 import { getShopDiscount, computeDiscountPaise } from "../utils/discount.js";
 import { toPaise, fromPaise } from "../utils/money.js";
 import { decorateMenuItem, isMenuItemOrderable } from "../utils/inventory.js";
@@ -70,6 +74,7 @@ async function computeCartState(cart) {
         quantity,
         available: decorated.available,
         outOfStock: decorated.outOfStock,
+        prepTimeMinutes: decorated.prepTimeMinutes,
         inventoryEnabled: decorated.inventory.enabled,
         sellableQuantity: decorated.inventory.quantity,
         variants,
@@ -155,7 +160,15 @@ cartRouter.get(
         "";
     }
 
-    const slotAvailability = shop ? await getSlotAvailability(shop) : { enabled: false, slots: [] };
+    // The slot lattice starts at this order's effective preparation time: the
+    // MAX of (item prep ?? shop global prep), computed from DB-backed lines.
+    const effectivePrepMinutes = effectiveOrderPrepTimeMinutes(
+      lines,
+      globalPrepTimeMinutes(shop),
+    );
+    const slotAvailability = shop
+      ? await getSlotAvailability(shop, new Date(), effectivePrepMinutes)
+      : { enabled: false, slots: [] };
 
     return res.render("cart/index", {
       pageTitle: "Cart",
@@ -173,6 +186,7 @@ cartRouter.get(
       cartOrderable,
       razorpayKeyId,
       slotAvailability,
+      effectivePrepMinutes,
     });
   },
 );

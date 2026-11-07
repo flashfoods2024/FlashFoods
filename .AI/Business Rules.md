@@ -8,7 +8,7 @@
 
 | Role | Created by | Scope |
 |---|---|---|
-| `student` | self-signup | own cart, own orders, own profile |
+| `student` | Google sign-in + emailed-code verification (no password self-signup) | own cart, own orders, own profile |
 | `vendor` | self-signup | one shop, its menu, its orders, its payment settings, its invoices |
 | `admin` | seeded only | all shops, vendors, students, orders, menus, analytics |
 
@@ -17,14 +17,32 @@ existing sessions are cleared by `attachUser`.
 
 ## 2. Authentication
 
-- Signup: email + password + role (`student`|`vendor`); `admin` cannot self-register.
+- **Student login** has two options: Google sign-in and the existing email/password form.
+  Both rotate the session id before authenticating. Password login never creates or modifies
+  an account, and existing hashes are never rebuilt.
+- **Student registration is Google-only.** Google verifies the identity, the student enters a
+  10-digit mobile number, a 6-digit code is emailed to the verified Google address, and the
+  account is created only after that code is verified. The role is always assigned
+  server-side as `student`; no request field can set it.
+- The emailed code proves control of the **email**, not the mobile number; `User.phone` stays
+  an unverified contact number. No SMS or phone-verification mechanism exists.
+- **Account linking:** a first Google sign-in links `User.googleId` (Google's stable `sub`)
+  to an existing student with the same verified email, using an atomic conditional update.
+  Name, phone, role, password hash, cart, orders and every other field are untouched. If the
+  account already has a different Google identity, the link is never replaced; the user is
+  told to use email/password. Google sign-in never creates an account.
+- **Vendor and admin authentication is unchanged:** Google sign-in refuses those accounts
+  (no linking, no role change), and password login/reset behave as before.
+- Codes are stored only as a keyed hash, expire in 10 minutes, allow 5 attempts and 5 sends,
+  with a 60-second resend cooldown; a verified code is consumed and cannot be replayed.
 - Passwords hashed with `bcryptjs` (10 rounds) in `User.passwordHash`.
-- Login creates a session (`req.session.userId`); logout destroys it.
+- Login creates a session (`req.session.userId`); logout destroys it. Temporary OAuth and
+  registration state is cleared on completion or cancellation.
 - Password reset: email via Resend, SHA-256-hashed token stored with expiry
   (`resetPasswordToken`, `resetPasswordExpires`), single use.
   **Known limitation:** resetting a password does not invalidate existing sessions.
-- No email verification on signup. **Known limitation**, not a bug to fix casually.
-- No rate limiting anywhere — product decision.
+- No global rate limiting — product decision. The registration OTP carries its own
+  cooldown, send cap and attempt cap.
 
 ## 3. Shops
 
@@ -33,9 +51,10 @@ existing sessions are cleared by `attachUser`.
   be opened by its vendor and is not browsable.
 - Operating hours (`openingTime`/`closingTime`, `utils/shop-hours.js`) determine
   availability; overnight windows are supported.
-- Pickup slots (`pickupSlots`: enabled, start/end, duration, capacity, daysAhead):
+- Pickup slots (`pickupSlots`: enabled, start/end, duration, capacity, legacy `daysAhead`):
   server-side atomic capacity via `PickupSlotBooking` (`shop + slotStart` unique,
-  atomic `$inc`); preparation-time lead is enforced.
+  atomic `$inc`). The lead time is the order's maximum effective preparation time; the
+  slot window, hours, capacity and today-only rules are unchanged.
 - Discount: food-only percentage (`discount.enabled/percent`), server-applied, single
   rounding to paise.
 - Parcel charge: optional flat charge (`parcelChargeEnabled`, `parcelCharge`).
@@ -75,8 +94,14 @@ existing sessions are cleared by `attachUser`.
   (`utils/inventory-reset.js`). Untracked items and items without a default are skipped;
   orders/history are never modified. Vendors can also run the same reset manually after a
   confirmation.
-- Preparation time is per item (`prepTimeMinutes`, 1–240 whole minutes, nullable), shown to
-  students on the menu and snapshotted into `Order.items[].prepTimeMinutes` at order creation.
+- Preparation time is per item (`prepTimeMinutes`, 1–240 whole minutes, nullable) and stays
+  optional. Effective item prep is the item value when set, otherwise the shop's Manage Menu
+  `pickupSlots.durationMinutes`; an order's prep is the **maximum** effective value across
+  its items (never the sum, never the first item). Order lines snapshot the item value, and
+  the pickup lead is recomputed by the backend from DB records — client-submitted prep is
+  ignored.
+- The student menu shows each item's stored `description` when non-blank (no empty
+  container), alongside `~N min prep` only when the item has its own prep time.
 - Images: max 5 MB, Cloudinary.
 - Admin menu import: upload → split → Gemini vision → preview → confirm
   (`POST /admin/vendors/:vendorId/menu/import/confirm`), guarded by `menuMutationLock`.
@@ -189,7 +214,9 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
 
 ## 13. Limits and explicit non-goals
 
-- No rate limiting, no email verification, no notification preferences, no health endpoint.
+- No global rate limiting (product decision), no notification preferences, no health endpoint.
+- No SMS, no phone-number verification; student email verification exists through the
+  Google-only registration flow, and legacy password accounts remain unverified.
 - No multi-vendor shops, no multi-shop carts, no guest checkout.
 - No client-side framework; pages are server-rendered.
 - Cart is not persisted; session store is in-memory.

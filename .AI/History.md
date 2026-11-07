@@ -235,6 +235,34 @@
 - `header.ejs` now adds the `student-mobile-shell` body class on all student routes (mirroring the footer's `_isStudentPortalPath` guard). CSS in `public/styles.css` and `public/js/student-glass.js` are re-scoped from `.student-home-page` to `.student-mobile-shell`, so the same mobile presentation (stacked hero, two-up dish grid, single-column Why cards, 35% glass cards, photographic backdrop, floating four-item bottom nav with Liquid Glass, profile avatar header, no desktop nav links) is the only presentation at 320→1920 across all student portal pages.
 - Verified with an isolated Playwright harness: 642 assertions pass at 320/375/390/414/766/1024/1280/1440/1920 across all five routes, identical chrome at every width. No desktop nav, no horizontal overflow, no new dependencies, no business-logic or schema changes.
 
+## 2026-11-07 — Google authentication + Google-only student registration
+
+- Student login now offers Google alongside the unchanged email/password form. Registration
+  is Google-only: verified Google identity → 10-digit mobile → 6-digit code emailed to the
+  verified Google address → account created with the server-assigned `student` role.
+- `POST /signup` (the previous public manual registration) is closed and creates nothing.
+  Admin-created students/vendors still use `routes/admin.js` unchanged.
+- Google identity is stored as `User.googleId` (Google `sub`, unique sparse index) instead of
+  email. A first sign-in links an existing password student with an atomic conditional
+  update; name, phone, role, password hash, cart and orders are untouched. A different
+  existing link is never replaced, duplicate-key races are handled, and vendor/admin accounts
+  are refused rather than linked or converted. `passwordHash` is required only when
+  `googleId` is absent.
+- Verification uses `google-auth-library` (JWKS signature, audience, issuer, expiry) plus
+  explicit issuer/expiry and `email_verified === true` assertions; OAuth uses state + PKCE
+  with a configured redirect URI. OTPs are 6-digit CSPRNG values stored only as an
+  HMAC-SHA256 hash bound to purpose + email, with 10-minute expiry, 5 attempts, 5 sends and a
+  60-second resend cooldown enforced atomically; a verified code is consumed once.
+- Session ids rotate on Google login and on registration; temporary OAuth/registration state
+  is deleted. No migration was run: the new model/indexes are additive and no user document
+  was rewritten.
+- Verified with 39 focused tests (`tests/unit/google-auth.test.js`) and the full suite
+  (530/540). Ten browser checks in `student-vendor-contact` and `vendor-completed-orders`
+  fail identically in a clean worktree at `5b220db`, so they predate this change. Live Google
+  OAuth and Resend delivery were not exercised — no credentials were used.
+- Lesson: closing a UI is not closing a registration path; the public `POST /signup`
+  endpoint had to be removed, not hidden.
+
 ## Lessons that still bind
 
 1. Test isolation is a security control, not hygiene (2026-08-19).
@@ -243,3 +271,30 @@
 4. Issued invoices are immutable; corrections are new documents.
 5. Do not rebuild what F07/F10–F16 already shipped — extend it.
 6. Documentation drifts faster than code; verify before acting.
+
+## 2026-11-07 — Item prep priority, global fallback, student descriptions
+
+- Added `utils/prep-time.js`: effective item prep = the item's own `prepTimeMinutes`
+  when set, else `Shop.pickupSlots.durationMinutes` (default 15); order prep = MAX across
+  order lines. Explicit null/undefined checks; malformed and legacy values fall back.
+- `utils/pickup-slots.js` slot generation, resolution and availability accept the order's
+  prep as the lead while keeping `durationMinutes` as the slot width. Free-form pickup
+  (slots disabled) enforces the same lead; capacity/window/hours logic is unchanged.
+- All four checkout paths compute the lead from DB-built order lines; the cart slot list
+  and free-form pickup options use the same value. Client-submitted prep is ignored.
+- Student menu renders the stored `MenuItem.description` (blank omitted) and `~N min prep`
+  only when the item has its own prep time.
+- Verified: `tests/unit/item-prep-time.test.js` 20/20; affected suites 173/173; full
+  `npm test` 560 tests, 550 pass, 10 pre-existing failures. No schema change or migration.
+
+## 2026-11-07 — Local Google OAuth configuration restored
+
+- The local listener was a nodemon child started before the Google credentials were added to
+  `.env`; `dotenv.config()` runs once at startup (`server.js:42`), so the process kept the
+  unconfigured state and `/auth/google/{register,login}` redirected back with the “not
+  configured” flash. A fresh process reported `configured=true`.
+- A fresh load still resolved the callback from the production `APP_URL`. Added the explicit
+  local `GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/auth/google/callback` to `.env` and
+  restarted, leaving `APP_URL` and all credentials untouched.
+- Operational rule: after editing `.env`, restart the app. Nodemon does not reliably reload
+  `.env`; a child can outlive the edit and keep serving stale configuration.

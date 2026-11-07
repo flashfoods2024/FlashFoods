@@ -17,14 +17,15 @@ test.describe('Authentication', () => {
     await expect(page.locator('.flash--error')).toBeVisible();
   });
 
-  test('signup creates new account', async ({ page }) => {
-    const email = `test-${Date.now()}@test.com`;
+  // Student self-registration is Google-only: the manual form is gone and the
+  // page offers the Google entry point that starts the verified flow.
+  test('signup offers Google only', async ({ page }) => {
     await page.goto('/signup');
-    await page.getByLabel('Name').fill('Test User');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Phone Number').fill('9001234567');
-    await page.locator('input[name="password"]').fill('test123456');
-    await page.getByRole('button', { name: 'Sign Up' }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('link', { name: /continue with google/i })).toHaveAttribute(
+      'href',
+      '/auth/google/register'
+    );
+    await expect(page.locator('input[name="password"]')).toHaveCount(0);
+    await expect(page.locator('input[name="email"]')).toHaveCount(0);
   });
 });

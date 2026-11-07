@@ -1,15 +1,14 @@
 # Status — Current State
 
-> Snapshot: **2026-11-05**. Revision `9080008` plus the uncommitted Student Portal fluid-width
-> layout change (mobile presentation that fills every viewport) described below. Status answers
-> "what is true now".
-> History answers "what happened and why".
+> Snapshot: **2026-11-07**. Revision `5b220db` plus the uncommitted Google authentication /
+> Google-only student registration and item-prep/description changes described below. Status
+> answers "what is true now". History answers "what happened and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (40 files, 497 tests at the latest run). E2E: four Playwright
-  configs (see `.AI/Testing.md`).
+- Unit suite: `npm test` (42 files, 560 tests at the latest run; 550 pass, 10 pre-existing
+  browser failures in two vendor suites — `.AI/Testing.md` §9). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
 
@@ -17,7 +16,8 @@
 
 | Area | State | Evidence |
 |---|---|---|
-| Auth (signup/login/logout/password reset) | working | `routes/auth.js`, `tests/unit/auth*.test.js` |
+| Auth — email/password login, logout, password reset | working, unchanged | `routes/auth.js`, `tests/unit/auth-redirect.test.js` |
+| Auth — Google sign-in (students) + Google-only registration with emailed OTP | implemented and unit-tested; live Google/Resend round-trip **not** verified | `routes/auth.js`, `utils/google-auth.js`, `models/OtpChallenge.js`, `tests/unit/google-auth.test.js` |
 | Student profile, vendor profile + analytics | working | vendor-profile unit + E2E |
 | Shop hours, pickup slots, discounts, parcel | working | unit suites (hours, slots, discount, pricing) |
 | Cart → checkout → order lifecycle | working | `stage1-comprehensive`, order-math suites |
@@ -33,12 +33,13 @@
 | Menu food-type classification (Veg / Egg / Non-Veg / Both) | working; vendor + admin forms persist the canonical `MenuItem.foodType`; chips filter on it by exact value, so Both stays distinct | `utils/food-type.js`, `routes/vendor.js`, `routes/admin.js`, `tests/unit/menu-food-type.test.js` |
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
+| Item prep priority + student descriptions | working; effective prep = item ?? shop global, order lead = MAX across DB lines, enforced for slot and free-form checkout; menu renders stored descriptions and omits blanks | `utils/prep-time.js`, `utils/pickup-slots.js`, `routes/orders.js`, `routes/cart.js`, `views/partials/menu-table.ejs`, `tests/unit/item-prep-time.test.js` |
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
 | Student Home layout | working; the approved mobile presentation is the only presentation at every width **and now fills the viewport** — no fixed 766px canvas. Scoped to `body.student-mobile-shell` (set in `header.ejs` for student routes `/`, `/shops`, `/shops/*`, `/orders`, `/orders/*`, `/cart`, `/profile`). Above 766px: full-width shell with `clamp(16px, 4vw, 40px)` gutters, fluid card grids (dish 3→5 columns, canteen/order/menu card grids), scaled headings, profile cards paired from 1025px, and a bottom nav that spans the portal width with equal 220px-max items. Other roles' pages never receive the class | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
-| Graphify knowledge graph | updated 2026-11-05 after the food-type work | `graphify-out/graph.json` |
+| Graphify knowledge graph | updated 2026-11-07 after the auth + prep-time/description work | `graphify-out/graph.json` |
 
 ## 3. Working tree
 
@@ -60,6 +61,19 @@
   plus the `--nav-frost-*` fallbacks) so content behind the bar reads as frost, not colour noise.
   Only `public/styles.css` and `public/js/student-glass.js` changed; no template, route, model
   or test was touched.
+- **Uncommitted (2026-11-07):** Google authentication + Google-only student registration.
+  New `utils/google-auth.js`, `models/OtpChallenge.js`, `views/auth/signup-phone.ejs`,
+  `views/auth/signup-verify.ejs`, `tests/unit/google-auth.test.js`; modified `routes/auth.js`,
+  `models/User.js`, `utils/email.js`, `utils/otp.js` (comment only), `views/auth/{login,signup}.ejs`,
+  `public/styles.css` (appended auth rules only), `tests/login.spec.js`, `.env.example`
+  (Google/OTP variable names), and `package.json` (`google-auth-library` is now a direct
+  dependency; already installed transitively).
+  No migration was run and no existing user document was rewritten.
+- **Uncommitted (2026-11-07):** item-level preparation time + global fallback and student
+  menu descriptions. New `utils/prep-time.js` and `tests/unit/item-prep-time.test.js`;
+  modified `utils/pickup-slots.js`, `routes/cart.js`, `routes/orders.js`,
+  `views/cart/index.ejs`, `views/partials/menu-table.ejs`, `views/partials/menu-manager.ejs`.
+  No schema change or migration.
 
 ## 4. In-flight features
 
@@ -85,6 +99,11 @@
 11. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
 12. The Inventory page's own "add item" form does not offer a food type; items created
     there are `unknown` until edited from the vendor menu.
+13. Google OAuth and OTP delivery are unverified against live Google/Resend credentials;
+    only the flow and verification logic is covered (provider calls stubbed).
+14. Ten browser checks in `student-vendor-contact.test.js` (2) and
+    `vendor-completed-orders.test.js` (8) fail at `5b220db` **without** the auth change;
+    see `.AI/Testing.md` §9. Not caused by the authentication work.
 
 ## 6. Priorities
 
@@ -96,6 +115,15 @@
 
 ## 7. Verification status
 
+- **Google auth run (2026-11-07):** `node --test tests/unit/google-auth.test.js` → 39/39 pass
+  (including student/vendor/admin password login, Google failures with missing OAuth
+  credentials, manual-registration closure, OTP expiry/attempts/cooldown/hash, session
+  rotation and role assignment); `node --test tests/unit/auth-redirect.test.js` → 5/5 pass;
+  full `npm test` → 530/540 pass.
+  The 10 failures are the pre-existing browser checks confirmed by running the same two
+  suites in a clean `git worktree` at `5b220db` (identical 10 failures). Live Google OAuth,
+  Resend delivery and the browser OAuth round-trip were **not** exercised. `node --check` on
+  every changed server module and EJS compilation of the four auth views were clean.
 - Latest local run (2026-11-05): **501 unit tests pass** (40 files, in-memory MongoDB),
   including 22 menu food-type tests (add/edit persistence, form preselection, four filter
   chips with Both independent of Veg/Non-Veg, search composition, legacy unclassified

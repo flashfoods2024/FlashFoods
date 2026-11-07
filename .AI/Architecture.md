@@ -33,11 +33,11 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 | Data | MongoDB + Mongoose 8 | `config/db.js` |
 | Views | EJS 5 SSR | `views/` |
 | Realtime | Socket.IO 4 | `socket/index.js` |
-| Auth | session cookie + `bcryptjs` | `models/User.js`, `middleware/auth.js` |
+| Auth | session cookie + `bcryptjs` (password); Google OAuth 2.0 + `google-auth-library` (ID token) | `models/User.js`, `middleware/auth.js`, `utils/google-auth.js` |
 | Uploads | `multer` + Cloudinary (menu images), memory storage (invoice PDFs) | `middleware/upload.js`, `middleware/billingUpload.js` |
 | Payments | Razorpay, PhonePe, Easebuzz | `config/{razorpay,phonepe,easebuzz}.js` |
 | Push | `firebase-admin` (FCM) | `config/firebase-admin.js`, `utils/notification-dispatch.js` |
-| Email | Resend (password reset only) | `utils/email.js` |
+| Email | Resend (password reset + registration OTP) | `utils/email.js` |
 | Menu import | Google Gemini vision | `menu-import/vision.js` |
 | PDF | `pdf-lib` + `@pdf-lib/fontkit` + vendored `pdfjs-dist` | `utils/invoice/` |
 | Tests | `node --test` + Playwright | `tests/` |
@@ -65,7 +65,7 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 
 | Mount | Router | Guard model |
 |---|---|---|
-| `/` | `routes/auth.js` | public; `requireDb` on writes |
+| `/` | `routes/auth.js` | public; `requireDb` on writes; Google sign-in at `/auth/google/*`, Google-only registration at `/signup/phone`, `/signup/verify` |
 | `/api/auth` | `routes/api/authMe.js` | none (returns null user) |
 | `/` | `routes/shops.js` | `requireDb` |
 | `/` | `routes/cart.js` | `requireDb, requireAuth, requireStudent` |
@@ -88,9 +88,9 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 |---|---|
 | `server.js` | middleware chain, mounts, boot, `/sw.js` + `/version.json` responses |
 | `routes/` | controllers (auth, catalog, cart, orders, vendor, billing, admin, webhooks, api) |
-| `models/` | `User`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
+| `models/` | `User`, `OtpChallenge`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
 | `middleware/` | `auth.js`, `requireDb.js`, `csrfOriginProtection.js`, `csrfConfig.js`, `upload.js`, `billingUpload.js` |
-| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, shop hours, QR/OTP, cancel/adjust, payment verification, webhook signatures, notifications, analytics, menu reset |
+| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, notifications, analytics, menu reset |
 | `utils/invoice/` | template service, mapping, data/snapshot, numbering, renderer, storage, header measurement |
 | `views/` | `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | `js/`, `styles.css`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored pdf.js/liquid-gl |
