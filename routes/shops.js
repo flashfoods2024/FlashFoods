@@ -27,9 +27,13 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
   if (typeof shop.isOpen !== "boolean") shop.isOpen = true;
   const availability = getShopAvailability(shop);
   // Availability first, then the existing name order inside each group.
-  const menuItems = sortMenuItemsByAvailability(
-    (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
-      .map(decorateMenuItem)
-  );
+  // Keep the pre-partition position for live updates; the rendered index is
+  // post-partition and therefore cannot restore a restocked item's place.
+  const nameOrderedItems = (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
+    .map(decorateMenuItem);
+  nameOrderedItems.forEach((item, index) => {
+    item.menuOrder = index;
+  });
+  const menuItems = sortMenuItemsByAvailability(nameOrderedItems);
   return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems });
 });

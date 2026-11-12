@@ -149,11 +149,30 @@ Only after Stage 5–7 pass:
 1. Confirm every useful finding is in `.AI/` or `Build/Reports/`.
 2. Confirm permanent docs reflect the change.
 3. Confirm the graph update succeeded (or record why it was skipped).
-4. Remove task documents and `Build/Reports/*` contents.
-5. Keep `Build/` itself (with `Build/.gitkeep`), ready for the next task.
+4. **Move completed implementation and diagnostic reports into `.AI/Reports/Archive/`**.
+5. **Remove completed task-specific Markdown documents from `Build/`** (Goal.md, Task Tracker.md,
+   Implementation Plan.md, Decision Log.md, Test Plan.md).
+6. **Remove confirmed temporary scripts and artifacts from `Build/`** (e.g., `tmp-nav-ui.mjs`).
+7. Preserve `Build/.gitkeep` and any explicitly required active resources.
+8. Keep `Build/` itself ready for the next task.
 
 If the task is incomplete, tests fail, a blocker remains, or knowledge consolidation is
 unfinished: **keep the workspace**. Never delete unfinished work.
+
+## Report retention
+
+Historical reports must not accumulate in `Build/`.
+The permanent archive is `.AI/Reports/Archive/`.
+Do not impose an arbitrary limit such as retaining only the last three reports.
+FlashFoods must preserve its useful historical records.
+
+## No silent deletion
+
+Agents must never delete historical records without first preserving their unique information.
+These rules must become part of the actual canonical orchestrator instructions, not merely
+suggestions in a task report.
+
+Avoid creating unnecessary new documentation files just to describe these rules.
 
 ## 11. Interrupted-task recovery
 

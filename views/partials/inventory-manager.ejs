@@ -21,6 +21,7 @@
 %>
 <% var lowThreshold = 5; %>
 
+<div class="inv-page">
 <div class="inv-hero-stats" aria-label="Inventory summary">
   <div class="inv-stat">
     <span class="inv-stat__value" data-stat="total"><%= inventorySummary.total %></span>
@@ -161,8 +162,10 @@
     <%
       var inventory = item.inventory || {};
       var manualAvailable = item.manualAvailable !== false;
+      var outOfStock = item.outOfStock === true;
       var stockState = item.stockState || "untracked";
       var stockValue = inventory.physicalQuantity != null ? inventory.physicalQuantity : "";
+      var itemFoodType = item.foodType || "unknown";
       var stateLabel = stockState === "out"
         ? "Out of stock"
         : stockState === "low"
@@ -180,97 +183,209 @@
       data-category="<%= item.category || "" %>"
       data-available="<%= item.available !== false && !item.outOfStock ? "true" : "false" %>"
     >
-      <div class="inv-card__head">
-        <img class="inv-card__thumb" src="<%= item.image || "/food-placeholder.svg" %>" alt="" loading="lazy" data-inv-image />
-        <div class="inv-card__identity">
-          <h3 class="inv-card__name" data-inv-name><%= item.name %></h3>
-          <p class="inv-card__meta muted small">
-            <span data-inv-category><%= item.category || "Uncategorised" %></span>
-            <span aria-hidden="true">·</span>
-            <span>&#8377;<span data-inv-price><%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %></span></span>
-          </p>
-          <span class="inv-badge inv-badge--<%= stockState %>" data-inv-badge><%= stateLabel %></span>
-        </div>
-        <div class="inv-card__actions">
-          <button
-            type="button"
-            class="inv-avail <%= manualAvailable ? "is-available" : "is-unavailable" %>"
-            data-inv-availability
-            data-item-id="<%= item._id %>"
-            data-manual-available="<%= manualAvailable %>"
-            aria-pressed="<%= manualAvailable %>"
-            title="<%= manualAvailable ? "Mark unavailable" : "Mark available" %>"
-          >
-            <span class="inv-avail__dot" aria-hidden="true"></span>
-            <span data-inv-avail-label><%= manualAvailable ? "Available" : "Unavailable" %></span>
-          </button>
-          <button type="button" class="btn btn--small btn--ghost" data-inv-edit>Edit</button>
-          <button type="button" class="btn btn--small btn--danger" data-inv-delete data-item-id="<%= item._id %>">Delete</button>
-        </div>
-      </div>
-
-      <div class="inv-card__fields" data-inv-fields>
-        <div class="inv-field">
-          <span class="inv-field__label">Current stock</span>
-          <div class="inv-stepper">
-            <button type="button" data-inv-dec aria-label="Decrease current stock" <%= inventory.enabled ? "" : "disabled" %>>&#8722;</button>
-            <input
-              type="number"
-              min="0"
-              max="1000000000"
-              step="1"
-              inputmode="numeric"
-              data-inv-stock
-              aria-label="Current stock for <%= item.name %>"
-              value="<%= stockValue %>"
-              <%= inventory.enabled ? "" : "disabled" %>
-            />
-            <button type="button" data-inv-inc aria-label="Increase current stock" <%= inventory.enabled ? "" : "disabled" %>>+</button>
+      <div data-inv-view>
+        <div class="inv-card__top">
+          <img
+            class="inv-card__thumb"
+            src="<%= item.image || "/food-placeholder.svg" %>"
+            alt="<%= item.name %>"
+            loading="lazy"
+            data-inv-image
+          />
+          <div class="inv-card__info">
+            <div class="inv-card__heading">
+              <h3 class="inv-card__name" data-inv-name><%= item.name %></h3>
+              <div class="inv-card__top-actions">
+                <button
+                  type="button"
+                  class="inv-avail <%= outOfStock ? "is-out" : (manualAvailable ? "is-available" : "is-unavailable") %>"
+                  data-inv-availability
+                  data-item-id="<%= item._id %>"
+                  data-manual-available="<%= manualAvailable %>"
+                  data-out-of-stock="<%= outOfStock %>"
+                  aria-pressed="<%= manualAvailable && !outOfStock %>"
+                  <%= outOfStock ? "disabled" : "" %>
+                  title="<%= outOfStock ? "Out of stock — update inventory to sell again" : (manualAvailable ? "Mark unavailable" : "Mark available") %>"
+                >
+                  <span class="inv-avail__dot" aria-hidden="true"></span>
+                  <span data-inv-avail-label><%= outOfStock ? "Out of stock" : (manualAvailable ? "Available" : "Unavailable") %></span>
+                </button>
+                <div class="inv-overflow">
+                  <button
+                    type="button"
+                    class="inv-icon"
+                    data-overflow-toggle
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-label="More actions for <%= item.name %>"
+                    title="More actions"
+                  >
+                    <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                      <circle cx="12" cy="5" r="1.7" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.7" fill="currentColor" />
+                      <circle cx="12" cy="19" r="1.7" fill="currentColor" />
+                    </svg>
+                  </button>
+                  <div class="inv-menu" data-overflow-menu role="menu" hidden>
+                    <a
+                      class="inv-menu__item"
+                      role="menuitem"
+                      href="/shops/<%= shop.slug %>"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M7 17 17 7" />
+                        <path d="M8 7h9v9" />
+                      </svg>
+                      View on storefront
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="inv-card__meta">
+              <span class="inv-card__price">&#8377;<span data-inv-price><%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %></span></span>
+              <span data-inv-category><%= item.category || "Uncategorised" %></span>
+              <span class="inv-badge inv-badge--<%= stockState %>" data-inv-badge><%= stateLabel %></span>
+            </div>
+            <p class="inv-card__desc" data-inv-desc <%= item.description ? "" : "hidden" %>><%= item.description || "" %></p>
           </div>
-          <span class="inv-field__hint">Purchasable now.</span>
         </div>
-        <div class="inv-field">
-          <span class="inv-field__label">Default stock</span>
-          <input
-            type="number"
-            min="0"
-            max="1000000000"
-            step="1"
-            inputmode="numeric"
-            data-inv-default
-            aria-label="Default daily stock for <%= item.name %>"
-            value="<%= item.defaultStock != null ? item.defaultStock : "" %>"
-            placeholder="Not set"
-          />
-          <span class="inv-field__hint">Restored by the daily reset.</span>
+
+        <div class="inv-card__quick">
+          <div class="inv-prep">
+            <label class="inv-prep__label" for="inv-prep-<%= item._id %>">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 7.5V12l3 2" />
+              </svg>
+              Prep time
+            </label>
+            <div class="inv-prep__control">
+              <div class="inv-stepper inv-prep__stepper">
+                <button
+                  type="button"
+                  data-inv-prep-dec
+                  aria-label="Decrease preparation time for <%= item.name %>"
+                  <%= item.prepTimeMinutes != null && item.prepTimeMinutes > 1 ? "" : "disabled" %>
+                >&#8722;</button>
+                <input
+                  id="inv-prep-<%= item._id %>"
+                  type="number"
+                  min="1"
+                  max="240"
+                  step="1"
+                  inputmode="numeric"
+                  data-inv-prep
+                  aria-label="Preparation time in minutes for <%= item.name %>"
+                  value="<%= item.prepTimeMinutes != null ? item.prepTimeMinutes : "" %>"
+                  placeholder="Not set"
+                />
+                <button
+                  type="button"
+                  data-inv-prep-inc
+                  aria-label="Increase preparation time for <%= item.name %>"
+                  <%= item.prepTimeMinutes != null && item.prepTimeMinutes >= 240 ? "disabled" : "" %>
+                >+</button>
+              </div>
+              <span class="inv-prep__unit">min</span>
+            </div>
+            <p class="inv-prep__feedback" data-inv-prep-feedback role="status" aria-live="polite" hidden></p>
+          </div>
+          <div class="inv-default">
+            <label class="inv-default__label" for="inv-default-<%= item._id %>">Default stock</label>
+            <div class="inv-stepper inv-default__stepper">
+              <button
+                type="button"
+                data-inv-default-dec
+                aria-label="Decrease default stock for <%= item.name %>"
+                <%= item.defaultStock != null && item.defaultStock > 0 ? "" : "disabled" %>
+              >&#8722;</button>
+              <input
+                id="inv-default-<%= item._id %>"
+                type="number"
+                min="0"
+                max="1000000000"
+                step="1"
+                inputmode="numeric"
+                data-inv-default
+                aria-label="Default daily stock for <%= item.name %>"
+                value="<%= item.defaultStock != null ? item.defaultStock : "" %>"
+                placeholder="Not set"
+              />
+              <button
+                type="button"
+                data-inv-default-inc
+                aria-label="Increase default stock for <%= item.name %>"
+                <%= item.defaultStock != null && item.defaultStock >= 1000000000 ? "disabled" : "" %>
+              >+</button>
+            </div>
+          </div>
         </div>
-        <div class="inv-field">
-          <span class="inv-field__label">Prep time (min)</span>
-          <input
-            type="number"
-            min="1"
-            max="240"
-            step="1"
-            inputmode="numeric"
-            data-inv-prep
-            aria-label="Preparation time in minutes for <%= item.name %>"
-            value="<%= item.prepTimeMinutes != null ? item.prepTimeMinutes : "" %>"
-            placeholder="Not set"
-          />
-          <span class="inv-field__hint">Shown to students.</span>
-        </div>
-        <div class="inv-field inv-field--track">
-          <label class="inv-check">
-            <input type="checkbox" data-inv-enabled <%= inventory.enabled ? "checked" : "" %> />
-            <span>Track inventory</span>
-          </label>
-          <span class="inv-field__hint">Off = unlimited stock.</span>
+
+        <div class="inv-card__bottom">
+          <div class="inv-card__inventory">
+            <label class="inv-check" title="Track Inventory — off means unlimited stock">
+              <input type="checkbox" data-inv-enabled <%= inventory.enabled ? "checked" : "" %> />
+              <span class="inv-check__box" aria-hidden="true">
+                <svg viewBox="0 0 20 20" focusable="false">
+                  <path d="M4.5 10.6l3.5 3.5 7-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="inv-check__text">Track Inventory</span>
+            </label>
+            <div class="inv-stepper <%= inventory.enabled ? "" : "is-disabled" %>" data-inv-stepper>
+              <button type="button" data-inv-dec aria-label="Decrease current stock" <%= inventory.enabled ? "" : "disabled" %>>&#8722;</button>
+              <input
+                type="number"
+                min="0"
+                max="1000000000"
+                step="1"
+                inputmode="numeric"
+                data-inv-stock
+                aria-label="Current stock for <%= item.name %>"
+                value="<%= stockValue %>"
+                <%= inventory.enabled ? "" : "disabled" %>
+              />
+              <button type="button" data-inv-inc aria-label="Increase current stock" <%= inventory.enabled ? "" : "disabled" %>>+</button>
+            </div>
+          </div>
+          <div class="inv-card__item-actions">
+            <button
+              type="button"
+              class="inv-icon"
+              data-inv-edit
+              aria-label="Edit <%= item.name %>"
+              title="Edit product"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="inv-icon inv-icon--danger"
+              data-inv-delete
+              data-item-id="<%= item._id %>"
+              aria-label="Delete <%= item.name %>"
+              title="Delete product"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M19 6l-1 14H6L5 6" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          </div>
+          <p class="inv-feedback" data-inv-feedback role="status" aria-live="polite" hidden></p>
         </div>
       </div>
-
-      <p class="inv-feedback" data-inv-feedback role="status" aria-live="polite" hidden></p>
 
       <form class="inv-edit" data-inv-edit-form hidden>
+        <p class="inv-edit__title">Edit product</p>
         <div class="inv-edit__grid">
           <label>
             <span>Name</span>
@@ -284,6 +399,17 @@
             <span>Price (&#8377;)</span>
             <input type="number" min="1" step="0.01" data-inv-edit-price value="<%= Number(item.variants && item.variants[0] ? item.variants[0].price : item.price).toFixed(2) %>" required />
           </label>
+          <fieldset class="ft-field ft-field--compact inv-edit__wide">
+            <legend>Food Type</legend>
+            <div class="ft-choice ft-choice--compact" data-inv-edit-foodtype data-saved="<%= itemFoodType %>">
+              <% foodTypeOptions.forEach(function (option) { %>
+                <label class="ft-choice__option ft-choice__option--<%= option.value %>" title="<%= option.hint || option.label %>">
+                  <input type="radio" name="foodType-<%= item._id %>" value="<%= option.value %>" <%= itemFoodType === option.value ? "checked" : "" %> />
+                  <span><%= option.label %></span>
+                </label>
+              <% }) %>
+            </div>
+          </fieldset>
           <label>
             <span>Description</span>
             <input type="text" maxlength="160" data-inv-edit-desc value="<%= item.description || "" %>" />
@@ -321,6 +447,7 @@
       <button type="button" class="btn" data-reset-confirm>Yes, reset stock</button>
     </div>
   </div>
+</div>
 </div>
 
 <style>
@@ -400,20 +527,122 @@
   box-shadow: 0 1px 2px rgba(31, 31, 31, 0.04);
 }
 .inv-card [hidden] { display: none !important; }
-.inv-card__head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; flex-wrap: wrap; }
+.inv-card__top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .inv-card__thumb {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
   object-fit: cover;
   border-radius: 10px;
   background: var(--orange-soft, #fff1e3);
 }
-.inv-card__identity { flex: 1 1 160px; min-width: 0; }
-.inv-card__name { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
-.inv-card__meta { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 2px 0 6px; }
-.inv-card__meta span { overflow-wrap: anywhere; }
-.inv-card__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.inv-card__info { flex: 1 1 0; min-width: 0; }
+.inv-card__heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.inv-card__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.inv-card__top-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.inv-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+  min-width: 0;
+}
+.inv-card__meta > span { overflow-wrap: anywhere; }
+.inv-card__price { font-size: 14px; font-weight: 800; color: var(--orange, #ff7a00); }
+.inv-card__desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted, #6b7280);
+  overflow-wrap: anywhere;
+}
+
+/* Preparation time and default stock — one compact row under the product. */
+.inv-card__quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+.inv-prep {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.inv-prep__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+}
+.inv-prep__label svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.inv-prep__control { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.inv-prep__control .inv-stepper { flex: 0 0 auto; }
+.inv-prep__control .inv-stepper:focus-within {
+  border-color: #ffb870;
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.15);
+}
+.inv-prep__control input[aria-invalid="true"] { background: #fef2f2; }
+.inv-prep__unit { font-size: 11px; color: var(--muted, #9ca3af); }
+.inv-prep__feedback { flex-basis: 100%; margin: 0; font-size: 11px; font-weight: 700; }
+.inv-prep__feedback.is-error { color: #991b1b; }
+.inv-prep__feedback.is-success { color: #166534; }
+.inv-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+  min-width: 0;
+}
+.inv-default__label {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.inv-default__stepper { flex: 0 0 auto; }
+
+.inv-card__bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f3f4f6;
+}
+.inv-card__inventory { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
+.inv-card__item-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; white-space: nowrap; }
 
 .inv-avail {
   display: inline-flex;
@@ -432,6 +661,7 @@
 .inv-avail__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .inv-avail.is-available { background: #dcfce7; border-color: #bbf7d0; color: #166534; }
 .inv-avail.is-unavailable { background: #f3f4f6; border-color: #e5e7eb; color: #4b5563; }
+.inv-avail.is-out { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 .inv-avail.is-busy { opacity: 0.7; cursor: progress; }
 .inv-avail:disabled { cursor: not-allowed; opacity: 0.8; }
 
@@ -449,33 +679,113 @@
 .inv-badge--out { background: #fee2e2; color: #991b1b; }
 .inv-badge--untracked { background: #f3f4f6; color: #4b5563; }
 
-.inv-card__fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #f3f4f6;
-}
-.inv-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.inv-field__label, .inv-check { font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
-.inv-field__hint { font-size: 11px; color: var(--muted, #9ca3af); overflow-wrap: anywhere; }
-.inv-stepper {
-  display: flex;
+/* Icon buttons and overflow menu — same language as Manage Menu. */
+.inv-icon {
+  display: inline-flex;
   align-items: center;
-  min-width: 0;
-  height: 40px;
-  overflow: hidden;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  color: #4b5563;
   background: #fff;
   border: 1px solid var(--border, #e5e7eb);
   border-radius: 9px;
+  cursor: pointer;
 }
+.inv-icon svg { width: 16px; height: 16px; pointer-events: none; }
+.inv-icon:hover { color: var(--orange, #ff7a00); background: var(--orange-soft, #fff1e3); border-color: #ffd4ad; }
+.inv-icon--danger { color: #dc2626; border-color: #fecaca; }
+.inv-icon--danger:hover { color: #b91c1c; background: #fef2f2; border-color: #fca5a5; }
+.inv-overflow { position: relative; display: inline-flex; }
+.inv-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(31, 31, 31, 0.14);
+}
+.inv-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  color: var(--text, #1f1f1f);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.inv-menu__item:hover { color: var(--orange, #ff7a00); background: var(--orange-soft, #fff1e3); }
+.inv-menu__item svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+/* Track Inventory checkbox + compact current-stock stepper. */
+.inv-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1f1f1f);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inv-check__text {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.inv-check input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.inv-check__box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: #fff;
+  background: #fff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 5px;
+}
+.inv-check__box svg { width: 12px; height: 12px; opacity: 0; }
+.inv-check input:checked + .inv-check__box {
+  background: var(--orange, #ff7a00);
+  border-color: var(--orange, #ff7a00);
+}
+.inv-check input:checked + .inv-check__box svg { opacity: 1; }
+.inv-check input:focus-visible + .inv-check__box {
+  outline: 3px solid rgba(255, 122, 0, 0.35);
+  outline-offset: 2px;
+}
+
+.inv-stepper {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+}
+.inv-stepper.is-disabled { opacity: 0.55; }
 .inv-stepper button {
-  width: 34px;
-  height: 100%;
+  width: 28px;
+  height: 30px;
   padding: 0;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1;
   color: #4b5563;
   background: transparent;
@@ -483,17 +793,16 @@
   cursor: pointer;
 }
 .inv-stepper button:hover:not(:disabled) { color: var(--orange, #ff7a00); background: var(--orange-soft, #fff1e3); }
-.inv-stepper button:disabled { cursor: not-allowed; opacity: 0.5; }
+.inv-stepper button:disabled { cursor: not-allowed; }
 .inv-stepper input {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
+  width: 44px;
+  height: 30px;
   min-height: 0;
-  padding: 0 6px;
-  font-size: 13px;
+  padding: 0;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
+  background: #fff;
   border: 0;
   border-left: 1px solid var(--border, #e5e7eb);
   border-right: 1px solid var(--border, #e5e7eb);
@@ -505,21 +814,13 @@
 .inv-stepper input::-webkit-outer-spin-button,
 .inv-stepper input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; appearance: none; }
 .inv-stepper input:disabled { background: #f9fafb; color: #9ca3af; cursor: not-allowed; }
-.inv-field > input {
-  width: 100%;
-  min-height: 40px;
-  box-sizing: border-box;
-}
-.inv-field--track { justify-content: flex-start; }
-.inv-check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.inv-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange, #ff7a00); }
-.inv-check--block { color: var(--text, #1f1f1f); }
 
-.inv-feedback { margin: 8px 0 0; font-size: 12px; font-weight: 700; }
+.inv-feedback { flex-basis: 100%; margin: 0; font-size: 11px; font-weight: 600; }
 .inv-feedback.is-error { color: #991b1b; }
 .inv-feedback.is-success { color: #166534; }
 
 .inv-edit { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f3f4f6; }
+.inv-edit__title { margin: 0 0 8px; font-size: 13px; font-weight: 800; }
 .inv-edit__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -528,6 +829,53 @@
 .inv-edit__grid label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
 .inv-edit__grid input { width: 100%; min-height: 40px; box-sizing: border-box; }
 .inv-edit__wide { grid-column: 1 / -1; }
+
+/* Food type — same pill selector and colours as Manage Menu's edit form. */
+.inv-edit .ft-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.inv-edit .ft-field legend {
+  padding: 0;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+}
+.inv-edit .ft-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-edit .ft-choice__option { position: relative; display: inline-flex; align-items: center; }
+/* Keep the hidden radio from inheriting the grid's full-width input rule. */
+.inv-edit .ft-choice .ft-choice__option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.inv-edit .ft-choice__option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  background: #fff;
+  border: 1.5px solid var(--border, #e5e7eb);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.inv-edit .ft-choice__option span:hover { border-color: #bbb; color: var(--text, #1f1f1f); }
+.inv-edit .ft-choice__option input:checked + span { border-width: 2px; }
+.inv-edit .ft-choice__option--veg input:checked + span { background: #dcfce7; border-color: #22c55e; color: #166534; }
+.inv-edit .ft-choice__option--non-veg input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+.inv-edit .ft-choice__option--egg input:checked + span { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+.inv-edit .ft-choice__option--both input:checked + span { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+.inv-edit .ft-choice__option input:focus-visible + span { outline: 3px solid rgba(255, 122, 0, 0.35); outline-offset: 2px; }
+
 .inv-edit__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 .inv-empty {
@@ -569,27 +917,47 @@
 .inv-text-danger { color: #991b1b; font-weight: 700; }
 
 @media (max-width: 900px) {
-  .inv-card__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inv-add__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 768px) {
+  .inv-card { padding: 10px 12px; }
+  .inv-card__top { gap: 10px; }
+  .inv-card__thumb { width: 56px; height: 56px; flex-basis: 56px; border-radius: 9px; }
+  .inv-card__name { font-size: 14px; }
+  .inv-card__price { font-size: 13px; }
+  .inv-card__meta { font-size: 11px; }
+  .inv-icon { width: 36px; height: 36px; min-width: 36px; }
+  .inv-card__bottom { gap: 6px; }
+  .inv-card__inventory { gap: 6px; }
+}
 @media (max-width: 640px) {
+  /* The global mobile container leaves ~38px gutters, which cannot hold the
+     full inventory action row. Use a normal 20px page gutter here. */
+  .inv-page { margin-inline: -18px; }
   .inv-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inv-stat { padding: 10px 12px; }
   .inv-stat__value { font-size: 21px; }
-  .inv-card__actions { width: 100%; margin-left: 0; justify-content: space-between; }
   .inv-avail, .inv-filter { min-height: 44px; }
-  .inv-card__actions .btn { min-height: 44px; }
+  .inv-icon { width: 44px; height: 44px; min-width: 44px; }
   /* 46px outer box = 44px buttons/input after the 1px borders, so the whole
-     stepper stays at the 44px touch-target minimum. */
+     stepper stays at the 44px touch-target minimum. Narrower 34px buttons keep
+     the current-stock stepper near 108px so the whole action row fits at 390px. */
   .inv-stepper { height: 46px; }
-  .inv-stepper button { width: 40px; }
-  .inv-field > input, .inv-reset__time input, .inv-edit__grid input { min-height: 44px; }
-  .inv-check { min-height: 44px; }
+  .inv-stepper button { width: 34px; height: 44px; }
+  .inv-stepper input { width: 38px; height: 44px; font-size: 13px; }
+  .inv-prep__stepper input { width: 54px; }
+  .inv-check { min-height: 44px; gap: 5px; font-size: 13px; font-weight: 600; }
+  .inv-check__box { width: 19px; height: 19px; }
+  .inv-card__item-actions { gap: 5px; }
+  .inv-card__item-actions .inv-icon { width: 38px; height: 44px; min-width: 38px; }
+  .inv-default { gap: 5px; font-size: 13px; }
+  .inv-reset__time input, .inv-edit__grid input { min-height: 44px; }
   .inv-category { width: 100%; }
   .inv-category select { width: 100%; min-height: 44px; }
-  .inv-card__fields { grid-template-columns: minmax(0, 1fr); }
   .inv-add__grid { grid-template-columns: minmax(0, 1fr); }
   .inv-edit__grid { grid-template-columns: minmax(0, 1fr); }
+  .inv-edit .ft-choice__option { flex: 1 1 auto; }
+  .inv-edit .ft-choice__option span { width: 100%; min-height: 44px; }
   .inv-reset { align-items: stretch; }
   .inv-reset__time { width: 100%; }
   .inv-reset__time label { flex: 1 1 auto; }
@@ -599,6 +967,18 @@
   .inv-add__form { padding: 0 14px 14px; }
   .inv-add__form .btn { width: 100%; min-height: 44px; }
   .inv-edit__actions .btn { min-height: 44px; }
+}
+@media (max-width: 379px) {
+  /* Below 380px the full five-group action row cannot fit without shrinking
+     touch targets, so let the action buttons fall to a second row. */
+  .inv-card__bottom { flex-wrap: wrap; }
+}
+@media (max-width: 360px) {
+  /* At the narrowest widths keep the product name readable instead of forcing
+     it onto the same line as the availability pill and overflow button. */
+  .inv-card__heading { flex-wrap: wrap; }
+  .inv-card__top-actions { width: 100%; justify-content: space-between; }
+  .inv-card__quick { gap: 8px; }
 }
 </style>
 
@@ -642,6 +1022,20 @@
     }
     el.textContent = text;
     el.className = "inv-feedback" + (kind ? " is-" + kind : "");
+    el.hidden = false;
+  }
+
+  function setPrepFeedback(card, text, kind) {
+    var el = card.querySelector("[data-inv-prep-feedback]");
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = "";
+      el.className = "inv-prep__feedback";
+      return;
+    }
+    el.textContent = text;
+    el.className = "inv-prep__feedback" + (kind ? " is-" + kind : "");
     el.hidden = false;
   }
 
@@ -698,22 +1092,64 @@
     }
     if (dec) dec.disabled = !inventory.enabled;
     if (inc) inc.disabled = !inventory.enabled;
+    var stepper = card.querySelector("[data-inv-stepper]");
+    if (stepper) stepper.classList.toggle("is-disabled", !inventory.enabled);
 
     var defaultInput = card.querySelector("[data-inv-default]");
-    if (defaultInput) defaultInput.value = item.defaultStock != null ? item.defaultStock : "";
+    if (defaultInput) {
+      var serverDefault = item.defaultStock != null ? String(item.defaultStock) : "";
+      card.setAttribute("data-saved-default", serverDefault);
+      // As with prep time, an older reply must not replace a newer local edit.
+      var desiredDefault = card.getAttribute("data-desired-default");
+      if (desiredDefault === null || desiredDefault === serverDefault) {
+        defaultInput.value = serverDefault;
+        card.setAttribute("data-desired-default", serverDefault);
+      }
+      if (String(defaultInput.value || "").trim() === serverDefault) {
+        defaultInput.removeAttribute("aria-invalid");
+      }
+      if (card.getAttribute("data-default-request") === serverDefault) {
+        card.removeAttribute("data-default-request");
+      }
+      syncDefaultButtons(card);
+    }
     var prepInput = card.querySelector("[data-inv-prep]");
-    if (prepInput) prepInput.value = item.prepTimeMinutes != null ? item.prepTimeMinutes : "";
+    if (prepInput) {
+      var serverPrep = item.prepTimeMinutes != null ? String(item.prepTimeMinutes) : "";
+      card.setAttribute("data-saved-prep", serverPrep);
+      // A response for an older value must never overwrite a newer local edit.
+      var desiredPrep = card.getAttribute("data-desired-prep");
+      if (desiredPrep === null || desiredPrep === serverPrep) {
+        prepInput.value = serverPrep;
+        card.setAttribute("data-desired-prep", serverPrep);
+      }
+      if (String(prepInput.value || "").trim() === serverPrep) {
+        prepInput.removeAttribute("aria-invalid");
+      }
+      if (card.getAttribute("data-prep-request") === serverPrep) {
+        card.removeAttribute("data-prep-request");
+      }
+      syncPrepButtons(card);
+    }
 
     var availability = card.querySelector("[data-inv-availability]");
     if (availability) {
       var manual = item.manualAvailable !== false;
-      availability.classList.toggle("is-available", manual);
+      var outOfStock = item.outOfStock === true;
+      availability.classList.toggle("is-available", manual && !outOfStock);
       availability.classList.toggle("is-unavailable", !manual);
+      availability.classList.toggle("is-out", outOfStock);
       availability.setAttribute("data-manual-available", manual ? "true" : "false");
-      availability.setAttribute("aria-pressed", manual ? "true" : "false");
-      availability.title = manual ? "Mark unavailable" : "Mark available";
+      availability.setAttribute("data-out-of-stock", outOfStock ? "true" : "false");
+      availability.disabled = outOfStock;
+      availability.setAttribute("aria-pressed", manual && !outOfStock ? "true" : "false");
+      availability.title = outOfStock
+        ? "Out of stock — update inventory to sell again"
+        : (manual ? "Mark unavailable" : "Mark available");
       var label = availability.querySelector("[data-inv-avail-label]");
-      if (label) label.textContent = manual ? "Available" : "Unavailable";
+      if (label) {
+        label.textContent = outOfStock ? "Out of stock" : (manual ? "Available" : "Unavailable");
+      }
     }
     if (item.name) {
       var nameEl = card.querySelector("[data-inv-name]");
@@ -725,6 +1161,17 @@
       if (catEl) catEl.textContent = item.category || "Uncategorised";
       card.setAttribute("data-category", item.category || "");
     }
+    if (item.foodType !== undefined) {
+      var foodGroup = card.querySelector("[data-inv-edit-foodtype]");
+      if (foodGroup) {
+        foodGroup.setAttribute("data-saved", item.foodType || "unknown");
+        // Never replace a selection the vendor is still editing with a reply
+        // from an unrelated inventory autosave.
+        if (card.getAttribute("data-foodtype-dirty") !== "true") {
+          checkEditFoodType(card, item.foodType);
+        }
+      }
+    }
     if (item.variants && item.variants[0]) {
       var priceEl = card.querySelector("[data-inv-price]");
       if (priceEl) priceEl.textContent = Number(item.variants[0].price).toFixed(2);
@@ -733,6 +1180,13 @@
       var image = card.querySelector("[data-inv-image]");
       if (image) image.src = item.image;
     }
+    if (item.description !== undefined) {
+      var descEl = card.querySelector("[data-inv-desc]");
+      if (descEl) {
+        descEl.textContent = item.description || "";
+        descEl.hidden = !item.description;
+      }
+    }
     recomputeStats();
   }
 
@@ -740,14 +1194,18 @@
   function makeSaver(card) {
     var inFlight = false;
     var pending = null;
+    var pendingPrep = false;
 
-    function send(payload) {
+    function send(payload, options) {
+      var showPrep = !!(options && options.prep);
       if (inFlight) {
         pending = Object.assign(pending || {}, payload);
+        pendingPrep = pendingPrep || showPrep;
         return Promise.resolve();
       }
       inFlight = true;
-      setFeedback(card, "Saving…");
+      if (showPrep) setPrepFeedback(card, "Saving…");
+      else setFeedback(card, "Saving…");
       return jsonFetch(API + "/" + encodeURIComponent(cardId(card)), {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -755,22 +1213,32 @@
       })
         .then(function (body) {
           if (body.item) applyCardItem(card, body.item);
-          setFeedback(card, "Saved", "success");
+          if (showPrep) setPrepFeedback(card, "Saved", "success");
+          else setFeedback(card, "Saved", "success");
           window.setTimeout(function () {
             var current = card.querySelector("[data-inv-feedback]");
             if (current && current.textContent === "Saved") setFeedback(card, "");
+            var prepStatus = card.querySelector("[data-inv-prep-feedback]");
+            if (prepStatus && prepStatus.textContent === "Saved") setPrepFeedback(card, "");
           }, 1800);
         })
         .catch(function (error) {
           if (error.body && error.body.item) applyCardItem(card, error.body.item);
-          setFeedback(card, error.message || "Could not save changes.", "error");
+          // Let the vendor retry the same value after a failed request.
+          card.removeAttribute("data-prep-request");
+          card.removeAttribute("data-default-request");
+          var message = error.message || "Could not save changes.";
+          if (showPrep) setPrepFeedback(card, message, "error");
+          else setFeedback(card, message, "error");
         })
         .then(function () {
           inFlight = false;
           if (pending) {
             var next = pending;
+            var nextPrep = pendingPrep;
             pending = null;
-            return send(next);
+            pendingPrep = false;
+            return send(next, { prep: nextPrep });
           }
           return null;
         });
@@ -784,6 +1252,53 @@
     return Math.min(MAX_QUANTITY, Math.max(0, parsed));
   }
 
+  // The prep and default steppers share the stock styling but have their own
+  // bounds; the default one treats an empty field as “not set”.
+  function syncDefaultButtons(card) {
+    var input = card.querySelector("[data-inv-default]");
+    if (!input) return;
+    var raw = String(input.value || "").trim();
+    var current = raw === "" ? null : parseInt(raw, 10);
+    if (!Number.isFinite(current)) current = null;
+    var dec = card.querySelector("[data-inv-default-dec]");
+    var inc = card.querySelector("[data-inv-default-inc]");
+    if (dec) dec.disabled = current == null || current <= 0;
+    if (inc) inc.disabled = current != null && current >= MAX_QUANTITY;
+  }
+
+  function checkedFoodType(card) {
+    var checked = card.querySelector("[data-inv-edit-foodtype] input:checked");
+    return checked ? checked.value : "";
+  }
+
+  function checkEditFoodType(card, value) {
+    var group = card.querySelector("[data-inv-edit-foodtype]");
+    if (!group) return;
+    var next = value || "unknown";
+    group.querySelectorAll("input").forEach(function (input) {
+      input.checked = input.value === next;
+    });
+  }
+
+  function setEditFoodType(card, value) {
+    var group = card.querySelector("[data-inv-edit-foodtype]");
+    if (!group) return;
+    group.setAttribute("data-saved", value || "unknown");
+    checkEditFoodType(card, value);
+  }
+
+  function syncPrepButtons(card) {
+    var input = card.querySelector("[data-inv-prep]");
+    if (!input) return;
+    var raw = String(input.value || "").trim();
+    var current = raw === "" ? null : parseInt(raw, 10);
+    if (!Number.isFinite(current)) current = null;
+    var dec = card.querySelector("[data-inv-prep-dec]");
+    var inc = card.querySelector("[data-inv-prep-inc]");
+    if (dec) dec.disabled = current == null || current <= 1;
+    if (inc) inc.disabled = current != null && current >= 240;
+  }
+
   document.querySelectorAll("[data-inv-card]").forEach(function (card) {
     var save = makeSaver(card);
     var stock = card.querySelector("[data-inv-stock]");
@@ -791,6 +1306,8 @@
     var inc = card.querySelector("[data-inv-inc]");
     var enabled = card.querySelector("[data-inv-enabled]");
     var defaultInput = card.querySelector("[data-inv-default]");
+    var defaultDec = card.querySelector("[data-inv-default-dec]");
+    var defaultInc = card.querySelector("[data-inv-default-inc]");
     var prepInput = card.querySelector("[data-inv-prep]");
     var timers = {};
 
@@ -829,27 +1346,149 @@
       });
     }
     if (defaultInput) {
+      var readDefault = function () {
+        var raw = String(defaultInput.value || "").trim();
+        if (raw === "") return { ok: true, value: null };
+        if (!/^\d+$/.test(raw)) {
+          return { ok: false, error: "Stock quantity must be a non-negative whole number." };
+        }
+        var value = Number(raw);
+        if (value > MAX_QUANTITY) {
+          return { ok: false, error: "Stock quantity must be between 0 and 1,000,000,000." };
+        }
+        return { ok: true, value: value };
+      };
+
+      // Same autosave contract as prep time: debounce typing, save immediately
+      // on blur/buttons, and suppress duplicate in-flight values.
+      var commitDefault = function () {
+        var parsed = readDefault();
+        if (!parsed.ok) {
+          defaultInput.setAttribute("aria-invalid", "true");
+          card.setAttribute("data-desired-default", String(defaultInput.value || "").trim());
+          setFeedback(card, parsed.error, "error");
+          return;
+        }
+        defaultInput.removeAttribute("aria-invalid");
+        var normalized = parsed.value == null ? "" : String(parsed.value);
+        card.setAttribute("data-desired-default", normalized);
+        if (normalized === (card.getAttribute("data-saved-default") || "")) {
+          setFeedback(card, "");
+          return;
+        }
+        if (normalized === card.getAttribute("data-default-request")) return;
+        card.setAttribute("data-default-request", normalized);
+        save({ defaultStock: parsed.value });
+      };
+
+      var stepDefault = function (delta) {
+        var raw = String(defaultInput.value || "").trim();
+        var current = raw === "" ? null : parseInt(raw, 10);
+        if (!Number.isFinite(current)) current = null;
+        var next;
+        if (current == null) next = delta > 0 ? 0 : null;
+        else next = Math.max(0, Math.min(MAX_QUANTITY, current + delta));
+        if (next == null || String(next) === raw) return;
+        defaultInput.value = String(next);
+        defaultInput.removeAttribute("aria-invalid");
+        card.setAttribute("data-desired-default", String(next));
+        setFeedback(card, "");
+        syncDefaultButtons(card);
+        window.clearTimeout(timers.default);
+        commitDefault();
+      };
+
+      card.setAttribute("data-saved-default", String(defaultInput.value || "").trim());
+      card.setAttribute("data-desired-default", String(defaultInput.value || "").trim());
+      syncDefaultButtons(card);
+
+      if (defaultDec) defaultDec.addEventListener("click", function () { stepDefault(-1); });
+      if (defaultInc) defaultInc.addEventListener("click", function () { stepDefault(1); });
+
       defaultInput.addEventListener("input", function () {
-        debounce("default", function () {
-          var raw = String(defaultInput.value || "").trim();
-          save({ defaultStock: raw === "" ? null : clampQuantity(raw) });
-        });
+        defaultInput.removeAttribute("aria-invalid");
+        setFeedback(card, "");
+        card.setAttribute("data-desired-default", String(defaultInput.value || "").trim());
+        syncDefaultButtons(card);
+        debounce("default", commitDefault);
       });
       defaultInput.addEventListener("blur", function () {
         window.clearTimeout(timers.default);
-        var raw = String(defaultInput.value || "").trim();
-        save({ defaultStock: raw === "" ? null : clampQuantity(raw) });
+        commitDefault();
       });
     }
     if (prepInput) {
-      var savePrep = function () {
+      var readPrep = function () {
         var raw = String(prepInput.value || "").trim();
-        save({ prepTimeMinutes: raw === "" ? null : clampQuantity(raw) });
+        if (raw === "") return { ok: true, value: null };
+        if (!/^\d+$/.test(raw)) {
+          return { ok: false, error: "Prep time must be a whole number of minutes." };
+        }
+        var value = Number(raw);
+        if (value < 1 || value > 240) {
+          return { ok: false, error: "Prep time must be between 1 and 240 minutes." };
+        }
+        return { ok: true, value: value };
       };
-      prepInput.addEventListener("input", function () { debounce("prep", savePrep); });
+
+      // Autosave follows Default stock: debounced on typing, immediate on blur
+      // and on stepper clicks. data-prep-request suppresses a duplicate send of
+      // the same value while it is already in flight.
+      var commitPrep = function () {
+        var parsed = readPrep();
+        if (!parsed.ok) {
+          prepInput.setAttribute("aria-invalid", "true");
+          setPrepFeedback(card, parsed.error, "error");
+          return;
+        }
+        prepInput.removeAttribute("aria-invalid");
+        var normalized = parsed.value == null ? "" : String(parsed.value);
+        card.setAttribute("data-desired-prep", normalized);
+        if (normalized === (card.getAttribute("data-saved-prep") || "")) {
+          setPrepFeedback(card, "");
+          return;
+        }
+        if (normalized === card.getAttribute("data-prep-request")) return;
+        card.setAttribute("data-prep-request", normalized);
+        save({ prepTimeMinutes: parsed.value }, { prep: true });
+      };
+
+      var stepPrep = function (delta) {
+        var raw = String(prepInput.value || "").trim();
+        var current = raw === "" ? null : parseInt(raw, 10);
+        if (!Number.isFinite(current)) current = null;
+        var next;
+        if (current == null) next = delta > 0 ? 1 : null;
+        else next = Math.max(1, Math.min(240, current + delta));
+        if (next == null || String(next) === raw) return;
+        prepInput.value = String(next);
+        prepInput.removeAttribute("aria-invalid");
+        card.setAttribute("data-desired-prep", String(next));
+        setPrepFeedback(card, "");
+        syncPrepButtons(card);
+        window.clearTimeout(timers.prep);
+        commitPrep();
+      };
+
+      card.setAttribute("data-saved-prep", String(prepInput.value || "").trim());
+      card.setAttribute("data-desired-prep", String(prepInput.value || "").trim());
+      syncPrepButtons(card);
+
+      var prepDec = card.querySelector("[data-inv-prep-dec]");
+      var prepInc = card.querySelector("[data-inv-prep-inc]");
+      if (prepDec) prepDec.addEventListener("click", function () { stepPrep(-1); });
+      if (prepInc) prepInc.addEventListener("click", function () { stepPrep(1); });
+
+      prepInput.addEventListener("input", function () {
+        prepInput.removeAttribute("aria-invalid");
+        setPrepFeedback(card, "");
+        card.setAttribute("data-desired-prep", String(prepInput.value || "").trim());
+        syncPrepButtons(card);
+        debounce("prep", commitPrep);
+      });
       prepInput.addEventListener("blur", function () {
         window.clearTimeout(timers.prep);
-        savePrep();
+        commitPrep();
       });
     }
     if (enabled) {
@@ -873,7 +1512,7 @@
           .then(function (body) { applyCardItem(card, body.item); })
           .catch(function (error) { setFeedback(card, error.message || "Could not update availability.", "error"); })
           .then(function () {
-            availability.disabled = false;
+            availability.disabled = availability.getAttribute("data-out-of-stock") === "true";
             availability.classList.remove("is-busy");
           });
       });
@@ -881,19 +1520,34 @@
 
     var editButton = card.querySelector("[data-inv-edit]");
     var editForm = card.querySelector("[data-inv-edit-form]");
-    var fields = card.querySelector("[data-inv-fields]");
-    if (editButton && editForm && fields) {
+    var view = card.querySelector("[data-inv-view]");
+    if (editButton && editForm && view) {
+      var editFoodType = editForm.querySelector("[data-inv-edit-foodtype]");
+      var resetEditFoodType = function () {
+        card.removeAttribute("data-foodtype-dirty");
+        if (editFoodType) setEditFoodType(card, editFoodType.getAttribute("data-saved"));
+      };
+      if (editFoodType) {
+        editFoodType.addEventListener("change", function (event) {
+          if (event.target && event.target.type === "radio") {
+            card.setAttribute("data-foodtype-dirty", "true");
+          }
+        });
+      }
+
       editButton.addEventListener("click", function () {
+        resetEditFoodType();
         editForm.hidden = false;
-        fields.hidden = true;
+        view.hidden = true;
         var first = editForm.querySelector("[data-inv-edit-name]");
         if (first) first.focus();
       });
       var cancel = editForm.querySelector("[data-inv-cancel]");
       if (cancel) {
         cancel.addEventListener("click", function () {
+          resetEditFoodType();
           editForm.hidden = true;
-          fields.hidden = false;
+          view.hidden = false;
         });
       }
       var saveButton = editForm.querySelector("[data-inv-save]");
@@ -909,6 +1563,8 @@
           payload.append("description", String(editForm.querySelector("[data-inv-edit-desc]").value || "").trim());
           payload.append("category", String(editForm.querySelector("[data-inv-edit-category]").value || "").trim());
           payload.append("price", String(price));
+          var foodType = checkedFoodType(card);
+          if (foodType) payload.append("foodType", foodType);
           var imageInput = editForm.querySelector("[data-inv-edit-image]");
           if (imageInput && imageInput.files && imageInput.files[0]) payload.append("image", imageInput.files[0]);
 
@@ -920,8 +1576,10 @@
           })
             .then(function (body) {
               applyCardItem(card, body.item);
+              setEditFoodType(card, body.item.foodType);
+              card.removeAttribute("data-foodtype-dirty");
               editForm.hidden = true;
-              fields.hidden = false;
+              view.hidden = false;
               setFeedback(card, "Saved", "success");
             })
             .catch(function (error) { alert(error.message || "Could not save item."); })
@@ -949,6 +1607,45 @@
           });
       });
     }
+  });
+
+  // Three-dot card menu: one open at a time, closed by outside click or Escape.
+  document.querySelectorAll("[data-overflow-toggle]").forEach(function (toggle) {
+    var menu = toggle.parentElement.querySelector("[data-overflow-menu]");
+    if (!menu) return;
+    toggle.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var willOpen = menu.hidden;
+      document.querySelectorAll("[data-overflow-menu]").forEach(function (other) { other.hidden = true; });
+      document.querySelectorAll("[data-overflow-toggle]").forEach(function (other) {
+        other.setAttribute("aria-expanded", "false");
+      });
+      menu.hidden = !willOpen;
+      toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (willOpen) {
+        var firstItem = menu.querySelector("a, button");
+        if (firstItem) firstItem.focus();
+      }
+    });
+    menu.addEventListener("click", function (event) {
+      if (!event.target.closest("a, button")) return;
+      menu.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+    });
+  });
+  document.addEventListener("click", function (event) {
+    if (event.target.closest(".inv-overflow")) return;
+    document.querySelectorAll("[data-overflow-menu]").forEach(function (menu) { menu.hidden = true; });
+    document.querySelectorAll("[data-overflow-toggle]").forEach(function (toggle) {
+      toggle.setAttribute("aria-expanded", "false");
+    });
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll("[data-overflow-menu]").forEach(function (menu) { menu.hidden = true; });
+    document.querySelectorAll("[data-overflow-toggle]").forEach(function (toggle) {
+      toggle.setAttribute("aria-expanded", "false");
+    });
   });
 
   // Search + exclusive stock-state filtering + category filtering.

@@ -838,7 +838,7 @@ fieldset.fieldset legend {
 
 .vendor-order-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 
@@ -3831,6 +3831,336 @@ html.liquidgl-pending .portal-nav {
       margin-bottom: 0;
     }
   }
+}
+
+/* Vendor contact on student order cards. */
+.vendor-contact {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ffe0c2;
+  border-radius: var(--radius);
+  background: #fffaf3;
+}
+
+.vendor-contact__label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vendor-contact__phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.vendor-contact__phone--missing {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.vendor-contact__note {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vendor-contact--compact {
+  margin-top: 0;
+  padding: 4px 10px;
+}
+
+.vendor-contact--compact .vendor-contact__phone {
+  font-size: 13.5px;
+}
+
+.vendor-detail-phone {
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__student-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__student-phone--missing {
+  position: static;
+  z-index: auto;
+  font-size: 13px;
+  font-style: italic;
+  pointer-events: none;
+}
+
+/* Completed/cancelled card identity: pickup OTP replaces the order number. */
+.vendor-order-card__identity {
+  min-width: 0;
+}
+
+.vendor-order-card__otp-label {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.vendor-order-card__otp {
+  margin: 2px 0 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__otp--missing {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.vendor-order-card__student {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vendor-order-card__student-name {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vendor-order-card__item-qty {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Student order cards share the vendor card language. */
+.student-order-card {
+  display: grid;
+  gap: 12px;
+}
+
+.student-order-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.student-order-card__identity {
+  min-width: 0;
+}
+
+.student-order-card__label {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.student-order-card__ref {
+  margin: 2px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__ref a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.student-order-card__status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.student-order-card__shop {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-order-card__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.student-order-card__items li:last-child {
+  border-bottom: 0;
+}
+
+.student-order-card__item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-order-card__item-qty {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.student-order-card__line {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Student orders search stays visible on desktop too. */
+.canteen-search--orders {
+  margin: 0 0 16px;
+}
+
+.orders-search-empty {
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .canteen-search.canteen-search--orders {
+    display: flex;
+    margin-top: 0;
+  }
+}
+
+/* Vendor order search/filter toolbar, shared with Vendor Inventory. */
+.inv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.inv-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.inv-search input {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+.inv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inv-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #6b7280);
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inv-filter:hover {
+  border-color: var(--orange, #ff7a00);
+  color: var(--text, #1f1f1f);
+}
+
+.inv-filter.is-active {
+  background: var(--orange, #ff7a00);
+  border-color: var(--orange, #ff7a00);
+  color: #fff;
+}
+
+.inv-filter__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.inv-filter.is-active .inv-filter__count {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+@media (max-width: 640px) {
+  .inv-filters {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .inv-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inv-filter {
+    flex: 0 0 auto;
+  }
+}
+
+/* Filtered order cards must disappear despite their component display rule. */
+.vendor-order-card[hidden],
+.student-order-card[hidden] {
+  display: none;
 }
 
 /* ── Google authentication (login + Google-only registration) ──

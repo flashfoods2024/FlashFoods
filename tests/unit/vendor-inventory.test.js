@@ -1,6 +1,7 @@
 import test, { before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -341,6 +342,48 @@ test("inventory page renders metrics and every item for the owning vendor", asyn
   // Preparation time and stock snapshots are on the page.
   assert.match(html, /value="8"/);
   assert.match(html, /value="50"/);
+
+  // A tracked zero-stock item is unavailable, not simultaneously Available.
+  const outStart = html.indexOf(`data-item-id="${outItem._id}"`);
+  const outCard = html.slice(outStart, html.indexOf("</article>", outStart));
+  assert.match(outCard, /data-stock-state="out"/);
+  assert.match(outCard, /data-out-of-stock="true"/);
+  assert.match(outCard, /data-inv-avail-label>Out of stock</);
+  assert.match(outCard, /aria-pressed="false"/);
+  assert.match(outCard, /disabled/);
+  assert.doesNotMatch(outCard, /data-inv-avail-label>Available</);
+});
+
+test("inventory edit shows the four food types and leaves legacy items unclassified", async () => {
+  const legacyInsert = await MenuItem.collection.insertOne({
+    shop: shop._id,
+    name: "Legacy Thali",
+    category: "Meals",
+    description: "",
+    price: 90,
+    image: "",
+    available: true,
+    manualAvailable: true,
+    variants: [{ label: "Regular", price: 90 }],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  const response = await request("/vendor/inventory", { user: vendor });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const cardStart = html.indexOf(`data-item-id="${legacyInsert.insertedId}"`);
+  assert.ok(cardStart !== -1, "legacy item card missing");
+  const editStart = html.indexOf("data-inv-edit-form", cardStart);
+  const section = html.slice(editStart, html.indexOf("</form>", editStart));
+
+  assert.match(section, /data-inv-edit-foodtype data-saved="unknown"/);
+  for (const [value, label] of [["veg", "Veg"], ["egg", "Egg"], ["non-veg", "Non-Veg"], ["both", "Both"]]) {
+    assert.match(section, new RegExp(`value="${value}"`));
+    assert.match(section, new RegExp(`>${label}<`));
+  }
+  assert.doesNotMatch(section, /value="unknown"/);
+  assert.doesNotMatch(section, /checked/);
 });
 
 test("inventory page and updates are vendor-only and shop-scoped", async () => {
@@ -467,6 +510,95 @@ test("zero current stock makes the item unorderable while availability stays man
   const restockedBody = await restocked.json();
   assert.equal(restockedBody.item.available, true);
   assert.equal(restockedBody.item.stockState, "low");
+});
+
+test("inventory availability pill shows stock exhaustion and restores the manual state on restock", async () => {
+  activeUser = vendor;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+
+  try {
+    await page.goto(`${baseUrl}/vendor/inventory`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("[data-inv-card]");
+
+    const soldOut = page.locator(`[data-inv-card][data-item-id="${outItem._id}"]`);
+    const soldOutPill = soldOut.locator("[data-inv-availability]");
+    assert.equal((await soldOutPill.innerText()).trim(), "Out of stock");
+    assert.equal(await soldOutPill.getAttribute("aria-pressed"), "false");
+    assert.equal(await soldOutPill.getAttribute("data-out-of-stock"), "true");
+    assert.equal(await soldOutPill.isDisabled(), true);
+    assert.equal(await soldOut.locator("[data-inv-badge]").innerText(), "Out of stock");
+
+    const card = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+    const pill = card.locator("[data-inv-availability]");
+    assert.equal((await pill.innerText()).trim(), "Available");
+    assert.equal(await pill.getAttribute("aria-pressed"), "true");
+    assert.equal(await pill.isDisabled(), false);
+
+    // Positive stock keeps the manual control usable: off, then back on.
+    await pill.click();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("aria-pressed") === "false",
+      String(trackedItem._id),
+    );
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).manualAvailable, false);
+    await pill.click();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("aria-pressed") === "true",
+      String(trackedItem._id),
+    );
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).manualAvailable, true);
+
+    // Zero tracked stock overrides the available label but never rewrites the
+    // vendor's manual flag.
+    const stock = card.locator("[data-inv-stock]");
+    await stock.fill("0");
+    await stock.blur();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("data-out-of-stock") === "true",
+      String(trackedItem._id),
+    );
+    assert.equal((await pill.innerText()).trim(), "Out of stock");
+    assert.equal(await pill.getAttribute("aria-pressed"), "false");
+    assert.equal(await pill.isDisabled(), true);
+    assert.equal(await card.locator("[data-inv-badge]").innerText(), "Out of stock");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).manualAvailable, true);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).available, false);
+
+    // One unit restores availability because manual availability is still on.
+    await card.locator("[data-inv-inc]").click();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("data-out-of-stock") === "false",
+      String(trackedItem._id),
+    );
+    assert.equal((await pill.innerText()).trim(), "Available");
+    assert.equal(await pill.getAttribute("aria-pressed"), "true");
+    assert.equal(await pill.isDisabled(), false);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).inventoryStock, 1);
+
+    // Disabling tracking makes the same zero stock unlimited again.
+    await stock.fill("0");
+    await stock.blur();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`).getAttribute("data-stock-state") === "out",
+      String(trackedItem._id),
+    );
+    await card.locator("[data-inv-enabled]").uncheck();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`).getAttribute("data-stock-state") === "untracked",
+      String(trackedItem._id),
+    );
+    assert.equal((await pill.innerText()).trim(), "Available");
+    assert.equal(await pill.getAttribute("aria-pressed"), "true");
+    assert.equal(await pill.isDisabled(), false);
+    const stored = await MenuItem.findById(trackedItem._id).lean();
+    assert.equal(stored.inventoryEnabled, false);
+    assert.equal(stored.manualAvailable, true);
+    assert.equal(stored.available, true);
+  } finally {
+    await context.close();
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -770,12 +902,12 @@ test("inventory page works at desktop and mobile widths, persists edits and rese
     assert.equal(await refreshed.locator("[data-inv-stock]").inputValue(), "4");
     assert.equal(await refreshed.locator("[data-inv-default]").inputValue(), "20");
 
-    // Preparation time persists too.
+    // Preparation time persists too (autosaved on blur).
     const prepInput = refreshed.locator("[data-inv-prep]");
     await prepInput.fill("9");
     await prepInput.blur();
     await page.waitForFunction(
-      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-feedback]`)?.textContent === "Saved",
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-prep-feedback]`)?.textContent === "Saved",
       String(trackedItem._id),
     );
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -862,6 +994,518 @@ test("inventory page works at desktop and mobile widths, persists edits and rese
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     assert.ok(narrow <= 1, `320px horizontal overflow: ${narrow}px`);
+
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("inventory edit saves every food type and both vendor and student menus follow", async () => {
+  await MenuItem.updateOne({ _id: trackedItem._id }, { $set: { foodType: "veg" } });
+  activeUser = vendor;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
+
+  try {
+    await page.goto(`${baseUrl}/vendor/inventory`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("[data-inv-card]");
+    let card = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+    const form = card.locator("[data-inv-edit-form]");
+    const options = card.locator("[data-inv-edit-foodtype] .ft-choice__option span");
+
+    await card.locator("[data-inv-edit]").click();
+    await form.waitFor({ state: "visible" });
+
+    // Exact Manage Menu options, with the saved value preselected.
+    assert.deepEqual(
+      (await options.allInnerTexts()).map((text) => text.trim()),
+      ["Veg", "Egg", "Non-Veg", "Both"],
+    );
+    assert.equal(await options.count(), 4);
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='veg']").isChecked(), true);
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='egg']").isChecked(), false);
+    const optionHeights = await options.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+    assert.ok(optionHeights.every((height) => height >= 44), `food-type targets: ${optionHeights.join(",")}`);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `food-type selector overflow: ${overflow}px`);
+    const shots = path.join(__dirname, "..", "..", "test-results", "vendor-inventory-ui");
+    fs.mkdirSync(shots, { recursive: true });
+    await page.screenshot({ path: path.join(shots, "inventory-foodtype-390.png"), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(shots, "inventory-foodtype-1280.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(120);
+
+    const waitSaved = async (foodType) => {
+      await page.waitForFunction(
+        ([id, expected]) => {
+          const cardEl = document.querySelector(`[data-inv-card][data-item-id="${id}"]`);
+          const editForm = cardEl?.querySelector("[data-inv-edit-form]");
+          const group = cardEl?.querySelector("[data-inv-edit-foodtype]");
+          return !!editForm?.hidden && group?.getAttribute("data-saved") === expected;
+        },
+        [String(trackedItem._id), foodType],
+      );
+    };
+
+    let savedType = "veg";
+    for (const nextType of ["egg", "non-veg", "both", "veg"]) {
+      if (await form.isHidden()) await card.locator("[data-inv-edit]").click();
+      assert.equal(
+        await card.locator(`[data-inv-edit-foodtype] input[value='${savedType}']`).isChecked(),
+        true,
+        `${savedType} was not preselected`,
+      );
+
+      await card.locator(`.ft-choice__option--${nextType} span`).click();
+      assert.equal(await card.locator(`[data-inv-edit-foodtype] input[value='${nextType}']`).isChecked(), true);
+      if (nextType === "egg") {
+        await card.locator("[data-inv-edit-price]").fill("42");
+        await card.locator("[data-inv-edit-desc]").fill("Classic");
+      }
+      await card.locator("[data-inv-save]").click();
+      await waitSaved(nextType);
+
+      const stored = await MenuItem.findById(trackedItem._id).lean();
+      assert.equal(stored.foodType, nextType);
+      assert.equal(stored.inventoryStock, 12, `${nextType} edit changed current stock`);
+      assert.equal(stored.defaultStock, 50, `${nextType} edit changed default stock`);
+      assert.equal(stored.prepTimeMinutes, 8, `${nextType} edit changed prep time`);
+      savedType = nextType;
+    }
+
+    // The other edit fields still saved alongside the food type.
+    const edited = await MenuItem.findById(trackedItem._id).lean();
+    assert.equal(edited.name, "Badam Milk");
+    assert.equal(edited.category, "Drinks");
+    assert.equal(edited.price, 42);
+    assert.equal(edited.description, "Classic");
+
+    // Reload preserves the final selection.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    card = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+    await card.locator("[data-inv-edit]").click();
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='veg']").isChecked(), true);
+    await card.locator("[data-inv-cancel]").click();
+
+    // Manage Menu reads the same persisted field and label.
+    await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    const menuBadge = page.locator(`[data-item-row][data-item-id="${trackedItem._id}"] [data-view-foodtype]`);
+    assert.equal(await menuBadge.getAttribute("data-value"), "veg");
+    assert.match((await menuBadge.innerText()).trim(), /^veg$/i);
+
+    // Student storefront filters follow the same value.
+    activeUser = student;
+    await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
+    await page.locator(".filter-btn[data-filter='veg']").click();
+    let names = await page.locator("#import-table tbody tr:not(.is-hidden)").allInnerTexts();
+    assert.ok(names.some((text) => /Badam Milk/.test(text)), "reclassified item missing from Veg");
+    await page.locator(".filter-btn[data-filter='egg']").click();
+    names = await page.locator("#import-table tbody tr:not(.is-hidden)").allInnerTexts();
+    assert.ok(!names.some((text) => /Badam Milk/.test(text)), "Veg item leaked into Egg");
+
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("default stock autosaves through a stepper and the full action row fits at 390px", async () => {
+  activeUser = vendor;
+  const shots = path.join(__dirname, "..", "..", "test-results", "vendor-inventory-ui");
+  fs.mkdirSync(shots, { recursive: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
+
+  try {
+    await page.goto(`${baseUrl}/vendor/inventory`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("[data-inv-card]");
+    const card = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+    const input = card.locator("[data-inv-default]");
+    const dec = card.locator("[data-inv-default-dec]");
+    const inc = card.locator("[data-inv-default-inc]");
+
+    const waitDefaultSaved = async (value) => {
+      await page.waitForFunction(
+        ([id, expected]) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`)?.getAttribute("data-saved-default") === expected,
+        [String(trackedItem._id), String(value)],
+      );
+    };
+
+    // Same stepper markup as current stock and prep time, with direct editing.
+    assert.equal(await card.locator(".inv-default__stepper").count(), 1);
+    assert.match(await card.locator(".inv-default__label").innerText(), /Default stock/);
+    assert.equal(await dec.count(), 1);
+    assert.equal(await inc.count(), 1);
+    assert.equal(await input.inputValue(), "50");
+
+    // +/- save one unit immediately, no Save button involved.
+    await dec.click();
+    await waitDefaultSaved(49);
+    assert.equal(await input.inputValue(), "49");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).defaultStock, 49);
+    await inc.click();
+    await waitDefaultSaved(50);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).defaultStock, 50);
+
+    // A delayed older reply must not clobber the newest click.
+    let delayed = false;
+    await page.route(`**/vendor/inventory/${trackedItem._id}`, async (route) => {
+      if (route.request().method() === "PATCH" && !delayed) {
+        delayed = true;
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+      await route.continue();
+    });
+    await inc.click();
+    await inc.click();
+    await inc.click();
+    await waitDefaultSaved(53);
+    assert.equal(await input.inputValue(), "53");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).defaultStock, 53);
+    await page.unroute(`**/vendor/inventory/${trackedItem._id}`);
+
+    // A blur without a change sends no duplicate request.
+    let duplicatePatches = 0;
+    const countPatch = (request) => {
+      if (request.method() === "PATCH" && request.url().includes(`/vendor/inventory/${trackedItem._id}`)) {
+        duplicatePatches += 1;
+      }
+    };
+    page.on("request", countPatch);
+    await input.focus();
+    await input.blur();
+    await page.waitForTimeout(450);
+    assert.equal(duplicatePatches, 0);
+    page.off("request", countPatch);
+
+    // Non-negative whole-number validation: invalid values never write.
+    await input.fill("-1");
+    await input.blur();
+    await page.waitForFunction(
+      (id) => /non-negative whole number/.test(
+        document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-feedback]`)?.textContent || "",
+      ),
+      String(trackedItem._id),
+    );
+    assert.equal(await input.getAttribute("aria-invalid"), "true");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).defaultStock, 53);
+
+    await input.fill("1.5");
+    await input.blur();
+    await page.waitForTimeout(200);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).defaultStock, 53);
+
+    // Zero is valid, decrement stops there, and typing persists across reload.
+    await input.fill("0");
+    await input.blur();
+    await waitDefaultSaved(0);
+    assert.equal(await dec.isDisabled(), true);
+    await inc.click();
+    await waitDefaultSaved(1);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.equal(
+      await page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"] [data-inv-default]`).inputValue(),
+      "1",
+    );
+
+    // At 390px the checkbox + label, current-stock stepper, edit and delete
+    // share one row, inside the card, with no overlap or clipping.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const row = await page.evaluate(() => {
+      const cardEl = document.querySelector("[data-inv-card]");
+      const pick = (selector) => {
+        const b = cardEl.querySelector(selector).getBoundingClientRect();
+        return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height };
+      };
+      const label = cardEl.querySelector(".inv-check");
+      const box = cardEl.querySelector(".inv-check__box").getBoundingClientRect();
+      return {
+        card: cardEl.getBoundingClientRect().toJSON(),
+        label: pick(".inv-check"),
+        labelFont: parseFloat(getComputedStyle(label).fontSize),
+        labelWhiteSpace: getComputedStyle(label).whiteSpace,
+        check: { width: box.width, height: box.height, top: box.top },
+        stepper: pick("[data-inv-stepper]"),
+        edit: pick("[data-inv-edit]"),
+        remove: pick("[data-inv-delete]"),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    assert.ok(row.overflow <= 1, `390px horizontal overflow: ${row.overflow}px`);
+    const groups = [row.label, row.stepper, row.edit, row.remove];
+    const centers = groups.map((r) => (r.top + r.bottom) / 2);
+    assert.ok(Math.max(...centers) - Math.min(...centers) <= 2, `controls not on one row: ${JSON.stringify(row)}`);
+    for (let index = 1; index < groups.length; index += 1) {
+      assert.ok(groups[index].left >= groups[index - 1].right - 0.5, `controls overlap at 390px: ${JSON.stringify(row)}`);
+    }
+    for (const group of groups) {
+      assert.ok(group.left >= row.card.left && group.right <= row.card.right, `control outside the card: ${JSON.stringify(row)}`);
+    }
+    assert.ok(row.labelFont >= 13 && row.labelFont <= 14, `label font ${row.labelFont}px`);
+    assert.equal(row.labelWhiteSpace, "nowrap");
+    assert.ok(row.check.width >= 18 && row.check.width <= 20, `checkbox ${row.check.width}px`);
+    assert.ok(row.stepper.width >= 100 && row.stepper.width <= 108, `stepper ${row.stepper.width}px`);
+    assert.ok(row.edit.width >= 36 && row.edit.width <= 38, `edit ${row.edit.width}px`);
+    assert.ok(row.remove.width >= 36 && row.remove.width <= 38, `delete ${row.remove.width}px`);
+    assert.ok(row.edit.height >= 44 && row.remove.height >= 44, "action touch targets");
+
+    // Every supported width stays inside the viewport; narrower cards may wrap
+    // the action buttons, but never overflow or clip.
+    for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(120);
+      const metrics = await page.evaluate(() => {
+        const cardEl = document.querySelector("[data-inv-card]");
+        const cardRect = cardEl.getBoundingClientRect();
+        const rects = [
+          ".inv-check",
+          "[data-inv-stepper]",
+          "[data-inv-edit]",
+          "[data-inv-delete]",
+        ].map((selector) => {
+          const b = cardEl.querySelector(selector).getBoundingClientRect();
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+        });
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          cardLeft: cardRect.left,
+          cardRight: cardRect.right,
+          rects,
+        };
+      });
+      assert.ok(metrics.overflow <= 1, `${width}px horizontal overflow: ${metrics.overflow}px`);
+      for (const rect of metrics.rects) {
+        assert.ok(rect.left >= metrics.cardLeft && rect.right <= metrics.cardRight, `${width}px control outside the card`);
+      }
+    }
+
+    for (const [width, height] of [[320, 720], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(120);
+      await page.screenshot({ path: path.join(shots, `inventory-default-${width}.png`), fullPage: true });
+    }
+
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("compact inventory card autosaves prep time through a stepper and never overflows from 320px to 1440px", async () => {
+  activeUser = vendor;
+  const shots = path.join(__dirname, "..", "..", "test-results", "vendor-inventory-ui");
+  fs.mkdirSync(shots, { recursive: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
+
+  try {
+    await page.goto(`${baseUrl}/vendor/inventory`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("[data-inv-card]");
+    const card = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+
+    // Compact stepper, no Save button: clock + label, − value +, “min”.
+    assert.equal(await card.locator("[data-inv-prep-save]").count(), 0);
+    assert.equal(await card.locator("[data-inv-prep-dec]").count(), 1);
+    assert.equal(await card.locator("[data-inv-prep-inc]").count(), 1);
+    assert.equal((await card.locator(".inv-prep__unit").innerText()).trim(), "min");
+    assert.match(await card.locator(".inv-prep__label").innerText(), /Prep time/);
+    assert.equal(await card.locator(".inv-prep__label svg").count(), 1);
+    assert.match(await card.locator(".inv-default").innerText(), /Default stock/);
+    assert.equal(await card.locator(".inv-card__bottom [data-inv-edit]").count(), 1);
+    assert.equal(await card.locator(".inv-card__bottom [data-inv-delete]").count(), 1);
+    assert.equal(await card.locator(".inv-card__top [data-inv-availability]").count(), 1);
+    assert.equal(await card.locator("[data-overflow-toggle]").count(), 1);
+
+    const waitPrepSaved = async (value) => {
+      await page.waitForFunction(
+        ([id, expected]) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`)?.getAttribute("data-saved-prep") === expected,
+        [String(trackedItem._id), String(value)],
+      );
+    };
+
+    // +/- autosave, one minute at a time, no Save interaction.
+    const prep = card.locator("[data-inv-prep]");
+    const prepInc = card.locator("[data-inv-prep-inc]");
+    const prepDec = card.locator("[data-inv-prep-dec]");
+    assert.equal(await prep.inputValue(), "8");
+    await prepInc.click();
+    await waitPrepSaved(9);
+    assert.equal(await prep.inputValue(), "9");
+    await prepInc.click();
+    await waitPrepSaved(10);
+    await prepDec.click();
+    await waitPrepSaved(9);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 9);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.equal(
+      await page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"] [data-inv-prep]`).inputValue(),
+      "9",
+    );
+
+    const refreshedCard = page.locator(`[data-inv-card][data-item-id="${trackedItem._id}"]`);
+
+    // Rapid consecutive clicks must end on the newest value, not an older reply.
+    const rapidInc = refreshedCard.locator("[data-inv-prep-inc]");
+    for (let index = 0; index < 5; index += 1) await rapidInc.click();
+    await waitPrepSaved(14);
+    assert.equal(await refreshedCard.locator("[data-inv-prep]").inputValue(), "14");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 14);
+
+    // Minimum is enforced by the decrement button and by validation.
+    const refreshedPrep = refreshedCard.locator("[data-inv-prep]");
+    await refreshedPrep.fill("1");
+    await refreshedPrep.blur();
+    await waitPrepSaved(1);
+    assert.equal(await refreshedCard.locator("[data-inv-prep-dec]").isDisabled(), true);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 1);
+
+    // Three-dot menu follows the Manage Menu pattern.
+    await refreshedCard.locator("[data-overflow-toggle]").click();
+    const menu = refreshedCard.locator("[data-overflow-menu]");
+    assert.equal(await menu.isVisible(), true);
+    assert.match(await menu.innerText(), /View on storefront/);
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.isVisible(), false);
+
+    // Layout across every required width: no horizontal overflow, controls
+    // inside the viewport, and 44px mobile targets.
+    for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(120);
+      const metrics = await page.evaluate(() => {
+        const cardEl = document.querySelector("[data-inv-card]");
+        const rect = (selector) => {
+          const el = cardEl.querySelector(selector);
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return {
+            width: Math.round(b.width),
+            height: Math.round(b.height),
+            right: Math.round(b.right),
+          };
+        };
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          name: rect("[data-inv-name]"),
+          prepStep: rect("[data-inv-prep-inc]"),
+          prepStepper: rect(".inv-prep__stepper"),
+          stepper: rect("[data-inv-stepper]"),
+          actions: rect(".inv-card__item-actions"),
+        };
+      });
+      assert.ok(metrics.overflow <= 1, `${width}px horizontal overflow: ${metrics.overflow}px`);
+      assert.ok(metrics.name.width >= 60, `${width}px product name too narrow: ${metrics.name.width}px`);
+      for (const key of ["prepStepper", "stepper", "actions"]) {
+        assert.ok(metrics[key].right <= width, `${width}px ${key} exceeds the viewport`);
+      }
+      if (width <= 640) {
+        assert.ok(metrics.prepStep.height >= 44, `${width}px prep step target ${metrics.prepStep.height}px`);
+        assert.ok(metrics.prepStepper.height >= 44, `${width}px prep stepper ${metrics.prepStepper.height}px`);
+        assert.ok(metrics.stepper.height >= 44, `${width}px stepper ${metrics.stepper.height}px`);
+        assert.ok(metrics.actions.height >= 44, `${width}px action target ${metrics.actions.height}px`);
+      }
+    }
+
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(shots, "inventory-320.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(shots, "inventory-390.png"), fullPage: true });
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(shots, "inventory-768.png"), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(shots, "inventory-1440.png"), fullPage: true });
+
+    // Values outside the backend range are rejected client-side with no write.
+    await refreshedCard.locator("[data-inv-prep]").fill("0");
+    await refreshedCard.locator("[data-inv-prep]").blur();
+    await page.waitForFunction(
+      (id) => {
+        const el = document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-prep-feedback]`);
+        return el && /between 1 and 240/.test(el.textContent);
+      },
+      String(trackedItem._id),
+    );
+    assert.equal(await refreshedCard.locator("[data-inv-prep]").getAttribute("aria-invalid"), "true");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 1);
+
+    // Track Inventory still switches between tracked stock and unlimited mode.
+    const unlimitedCard = page.locator(`[data-inv-card][data-item-id="${untrackedItem._id}"]`);
+    assert.equal(await unlimitedCard.locator("[data-inv-stock]").isDisabled(), true);
+    await unlimitedCard.locator("[data-inv-enabled]").check();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`).getAttribute("data-stock-state") === "out",
+      String(untrackedItem._id),
+    );
+    assert.equal((await MenuItem.findById(untrackedItem._id).lean()).inventoryEnabled, true);
+    await unlimitedCard.locator("[data-inv-enabled]").uncheck();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"]`).getAttribute("data-stock-state") === "untracked",
+      String(untrackedItem._id),
+    );
+    assert.equal((await MenuItem.findById(untrackedItem._id).lean()).inventoryEnabled, false);
+
+    // Availability pill still toggles the manual flag without touching stock.
+    const availability = refreshedCard.locator("[data-inv-availability]");
+    await availability.click();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("aria-pressed") === "false",
+      String(trackedItem._id),
+    );
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).manualAvailable, false);
+    await availability.click();
+    await page.waitForFunction(
+      (id) => document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-availability]`).getAttribute("aria-pressed") === "true",
+      String(trackedItem._id),
+    );
+    assert.equal(await refreshedCard.locator("[data-inv-stock]").inputValue(), "12");
+
+    // A failed autosave keeps the typed value, shows the error and can retry.
+    await refreshedCard.locator("[data-inv-prep]").fill("1");
+    await refreshedCard.locator("[data-inv-prep]").blur();
+    let failedPatch = false;
+    await page.route(`**/vendor/inventory/${trackedItem._id}`, async (route) => {
+      if (route.request().method() === "PATCH" && !failedPatch) {
+        failedPatch = true;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "Could not update inventory." }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    await refreshedCard.locator("[data-inv-prep-inc]").click();
+    await page.waitForFunction(
+      (id) => /Could not update inventory/.test(
+        document.querySelector(`[data-inv-card][data-item-id="${id}"] [data-inv-prep-feedback]`)?.textContent || "",
+      ),
+      String(trackedItem._id),
+    );
+    assert.equal(await refreshedCard.locator("[data-inv-prep]").inputValue(), "2");
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 1);
+
+    await refreshedCard.locator("[data-inv-prep-inc]").click();
+    await waitPrepSaved(3);
+    assert.equal((await MenuItem.findById(trackedItem._id).lean()).prepTimeMinutes, 3);
+    await page.unroute(`**/vendor/inventory/${trackedItem._id}`);
 
     assert.deepEqual(pageErrors, []);
   } finally {

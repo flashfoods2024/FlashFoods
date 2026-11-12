@@ -1,14 +1,14 @@
 # Testing
 
-> Verified 2026-11-07 (`5b220db` plus the uncommitted auth and prep-time changes).
-> Commands below are the literal `package.json` scripts. Never claim a suite passed
-> without running it.
+> Verified 2026-11-13 (`d92ce4f` plus the uncommitted auth, inventory, menu-sort and
+> regression-remediation changes). Commands below are the literal `package.json` scripts.
+> Never claim a suite passed without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (42 files, 560 tests in the latest run: 550 pass, 10 pre-existing browser failures — see §9; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (45 files, 599 tests in the latest run: 599 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -73,7 +73,8 @@ its own fixtures. New E2E work must follow it.
 | Invoices | render, numbering, immutability, fallback |
 | Auth/authorization | role blocks + cross-owner access |
 | Google auth / registration OTP | token verification (audience, issuer, expiry, verified email, malformed token), login linking/conflict/vendor refusal, OTP hash/expiry/replay/attempts/cooldown/concurrency, session rotation, password + reset regression (`google-auth.test.js`) |
-| Views/CSS | desktop unchanged (min-width 768) when mobile UI changes |
+| Views/CSS | desktop unchanged (min-width 768) when mobile UI changes; order search/filter hidden-state, 44px contact targets, 320px overflow and restored card/toolbar computed styles (`vendor-completed-orders.test.js`, `student-vendor-contact.test.js`) |
+| Student menu live ordering | availability-first + pre-partition alphabetical order after enable/disable/restock and refresh (`menu-availability-sort.test.js`) |
 
 ## 6. Destructive / blocked surfaces
 

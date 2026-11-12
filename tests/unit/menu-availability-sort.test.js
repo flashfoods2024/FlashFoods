@@ -267,6 +267,97 @@ test("search and category filters keep availability priority in the rendered DOM
   }
 });
 
+test("a restocked middle item returns to its alphabetical place and refresh agrees", async () => {
+  const page = await browser.newPage();
+  const rowNames = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr")).map((row) =>
+        row.getAttribute("data-name"),
+      ),
+    );
+
+  try {
+    await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
+
+    assert.deepEqual(await rowNames(), [
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "badam milk",
+      "cold coffee",
+      "egg roll",
+      "veg puff",
+    ]);
+
+    // Badam Milk is alphabetically first but starts unavailable. Restocking it
+    // live must put it before the available rows, not after them.
+    await page.evaluate(() => {
+      const row = document.querySelector('#import-table tbody tr[data-name="badam milk"]');
+      row.setAttribute("data-available", "true");
+      window.__menuTable.sortByAvailability();
+    });
+    assert.deepEqual(await rowNames(), [
+      "badam milk",
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "cold coffee",
+      "egg roll",
+      "veg puff",
+    ]);
+
+    await page.evaluate(() => {
+      const row = document.querySelector('#import-table tbody tr[data-name="badam milk"]');
+      row.setAttribute("data-available", "false");
+      window.__menuTable.sortByAvailability();
+    });
+    assert.deepEqual(await rowNames(), [
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "badam milk",
+      "cold coffee",
+      "egg roll",
+      "veg puff",
+    ]);
+
+    // A second middle-of-the-alphabet item proves the fix is not specific to
+    // the first fixture row or its original data-index.
+    await page.evaluate(() => {
+      const row = document.querySelector('#import-table tbody tr[data-name="egg roll"]');
+      row.setAttribute("data-available", "true");
+      window.__menuTable.sortByAvailability();
+    });
+    assert.deepEqual(await rowNames(), [
+      "egg roll",
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "badam milk",
+      "cold coffee",
+      "veg puff",
+    ]);
+
+    // The server render uses the same pre-partition order after a real restock.
+    await MenuItem.updateOne(
+      { shop: shop._id, name: "Badam Milk" },
+      { $set: { manualAvailable: true, available: true } },
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.deepEqual(await rowNames(), [
+      "badam milk",
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "cold coffee",
+      "egg roll",
+      "veg puff",
+    ]);
+  } finally {
+    await page.close();
+  }
+});
+
 test("a live availability update reorders the row without duplicating or dropping it", async () => {
   const page = await browser.newPage();
   try {
@@ -294,15 +385,15 @@ test("a live availability update reorders the row without duplicating or droppin
       ),
     }));
     assert.equal(afterUnavailable.count, before.count, "no row duplicated or dropped");
-    // French Fries was the first menu item (data-index 0), so it leads the
-    // unavailable group instead of jumping to the end.
+    // French Fries returns to its pre-partition alphabetical place among the
+    // unavailable rows (after Egg Roll), not to the front of that group.
     assert.deepEqual(afterUnavailable.order, [
       "paneer roll",
       "veg sandwich",
-      "french fries",
       "badam milk",
       "cold coffee",
       "egg roll",
+      "french fries",
       "veg puff",
     ]);
 

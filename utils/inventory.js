@@ -856,7 +856,7 @@ export async function cancelPendingPaymentOrder({ orderId, shopId } = {}) {
 
   const cancelled = await Order.findOneAndUpdate(
     { _id: normalizedOrderId, shop: normalizedShopId, status: "pending_payment" },
-    { $set: { status: "cancelled", paymentNote: "payment_initiation_failed" } },
+    { $set: { status: "cancelled", paymentNote: "payment_initiation_failed", cancellationActor: "system" } },
     { new: true },
   );
   if (!cancelled) return { ok: false, reason: "conflict" };
@@ -888,7 +888,7 @@ export async function expireStalePendingPaymentOrders({
   for (const order of stale) {
     const cancelled = await Order.findOneAndUpdate(
       { _id: order._id, shop: order.shop, status: "pending_payment" },
-      { $set: { status: "cancelled", paymentNote: "payment_expired" } },
+      { $set: { status: "cancelled", paymentNote: "payment_expired", cancellationActor: "system" } },
       { new: true },
     );
     if (!cancelled) continue;

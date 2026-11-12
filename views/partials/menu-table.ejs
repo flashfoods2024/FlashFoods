@@ -672,6 +672,7 @@ categories.sort();
     <% items.forEach(function(item, i) { %>
     <tr
       data-index="<%= i %>"
+      data-menu-order="<%= item.menuOrder != null ? item.menuOrder : i %>"
       data-name="<%= (item.name||'').toLowerCase() %>"
       data-category="<%= (item.category||'').toLowerCase() %>"
       data-foodtype="<%= item.foodType %>"

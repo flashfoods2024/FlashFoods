@@ -803,6 +803,7 @@ ordersRouter.post("/easebuzz/callback", requireDb, async (req, res) => {
               status: "cancelled",
               paymentNote: payload.easepayid || payload.status || "easebuzz",
               transactionId: payload.easepayid || "",
+              cancellationActor: "vendor",
             },
           },
           { new: true },
@@ -1134,6 +1135,7 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
           $set: {
             status: "cancelled",
             paymentNote: `phonepe_${state.toLowerCase()}`,
+            cancellationActor: "vendor",
           },
         },
         { new: true },

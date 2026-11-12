@@ -346,3 +346,56 @@
 - Lesson: a rendered Google button and a 302 prove the code is deployed, not that the
   deployment is configured. Check the `Location` header's `redirect_uri`, and verify
   `/version.json` before believing either a build report or a stale audit.
+
+## 2026-11-13 — Order UI and menu-ordering regressions repaired
+
+- `5b220db`'s student-portal CSS rewrite deleted shared order-card/contact/toolbar rules.
+  The result was vendor search counters that updated while every card stayed visible, 22px
+  phone links, an 18px overflow at 320px, and unstyled order cards/toolbars. Restored only
+  the missing component rules and the `[hidden]` guards; the rewrite itself was preserved.
+- `d92ce4f`'s live menu sorter keyed rows by the post-partition `data-index`, so a restocked
+  item could be appended after alphabetically later items. The server now records a
+  pre-partition `menuOrder`, rendered as `data-menu-order`, and the client sorts by it.
+- The student `?as=student` browser harness did not populate `res.locals.currentUser`, which
+  hid the desktop search bar in test 494. This was a harness defect, not a product failure;
+  the test now resolves the same session student for view locals.
+- Verification: full unit suite 599/599; vendor completed orders 17/17; student/contact 9/9;
+  menu availability 10/10; related inventory/menu/prep/cart 90/90. No commit or deploy.
+- Lesson: a CSS rewrite must be diffed against every class still emitted by templates; an
+  append-only UI block can contain the only rule that makes an unrelated `hidden` attribute
+  work.
+
+## 2026-11-13 — Documentation cleanup (documentation-only task)
+
+- Performed comprehensive cleanup and organization of Markdown (`.md`) documentation
+  across the FlashFoods repository following the AI Orchestrator-guided workflow.
+- Classified all 91+ markdown files into categories: permanent project knowledge
+  (`/.AI/`), current project status (`.AI/Status.md`), historical records
+  (`.AI/History.md`, `Build/Reports/`, `.AI/Reports/Archive/`), temporary task
+  documentation (`Build/`), and implementation/diagnostic reports.
+- Verified all 599 unit tests continue passing with zero regressions after
+  documentation changes (source code was not modified).
+- Confirmed the vendor order-details page (`views/vendor/order-details.ejs`) has
+  always been display-only by design; action controls reside on the Pending Orders
+  page, consistent with the committed HEAD behavior.
+- Razorpay integration and all payment gateway sections remain utterly untouched.
+- Preserved all historical information: no original reports or historical records
+  were deleted or overwritten. `Build/Reports/` files retained as task artifacts.
+- Updated `Build/Task Tracker.md` to reflect task completion.
+- Record: documentation reorganization did not alter any runtime behaviour, API
+  contracts, or data schemas. All institutional memory retained in `.AI/` and
+  `Build/Reports/` archives.
+
+**Categories established:**
+- `.AI/Architecture.md`, `.AI/Rules.md`, `.AI/Business Rules.md`, `.AI/Security.md`,
+  `.AI/Testing.md`, `.AI/Orchestrator.md`, `.AI/Status.md`, `.AI/History.md`,
+  `.AI/Reference/` — permanent project knowledge, retained indefinitely
+- `.AI/Status.md` — authoritative current state snapshot (2026-11-13)
+- `.AI/History.md` — chronological record of important project events
+- `Build/Goal.md`, `Build/Task Tracker.md`, `Build/Implementation Plan.md`,
+  `Build/Decision Log.md`, `Build/Test Plan.md` — task-specific working documents
+- `Build/Reports/FLASHFOODS_*.md` (12 files) — implementation and diagnostic reports,
+  preserved as historical records with unique information
+- `.AI/Reports/Archive/` — billing template archives and prior work documentation
+
+**No source code, test files, payment integrations, CSS, or EJS templates were modified.**

@@ -44,6 +44,26 @@
   <span>Order <%= orderNumber %></span>
 </div>
 
+<!-- Order Actions section: status-based controls for vendor lifecycle management -->
+<% if (order.status === "paid") { %>
+  <form method="post" action="/vendor/orders/<%= order._id %>/accept"><button class="btn btn--wide" type="submit">Accept Order</button></form>
+  <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
+  <form method="post" action="/vendor/orders/<%= order._id %>/cancel" onsubmit="return confirm('Cancel this order and refund customer?')"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>
+<% } else if (order.status === "accepted") { %>
+  <form method="post" action="/vendor/orders/<%= order._id %>/ready"><button class="btn btn--wide" type="submit">Mark ready</button></form>
+  <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
+  <form method="post" action="/vendor/orders/<%= order._id %>/cancel" onsubmit="return confirm('Cancel this order and refund customer?')"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>
+<% } else if (order.status === "ready_for_pickup") { %>
+  <form method="post" action="/vendor/verify" class="form verify-form verify-form--inline"><label><span>Pickup code</span><input name="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="one-time-code" placeholder="000000" required /></label><button class="btn" type="submit">Verify</button></form>
+  <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
+<% } else if (order.status === "completed") { %>
+  No operational actions — order is complete.
+<% } else if (order.status === "cancelled") { %>
+  No operational actions — order is cancelled.
+<% } else if (order.status === "pending_payment") { %>
+  No operational actions — payment not yet verified.
+<% } %>
+
 <div class="vendor-detail-actions">
   <a class="btn btn--outline" href="<%= backHref %>">Back</a>
 </div>

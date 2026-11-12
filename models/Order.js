@@ -178,6 +178,7 @@ const orderSchema = new mongoose.Schema(
     refundAmount: { type: Number },
     adjustedAt: { type: Date },
     adjustedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    cancellationActor: { type: String, default: null },
     adjustmentReason: {
       type: String,
       enum: ["Out of Stock", "Preparation Issue", "Ingredient Unavailable", "Kitchen Issue", "Other"],

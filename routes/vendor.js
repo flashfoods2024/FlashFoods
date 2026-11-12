@@ -1387,7 +1387,10 @@ vendorRouter.get(
   async (req, res) => {
     const orders = await Order.find({
       shop: req.vendorShopId,
-      status: { $in: ["completed", "cancelled"] },
+      $or: [
+        { status: "completed" },
+        { status: "cancelled", cancellationActor: "vendor" },
+      ],
     })
       .sort({ createdAt: -1 })
       // Intentionally no hard cap: the page filters client-side, so the complete
@@ -1406,7 +1409,7 @@ vendorRouter.get(
     const counts = {
       total: orders.length,
       completed: orders.filter((o) => o.status === "completed").length,
-      cancelled: orders.filter((o) => o.status === "cancelled").length,
+      cancelled: orders.filter((o) => o.status === "cancelled" && o.cancellationActor === "vendor").length,
     };
 
     return res.render("vendor/completed-orders", {

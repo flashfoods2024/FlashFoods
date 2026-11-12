@@ -110,9 +110,10 @@
   };
 
   // Stable availability grouping for live menu updates. The secondary key is
-  // the server-rendered `data-index` (the menu's existing order), not the
-  // current DOM position: a row that flips unavailable and back returns to its
-  // original place instead of drifting. Re-appending existing <tr> nodes cannot
+  // the pre-partition `data-menu-order`, not `data-index` (which is assigned
+  // after the first availability sort) or the current DOM position. A row that
+  // flips unavailable and back therefore returns to its original alphabetical
+  // place instead of drifting. Re-appending existing <tr> nodes cannot
   // duplicate or drop a row. Vendor/import tables have no [data-available]
   // rows, so they are left exactly as they are.
   window.__menuTable.sortByAvailability = function() {
@@ -124,11 +125,15 @@
     });
     if (!hasAvailabilityRows) return;
 
+    function menuOrder(row) {
+      var order = parseInt(row.getAttribute('data-menu-order'), 10);
+      if (!isNaN(order)) return order;
+      var index = parseInt(row.getAttribute('data-index'), 10);
+      return isNaN(index) ? 0 : index;
+    }
+
     rows.sort(function(a, b) {
-      var ai = parseInt(a.getAttribute('data-index'), 10);
-      var bi = parseInt(b.getAttribute('data-index'), 10);
-      if (isNaN(ai) || isNaN(bi)) return 0;
-      return ai - bi;
+      return menuOrder(a) - menuOrder(b);
     });
 
     var available = rows.filter(function(row) {

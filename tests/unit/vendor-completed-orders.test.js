@@ -162,6 +162,7 @@ async function makeOrder({
   pickupOtp = "846221",
   items,
   total = 90,
+  cancellationActor,
 } = {}) {
   return Order.create({
     customer: customer._id,
@@ -173,6 +174,7 @@ async function makeOrder({
     total,
     pickupOtp,
     status,
+    cancellationActor: cancellationActor || (status === "cancelled" ? "vendor" : undefined),
     collectedAt: status === "completed" ? new Date() : null,
   });
 }
@@ -558,6 +560,52 @@ test("search only exposes the authenticated vendor's own shop orders", async () 
     await page.close();
   }
 });
+// --- Restored presentation ------------------------------------------------
+
+test("completed-order toolbar, grid and card styles are applied", async () => {
+  await makeOrder();
+  const page = await browser.newPage();
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${baseUrl}/vendor/orders/completed?as=va`, {
+      waitUntil: "domcontentloaded",
+    });
+    const styles = await page.evaluate(() => {
+      const read = (selector) => getComputedStyle(document.querySelector(selector));
+      const phone = document.querySelector(".vendor-order-card__student-phone").getBoundingClientRect();
+      return {
+        toolbar: read(".inv-toolbar").display,
+        filterRadius: read(".inv-filter").borderRadius,
+        grid: read(".vendor-order-grid").display,
+        gridGap: read(".vendor-order-grid").gap,
+        card: read(".vendor-order-card").display,
+        otpSize: read(".vendor-order-card__otp").fontSize,
+        studentNameSize: read(".vendor-order-card__student-name").fontSize,
+        itemWrap: read(".vendor-order-card__item-name").overflowWrap,
+        phoneDisplay: read(".vendor-order-card__student-phone").display,
+        phoneHeight: Math.round(phone.height),
+      };
+    });
+
+    assert.equal(styles.toolbar, "flex");
+    assert.equal(styles.filterRadius, "999px");
+    assert.equal(styles.grid, "grid");
+    assert.equal(styles.gridGap, "16px");
+    assert.equal(styles.card, "grid");
+    // The existing `.vendor-order-card h2` rule intentionally wins over the
+    // component's 26px declaration (same as before 5b220db).
+    assert.equal(styles.otpSize, "20px");
+    assert.equal(styles.studentNameSize, "16px");
+    assert.equal(styles.itemWrap, "anywhere");
+    // It is a flex item inside `.vendor-order-card__student`, so the browser
+    // blockifies inline-flex to flex; the 44px height remains the contract.
+    assert.equal(styles.phoneDisplay, "flex");
+    assert.ok(styles.phoneHeight >= 44, `phone target is ${styles.phoneHeight}px`);
+  } finally {
+    await page.close();
+  }
+});
+
 // --- Responsive ------------------------------------------------------------
 
 test("cards fit mobile widths and still open the order detail page", async () => {
@@ -586,7 +634,7 @@ test("cards fit mobile widths and still open the order detail page", async () =>
       "/vendor/orders/completed?as=va",
       `/vendor/orders/${order._id}?as=va`,
     ]) {
-      for (const width of [320, 360, 375, 390, 414, 1280]) {
+      for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${baseUrl}${url}`, { waitUntil: "domcontentloaded" });
         const overflow = await page.evaluate(

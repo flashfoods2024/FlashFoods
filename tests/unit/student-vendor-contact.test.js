@@ -104,14 +104,18 @@ before(async () => {
   });
 
   app.use((req, res, next) => {
+    // Browser requests authenticate with ?as=student but do not share the
+    // fetch helper's activeUser. Resolve the same student for view locals so
+    // the header applies the real student shell class.
+    const viewUser = req.query.as === "student" && student ? student : activeUser;
     res.locals.currentPath = req.path;
-    res.locals.currentUser = activeUser
+    res.locals.currentUser = viewUser
       ? {
-          id: activeUser._id,
-          role: activeUser.role,
-          name: activeUser.name,
-          phone: activeUser.phone || "",
-          createdAt: activeUser.createdAt,
+          id: viewUser._id,
+          role: viewUser.role,
+          name: viewUser.name,
+          phone: viewUser.phone || "",
+          createdAt: viewUser.createdAt,
         }
       : null;
     res.locals.vendorShop = null;
@@ -314,7 +318,7 @@ test("mobile widths do not overflow and the number is a 44px touch target", asyn
 
   const page = await browser.newPage();
   try {    for (const url of ["/orders?as=student", `/orders/${detailOrder._id}?as=student`]) {
-      for (const width of [320, 360, 375, 390, 414, 1280]) {
+      for (const width of [320, 360, 375, 390, 414, 430, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(`${baseUrl}${url}`, { waitUntil: "domcontentloaded" });
         const overflow = await page.evaluate(
@@ -340,6 +344,42 @@ test("mobile widths do not overflow and the number is a 44px touch target", asyn
   }
 });
 
+
+// --- Restored presentation ------------------------------------------------
+
+test("student order cards, contact and search keep their restored styles", async () => {
+  await makeOrder(shopA);
+  const page = await browser.newPage();
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${baseUrl}/orders?as=student`, { waitUntil: "domcontentloaded" });
+    const styles = await page.evaluate(() => {
+      const read = (selector) => getComputedStyle(document.querySelector(selector));
+      const phone = document.querySelector(".vendor-contact__phone").getBoundingClientRect();
+      return {
+        search: read(".canteen-search--orders").display,
+        card: read(".student-order-card").display,
+        head: read(".student-order-card__head").display,
+        items: read(".student-order-card__items").display,
+        emptyAlign: read(".orders-search-empty").textAlign,
+        contactBackground: read(".vendor-contact").backgroundColor,
+        phoneDisplay: read(".vendor-contact__phone").display,
+        phoneHeight: Math.round(phone.height),
+      };
+    });
+
+    assert.equal(styles.search, "flex");
+    assert.equal(styles.card, "grid");
+    assert.equal(styles.head, "flex");
+    assert.equal(styles.items, "grid");
+    assert.equal(styles.emptyAlign, "center");
+    assert.equal(styles.contactBackground, "rgb(255, 250, 243)");
+    assert.equal(styles.phoneDisplay, "inline-flex");
+    assert.ok(styles.phoneHeight >= 44, `contact target is ${styles.phoneHeight}px`);
+  } finally {
+    await page.close();
+  }
+});
 
 // --- Orders search ---------------------------------------------------------
 

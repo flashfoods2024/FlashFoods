@@ -21,6 +21,7 @@ import {
   validateResetTime,
 } from "../utils/inventory-reset.js";
 import { createMenuItemFromForm } from "../utils/menu-item-create.js";
+import { FOOD_TYPE_OPTIONS } from "../utils/food-type.js";
 
 export const vendorInventoryRouter = express.Router();
 
@@ -95,6 +96,7 @@ vendorInventoryRouter.get("/vendor/inventory", ...inventoryGuards, async (req, r
     inventoryApiUrl: INVENTORY_PAGE,
     menuApiUrl: "/vendor/menu",
     toggleApiUrl: "/menu",
+    foodTypeOptions: FOOD_TYPE_OPTIONS,
   });
 });
 

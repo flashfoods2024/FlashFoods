@@ -1,14 +1,14 @@
 # Status — Current State
 
-> Snapshot: **2026-11-10**. Revision `ea01b19` (Google authentication + item prep/descriptions)
-> plus the uncommitted production OAuth redirect-origin guard described in §3 and §7. Status
-> answers "what is true now". History answers "what happened and why".
+> Snapshot: **2026-11-13**. Revision `d92ce4f` (manual signup + student availability sorting)
+> plus the uncommitted inventory, auth, menu-sort and regression-remediation work described
+> in §3 and §7. Status answers "what is true now". History answers "what happened and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (42 files, 560 tests at the latest run; 550 pass, 10 pre-existing
-  browser failures in two vendor suites — `.AI/Testing.md` §9). E2E: four Playwright configs.
+- Unit suite: `npm test` (45 files, 599 tests at the latest run: **599 pass, 0 fail**;
+  in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
 
@@ -39,7 +39,7 @@
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working | billing suites |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
-| Graphify knowledge graph | updated 2026-11-07 after the auth + prep-time/description work | `graphify-out/graph.json` |
+| Graphify knowledge graph | updated 2026-11-13 after the regression remediation (1,702 nodes, 4,400 edges, 104 communities; EJS remains AST-less) | `graphify-out/graph.json` |
 
 ## 3. Working tree
 
@@ -66,12 +66,32 @@
   configured callback is not HTTPS on the `APP_URL` origin, logging the reason and flashing the
   existing "not configured" message. Development keeps the localhost callback. `.env.example`
   documents both callbacks; `tests/unit/google-auth.test.js` gains four tests (43/43 pass).
+- **Uncommitted (2026-11-13):** vendor inventory card redesign. `views/partials/inventory-manager.ejs`
+  now renders the Manage Menu-style compact card (64px thumbnail, name, availability pill,
+  price/category/stock badge, description, three-dot storefront menu) with a
+  `Prep time [clock] [−] N [+] min` stepper beside a `Default stock [−] N [+]` stepper, then
+  the Track Inventory checkbox + stock stepper and edit/delete icon actions on one 390px row
+  (38×44 action buttons, 13px label, 20px mobile page gutter, wrap below 380px). Both steppers
+  autosave (300 ms typing debounce, immediate on buttons/blur) through the existing PATCH,
+  with no Save buttons; newest-value tracking prevents stale responses, duplicate sends are
+  suppressed, and failed saves keep the typed value for retry. Edit Product now also reuses
+  Manage Menu's four-option `foodType` pill selector and the same `PATCH /vendor/menu/:id`
+  multipart field; legacy `unknown` items stay unselected. The existing
+  `PATCH /vendor/inventory/:id` field updates, daily reset, availability toggle, search,
+  filters, add, edit and delete are unchanged; no route, model, schema or dependency changed.
+  `tests/unit/vendor-inventory.test.js` gains four tests (22/22 pass) covering prep and
+  default-stock steppers, rapid clicks/stale replies, validation, failed-save retry,
+  overflow menu, track toggle, availability, the 390px single-row measurement, nine
+  320–1440px widths, and food-type rendering/saves through Inventory, Manage Menu and the
+  student filter. Reports: `Build/Reports/FLASHFOODS_INVENTORY_STEPPER_LAYOUT_REFINEMENT_REPORT.md`
+  and `Build/Reports/FLASHFOODS_INVENTORY_EDIT_FOOD_TYPE_REPORT.md`.
 - **Uncommitted (2026-11-13):** student menu availability ordering. New
   `utils/menu-sort.js` stable-partitions decorated items with `isMenuItemOrderable`;
-  `routes/shops.js` applies it after the existing name sort; `public/js/menu-table.js`
-  re-applies the same grouping (secondary key `data-index`) on live updates, called from
-  `views/shops/menu.ejs`. New `tests/unit/menu-availability-sort.test.js` (9 tests,
-  including browser search/category/reorder). No vendor, admin, cart, order or schema
+  `routes/shops.js` assigns a pre-partition `menuOrder`; `views/partials/menu-table.ejs`
+  renders it as `data-menu-order`; `public/js/menu-table.js` re-applies the same grouping
+  using that stable key on live updates, called from `views/shops/menu.ejs`. New
+  `tests/unit/menu-availability-sort.test.js` (10 tests, including restock/disable of two
+  middle-of-the-alphabet items and refresh parity). No vendor, admin, cart, order or schema
   change.
 - **Uncommitted (2026-11-13):** manual email/password student registration added beside
   Google. `models/OtpChallenge.js` gains a second purpose plus conditional
@@ -133,9 +153,6 @@
     pins the parity so the two entry points cannot drift. Still unverified: the consent leg in
     this environment, `GOOGLE_CLIENT_SECRET`/`OTP_SECRET`/`RESEND_API_KEY` on Render, and OTP
     delivery (all exercised only by the operator's live registration, not by this repo).
-14. Ten browser checks in `student-vendor-contact.test.js` (2) and
-    `vendor-completed-orders.test.js` (8) fail at `5b220db` **without** the auth change;
-    see `.AI/Testing.md` §9. Not caused by the authentication work.
 
 ## 6. Priorities
 
@@ -216,4 +233,11 @@
   current output contains no parameter that could produce the mismatch. Added the parity test
   “login and register emit the same Google authorization request”: `tests/unit/google-auth.test.js`
   44/44.
+- **Regression remediation (2026-11-13):** R1–R5 fixed and verified. `vendor-completed-orders`
+  17/17, `student-vendor-contact` 9/9, `menu-availability-sort` 10/10, related inventory/menu/
+  prep/cart suites 90/90, full `npm test` **599/599**. R1 hidden rules, R2 44px contact targets,
+  R3 `minmax(min(100%,300px),1fr)`, R4 `data-menu-order`, R5 order-card/contact/toolbar CSS
+  restored without reverting the student portal rewrite. The student search failure was a
+  harness `currentUser` bug, corrected in the test only. `node --check`, 54-view EJS compile and
+  `git diff --check` pass. Default Playwright E2E was not run (destructive). No commit/deploy.
 - No deployment was performed or verified in this repository session.
