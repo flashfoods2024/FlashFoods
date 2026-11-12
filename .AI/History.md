@@ -298,3 +298,51 @@
   restarted, leaving `APP_URL` and all credentials untouched.
 - Operational rule: after editing `.env`, restart the app. Nodemon does not reliably reload
   `.env`; a child can outlive the edit and keep serving stale configuration.
+
+## 2026-11-10 — "Local frontend + Render backend" Google auth failure investigated
+
+- Reported: Google auth worked only while `npm run dev` was running locally; with it stopped the
+  flow failed. The brief assumed a localhost frontend talking to a Render backend.
+- Proven from source: there is no frontend/backend split. `API_BASE_URL`/`VITE_*` do not exist,
+  auth is `<a>`/`<form>` + server redirects, no CORS middleware, no proxy. Pages, `/auth/google/*`,
+  callback and the in-memory session are all served by whichever process answers the origin.
+- Proven from the local `.env` and the flow: `GOOGLE_OAUTH_REDIRECT_URI` is
+  `http://localhost:3000/auth/google/callback`, so the authorization code returns to the local
+  process; a callback delivered to a second process is rejected (`302 /login`, state not found).
+- Proven from the live deployment (read-only): `https://flashfoods.in/version.json` reports build
+  `5b220db` (commit `5b220db`), the revision **before** `ea01b19 google auth added`.
+  `https://flashfoods.in/auth/google/login` returns 404 and its `/login` page has no Google button.
+  Render therefore never had the feature; the "backend" was never in the browser's path.
+- Root cause: the Google-auth code exists only in the local checkout (and on `origin/main`), and
+  the local process serves the whole flow end to end. Stopping it leaves no server on `localhost:3000`
+  (`ECONNREFUSED`) and nothing on Render to fall back to.
+- Correction (code, minimal): in production, `authRouter` now refuses to start OAuth when the
+  configured callback is not the HTTPS origin of `APP_URL` (`googleRedirectUriProblem`); development
+  keeps the documented localhost callback. Deployment itself (deploy `ea01b19`, Render env, Google
+  Cloud redirect URI) was not performed — no commit, push or deploy was authorized.
+- Lesson: a local `.env` callback override makes the whole handshake local; never infer a
+  frontend/backend split from the way a feature behaves — read the build identity the server reports.
+
+## 2026-11-10 — Production audit: the deployed build caught up, the callback did not
+
+- Re-checked the live service the same day: `/version.json` now reports
+  `commit ea01b1998447f6b0e1ffb2d5fa8c27ae096ceee6`, built `2026-11-09T20:51Z` — Render is on
+  `ea01b19`, matching `origin/main` and local `HEAD`. The earlier `5b220db`/404 finding is
+  superseded; a deployment happened between audits.
+- `/login` and `/signup` now render the Google buttons, and `/auth/google/{login,register}`
+  return 302 to `accounts.google.com` with S256 PKCE — but the `redirect_uri` handed to Google
+  is `http://localhost:3000/auth/google/callback`. `GOOGLE_OAUTH_REDIRECT_URI` wins over
+  `APP_URL` in `resolveGoogleRedirectUri`, so the local value appears to have been copied into
+  Render's environment; the two cannot be distinguished remotely.
+- Consequence: Google delivers every authorization code to a developer machine. With the local
+  server stopped the browser gets connection refused; with it running, that process has no
+  matching state/session and redirects to `/login`. The uncommitted
+  `googleRedirectUriProblem` guard is not in the deployed build, which is why the flow starts
+  at all; once deployed it will refuse this configuration instead.
+- Callback route confirmed live and one-shot: `/auth/google/callback` with a bogus state → 302
+  `/login`. `/api/auth/me` → 401. `/shops` → 200 (Atlas reachable). Cookie remains
+  `HttpOnly; Secure; SameSite=Lax`. No secrets or tokens were recorded; Render env is not
+  remotely readable, so `GOOGLE_CLIENT_SECRET`, `OTP_SECRET` and `RESEND_API_KEY` stay unverified.
+- Lesson: a rendered Google button and a 302 prove the code is deployed, not that the
+  deployment is configured. Check the `Location` header's `redirect_uri`, and verify
+  `/version.json` before believing either a build report or a stale audit.

@@ -8,7 +8,7 @@
 
 | Role | Created by | Scope |
 |---|---|---|
-| `student` | Google sign-in + emailed-code verification (no password self-signup) | own cart, own orders, own profile |
+| `student` | Google sign-in or email/password signup, both with emailed-code verification | own cart, own orders, own profile |
 | `vendor` | self-signup | one shop, its menu, its orders, its payment settings, its invoices |
 | `admin` | seeded only | all shops, vendors, students, orders, menus, analytics |
 
@@ -20,10 +20,13 @@ existing sessions are cleared by `attachUser`.
 - **Student login** has two options: Google sign-in and the existing email/password form.
   Both rotate the session id before authenticating. Password login never creates or modifies
   an account, and existing hashes are never rebuilt.
-- **Student registration is Google-only.** Google verifies the identity, the student enters a
-  10-digit mobile number, a 6-digit code is emailed to the verified Google address, and the
-  account is created only after that code is verified. The role is always assigned
-  server-side as `student`; no request field can set it.
+- **Student registration has two entry points:** Google, or manual email + password. Google
+  verifies the identity; the manual form validates the address and a password of at least 6
+  characters (stored only as a bcrypt hash). Both then require a 10-digit mobile number and
+  a 6-digit code emailed to the registered address, and the account is created only after
+  that code is verified. The role is always assigned server-side as `student`; no request
+  field can set it. A manual signup collects no name, so the account starts with the email
+  local part.
 - The emailed code proves control of the **email**, not the mobile number; `User.phone` stays
   an unverified contact number. No SMS or phone-verification mechanism exists.
 - **Account linking:** a first Google sign-in links `User.googleId` (Google's stable `sub`)
@@ -79,6 +82,11 @@ existing sessions are cleared by `attachUser`.
   Multi-variant items require an explicit variant at checkout.
 - Two availability flags: `manualAvailable` (vendor intent) and derived `available`
   (effective). Effective availability never overrides vendor intent.
+- Student menu ordering: every orderable item (available and in stock) is shown before
+  every unavailable/out-of-stock item. Each group keeps the menu's existing name order
+  (`utils/menu-sort.js`, a stable partition using `isMenuItemOrderable`). Search, category
+  and food-type filters only hide rows, and live availability updates re-apply the same
+  grouping, so the priority survives both without extra requests.
 - Inventory (opt-in per item): `inventoryEnabled` and `inventoryStock`; configured stock is
   the current purchasable quantity. `inventoryReserved` and `inventoryReservation` are
   deprecated historical audit fields and never affect availability. Stock is deducted only
@@ -190,7 +198,7 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
 - Socket.IO `pending-count` to the vendor's shop room; count = orders with `status: "paid"`.
 - Vendor FCM on new paid order; student FCM on `ready_for_pickup` only.
 - Service-worker notification click focuses/opens the order.
-- Email is used **only** for password reset.
+- Email is used for password reset and registration verification codes.
 
 ## 11. Invoices
 
@@ -216,7 +224,8 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
 
 - No global rate limiting (product decision), no notification preferences, no health endpoint.
 - No SMS, no phone-number verification; student email verification exists through the
-  Google-only registration flow, and legacy password accounts remain unverified.
+  registration flow (Google or email/password), and legacy password accounts remain
+  unverified.
 - No multi-vendor shops, no multi-shop carts, no guest checkout.
 - No client-side framework; pages are server-rendered.
 - Cart is not persisted; session store is in-memory.

@@ -4,7 +4,7 @@
 <div class="card portal-card">
   <h2 class="portal-ink">Create account</h2>
 
-  <p class="muted portal-soft">Student accounts are created with Google. We'll send a 6-digit code to your Google email address to confirm it.</p>
+  <p class="muted portal-soft">Choose how you'd like to sign up. Either way we'll send a 6-digit code to your email address to confirm it.</p>
 
   <a class="btn portal-btn auth-google-btn" href="/auth/google/register" data-auth-provider="google">
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -16,8 +16,60 @@
     Continue with Google
   </a>
 
+  <p class="auth-divider">or sign up with email</p>
+
+  <form method="post" action="/signup/manual" class="form" data-single-submit>
+    <label>
+      <span>Email</span>
+      <input
+        name="email"
+        type="email"
+        inputmode="email"
+        autocomplete="email"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        required
+      />
+    </label>
+    <label>
+      <span>Password</span>
+      <div class="pw-field">
+        <input
+          name="password"
+          type="password"
+          id="pw-signup"
+          autocomplete="new-password"
+          minlength="6"
+          required
+        />
+        <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePasswordVisibility('pw-signup', this)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </label>
+    <p class="auth-hint">At least 6 characters.</p>
+    <button class="btn portal-btn" type="submit">Continue</button>
+  </form>
+
   <p class="muted portal-soft">Already have an account? <a href="/login">Log in</a></p>
 </div>
 </div>
+
+<script>
+  (function () {
+    var form = document.querySelector('form[data-single-submit]');
+    if (!form) return;
+    form.addEventListener('submit', function (event) {
+      var btn = form.querySelector('button[type="submit"]');
+      if (!btn || btn.disabled) return;
+      // A second submit would start a second pending registration.
+      if (!form.checkValidity || form.checkValidity()) {
+        btn.disabled = true;
+        btn.textContent = 'Continuing\u2026';
+      }
+    });
+  })();
+</script>
 
 <%- include("../partials/footer") %>

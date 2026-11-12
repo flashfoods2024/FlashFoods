@@ -1,6 +1,7 @@
 # Reference — Operations
 
-> Commands verified against `package.json` and `build-scripts/` on 2026-11-03.
+> Commands verified against `package.json` and `build-scripts/` on 2026-11-03; OAuth
+> deployment notes re-verified against source on 2026-11-10.
 > **Only variable names appear here — never values.**
 
 ## 1. Local run
@@ -32,7 +33,10 @@ Generated files are gitignored; regenerate rather than commit them.
 | `PORT` | HTTP port |
 | `MONGODB_URI` / `MONGO_URI` | database connection (URI wins; see `config/db.js`) |
 | `SESSION_SECRET` | session signing (startup exits in production if unset) |
-| `BASE_URL` | public origin (links, redirects, payment callbacks) |
+| `APP_URL` | public origin for absolute links (password reset) and the OAuth callback base |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth web client; unset disables the Google entry |
+| `GOOGLE_OAUTH_REDIRECT_URI` | explicit callback; in production it must be HTTPS on the `APP_URL` origin |
+| `OTP_SECRET` | HMAC key for registration codes (falls back to `SESSION_SECRET`) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | platform Razorpay fallback |
 | `EASEBUZZ_*` | platform Easebuzz fallback |
 | `PHONEPE_*` | platform PhonePe fallback |
@@ -66,6 +70,15 @@ Do not print, copy or commit any value.
 4. Do not enable the `testing` shop slug in production; mock checkout is gated to it.
 5. Remove the temporary payment debug logging in `routes/orders.js` before shipping.
 6. No rate limiting is enabled by product decision — do not add one silently.
+7. Google sign-in needs a build that contains it, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and a
+   callback the Google Cloud OAuth client authorizes. The callback must be the public HTTPS origin
+   (`APP_URL`); production refuses any other origin (`googleRedirectUriProblem`). Pages, OAuth and
+   the session must be served by the same origin — a localhost page cannot hold this app's session
+   for another host, and a callback on another host cannot validate the state/PKCE stored here.
+   Verify the running revision from `/version.json`; a deployment that predates the feature answers
+   `/auth/google/login` with 404. Then verify the callback itself: `curl -sI
+   https://<host>/auth/google/login` and read the `redirect_uri` in `Location` — it must be the
+   public HTTPS host. A button on `/login` only proves the code is deployed, not configured.
 
 ## 6. Destructive operations
 

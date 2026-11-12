@@ -58,6 +58,46 @@ export function resolveGoogleRedirectUri(req) {
   return host ? `${req.protocol}://${host}/auth/google/callback` : null;
 }
 
+/**
+ * A production OAuth callback must live on the application's own HTTPS origin.
+ * The state, PKCE verifier and session cookie belong to the origin that started
+ * the flow, so a callback on another origin (typically a developer's
+ * `http://localhost:3000`) can never complete it: the code arrives at a server
+ * that cannot validate the state and the user is sent back to a login page.
+ * Returns null when the configuration is acceptable, otherwise a short reason.
+ */
+export function googleRedirectUriProblem(redirectUri, options = {}) {
+  if (!redirectUri) return "missing";
+
+  const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
+  // Development deliberately allows a localhost callback; only a deployed
+  // production process must not depend on another machine.
+  if (nodeEnv !== "production") return null;
+
+  let redirect;
+  try {
+    redirect = new URL(String(redirectUri));
+  } catch {
+    return "invalid";
+  }
+  if (redirect.protocol !== "https:") return "not_https";
+
+  const appUrl = String(options.appUrl ?? process.env.APP_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+  if (!appUrl) return null;
+
+  let app;
+  try {
+    app = new URL(appUrl);
+  } catch {
+    return null;
+  }
+  if (redirect.origin !== app.origin) return "origin_mismatch";
+
+  return null;
+}
+
 function createClient(redirectUri) {
   const { clientId, clientSecret } = googleAuthConfig();
   if (!clientId || !clientSecret) {

@@ -119,6 +119,11 @@
   });
   socket.on("menu:availability", function (updates) {
     (updates || []).forEach(renderAvailability);
+    // Existing refresh path only: after the server's data updates, the same
+    // stable availability ordering is re-applied to the rendered rows.
+    if (window.__menuTable && window.__menuTable.sortByAvailability) {
+      window.__menuTable.sortByAvailability();
+    }
   });
 })();
 </script>

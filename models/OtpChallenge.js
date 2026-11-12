@@ -1,22 +1,47 @@
 import mongoose from "mongoose";
 
 /**
- * One-time email code that gates a Google-based student registration.
+ * One-time email code that gates a student registration.
+ *
+ * Two purposes share the same code, caps and TTL:
+ * - `student-registration` carries the Google-verified identity (`googleId`).
+ * - `manual-registration` carries the pending bcrypt hash of the password
+ *   chosen at the email/password step (`passwordHash`).
  *
  * Only a keyed hash of the code is stored; the plaintext exists solely inside
  * the delivery call. One document exists per (purpose, email) — the unique
  * index is what makes "one live code per email" true under concurrent requests.
  */
+export const REGISTRATION_PURPOSE = "student-registration";
+export const MANUAL_REGISTRATION_PURPOSE = "manual-registration";
+
 const otpChallengeSchema = new mongoose.Schema(
   {
     purpose: {
       type: String,
-      enum: ["student-registration"],
+      enum: [REGISTRATION_PURPOSE, MANUAL_REGISTRATION_PURPOSE],
       required: true,
     },
     email: { type: String, required: true, lowercase: true, trim: true },
-    // Verified Google identity the pending registration belongs to.
-    googleId: { type: String, required: true },
+    // Verified Google identity the pending registration belongs to. Required
+    // only for the Google flow; manual challenges have no Google subject.
+    googleId: {
+      type: String,
+      default: undefined,
+      required: function () {
+        return this.purpose === REGISTRATION_PURPOSE;
+      },
+    },
+    // bcrypt output for a pending manual registration. Never plaintext, and
+    // required only for the manual flow so existing Google documents and
+    // writes remain valid.
+    passwordHash: {
+      type: String,
+      default: undefined,
+      required: function () {
+        return this.purpose === MANUAL_REGISTRATION_PURPOSE;
+      },
+    },
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
     otpHash: { type: String, required: true },

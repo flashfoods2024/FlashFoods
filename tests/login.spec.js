@@ -17,15 +17,16 @@ test.describe('Authentication', () => {
     await expect(page.locator('.flash--error')).toBeVisible();
   });
 
-  // Student self-registration is Google-only: the manual form is gone and the
-  // page offers the Google entry point that starts the verified flow.
-  test('signup offers Google only', async ({ page }) => {
+  // Student registration offers both entry points: Google and the manual
+  // email/password form, which join the same phone + emailed-code flow.
+  test('signup offers Google and email/password', async ({ page }) => {
     await page.goto('/signup');
     await expect(page.getByRole('link', { name: /continue with google/i })).toHaveAttribute(
       'href',
       '/auth/google/register'
     );
-    await expect(page.locator('input[name="password"]')).toHaveCount(0);
-    await expect(page.locator('input[name="email"]')).toHaveCount(0);
+    await expect(page.locator('input[name="email"]')).toHaveCount(1);
+    await expect(page.locator('input[name="password"]')).toHaveCount(1);
+    await expect(page.locator('form[action="/signup/manual"]')).toHaveCount(1);
   });
 });

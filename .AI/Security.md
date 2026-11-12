@@ -19,7 +19,10 @@
   (S256) entirely server-side; no Google token reaches the browser. State and verifier live
   in the session, are compared in constant time, and are deleted before any outcome. The
   redirect URI is configuration (`GOOGLE_OAUTH_REDIRECT_URI` → `APP_URL`; a request-derived
-  value only outside production) — a client-supplied redirect is never accepted. ID tokens
+  value only outside production) — a client-supplied redirect is never accepted. In
+  production the configured callback must be HTTPS and share `APP_URL`'s origin
+  (`googleRedirectUriProblem`); a callback on another origin can never validate this
+  process's state and is refused before Google is contacted. ID tokens
   are verified with `google-auth-library#verifyIdToken` (JWKS signature, audience, issuer,
   expiry) plus explicit issuer/expiry assertions and `email_verified === true`. Provider
   error messages are never logged or returned (they can echo token fragments).
@@ -31,10 +34,16 @@
 - **Registration email OTP:** 6-digit CSPRNG code, HMAC-SHA256 at rest keyed by
   `OTP_SECRET`/`SESSION_SECRET` and bound to purpose + email, 10-minute expiry, 5 attempts,
   5 sends, 60-second resend cooldown enforced inside the atomic update filter, atomic single
-  consumption. The code is emailed only to the verified Google address and never appears in
+  consumption. The code is emailed only to the address being registered and never appears in
   logs, responses, storage or templates. Accounts are created only after verification from
   server-side challenge data, with the role assigned server-side.
-- `POST /signup` is closed and creates nothing; student registration is Google-only.
+- **Student registration** has two entry points into that one OTP pipeline: Google
+  (`purpose: "student-registration"`, verified `googleId`) and manual email/password
+  (`purpose: "manual-registration"`). Manual step 1 validates the address and password and
+  keeps only a bcrypt hash in the pending session state; the `OtpChallenge` carries that
+  hash (never plaintext) until verification, and no `User` exists before the code is
+  consumed. Both flows collect the phone number and create the account from challenge data
+  with `role: "student"`.
   Vendor/admin authentication and password login/reset are unchanged.
 - No global rate limiting (product policy); the OTP flow carries its own cooldown and caps.
 
@@ -122,7 +131,7 @@
 | MemoryStore sessions | loss on restart, no horizontal scale | open |
 | No admin audit log | actions are unattributable | open |
 | Password reset keeps sessions | compromised account stays logged in | open |
-| No email verification for legacy/password accounts | pre-existing password accounts stay unverified | resolved for new students (Google + email OTP); legacy accounts unchanged |
+| No email verification for legacy/password accounts | pre-existing password accounts stay unverified | resolved for new students (Google or email/password + email OTP); legacy accounts unchanged |
 | Google OAuth + Resend not exercised live | flow correctness proven only against stubs | open — requires `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`RESEND_API_KEY` |
 | Mobile number is not verified | contact data is user-entered | by design (no SMS provider) |
 | No rate limiting | brute force possible by policy decision | accepted |

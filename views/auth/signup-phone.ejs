@@ -4,10 +4,10 @@
 <div class="card portal-card">
   <h2 class="portal-ink">Your mobile number</h2>
 
-  <p class="auth-identity">Google verified: <%= verifiedEmail %></p>
+  <p class="auth-identity"><%= mode === "google" ? "Google verified" : "Email" %>: <%= verifiedEmail %></p>
   <p class="muted portal-soft">Add a mobile number so the canteen can reach you about your orders.</p>
 
-  <form method="post" action="/signup/google/phone" class="form" data-single-submit>
+  <form method="post" action="/signup/<%= mode %>/phone" class="form" data-single-submit>
     <label>
       <span>Mobile Number</span>
       <input
@@ -24,7 +24,7 @@
     <button class="btn portal-btn" type="submit">Send verification code</button>
   </form>
 
-  <form method="post" action="/signup/google/cancel" class="auth-secondary-action">
+  <form method="post" action="/signup/<%= mode %>/cancel" class="auth-secondary-action">
     <button class="auth-link-btn" type="submit">Cancel</button>
   </form>
 </div>

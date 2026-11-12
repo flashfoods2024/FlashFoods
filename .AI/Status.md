@@ -1,7 +1,7 @@
 # Status — Current State
 
-> Snapshot: **2026-11-07**. Revision `5b220db` plus the uncommitted Google authentication /
-> Google-only student registration and item-prep/description changes described below. Status
+> Snapshot: **2026-11-10**. Revision `ea01b19` (Google authentication + item prep/descriptions)
+> plus the uncommitted production OAuth redirect-origin guard described in §3 and §7. Status
 > answers "what is true now". History answers "what happened and why".
 
 ## 1. Runtime state
@@ -17,7 +17,7 @@
 | Area | State | Evidence |
 |---|---|---|
 | Auth — email/password login, logout, password reset | working, unchanged | `routes/auth.js`, `tests/unit/auth-redirect.test.js` |
-| Auth — Google sign-in (students) + Google-only registration with emailed OTP | implemented and unit-tested; live Google/Resend round-trip **not** verified | `routes/auth.js`, `utils/google-auth.js`, `models/OtpChallenge.js`, `tests/unit/google-auth.test.js` |
+| Auth — Google sign-in (students) + Google-only registration with emailed OTP | implemented and unit-tested; live Google/Resend round-trip **not** verified. Deployed (`ea01b19`); both OAuth start routes now send `redirect_uri=https://flashfoods.in/auth/google/callback` and Google's own validator **accepts** that exact request (§5.13, §7) | `routes/auth.js`, `utils/google-auth.js`, `models/OtpChallenge.js`, `tests/unit/google-auth.test.js` |
 | Student profile, vendor profile + analytics | working | vendor-profile unit + E2E |
 | Shop hours, pickup slots, discounts, parcel | working | unit suites (hours, slots, discount, pricing) |
 | Cart → checkout → order lifecycle | working | `stage1-comprehensive`, order-math suites |
@@ -61,7 +61,27 @@
   plus the `--nav-frost-*` fallbacks) so content behind the bar reads as frost, not colour noise.
   Only `public/styles.css` and `public/js/student-glass.js` changed; no template, route, model
   or test was touched.
-- **Uncommitted (2026-11-07):** Google authentication + Google-only student registration.
+- **Uncommitted (2026-11-10):** production OAuth redirect-origin guard. `utils/google-auth.js`
+  adds `googleRedirectUriProblem`; `routes/auth.js` refuses to start OAuth in production when the
+  configured callback is not HTTPS on the `APP_URL` origin, logging the reason and flashing the
+  existing "not configured" message. Development keeps the localhost callback. `.env.example`
+  documents both callbacks; `tests/unit/google-auth.test.js` gains four tests (43/43 pass).
+- **Uncommitted (2026-11-13):** student menu availability ordering. New
+  `utils/menu-sort.js` stable-partitions decorated items with `isMenuItemOrderable`;
+  `routes/shops.js` applies it after the existing name sort; `public/js/menu-table.js`
+  re-applies the same grouping (secondary key `data-index`) on live updates, called from
+  `views/shops/menu.ejs`. New `tests/unit/menu-availability-sort.test.js` (9 tests,
+  including browser search/category/reorder). No vendor, admin, cart, order or schema
+  change.
+- **Uncommitted (2026-11-13):** manual email/password student registration added beside
+  Google. `models/OtpChallenge.js` gains a second purpose plus conditional
+  `googleId`/`passwordHash`; `routes/auth.js` parameterises the shared phone/verify/resend/
+  cancel handlers and adds `POST /signup/manual`; `views/auth/{signup,signup-phone,
+  signup-verify,login}.ejs` updated. New `tests/unit/manual-signup.test.js` (17 tests).
+  Google suite 44/44, redirect 5/5, full `npm test` 572/582 — the 10 failures are the same
+  pre-existing UI checks recorded below, not auth. No migration; no existing document
+  rewritten.
+- **Committed in `ea01b19` (2026-11-07):** Google authentication + Google-only student registration.
   New `utils/google-auth.js`, `models/OtpChallenge.js`, `views/auth/signup-phone.ejs`,
   `views/auth/signup-verify.ejs`, `tests/unit/google-auth.test.js`; modified `routes/auth.js`,
   `models/User.js`, `utils/email.js`, `utils/otp.js` (comment only), `views/auth/{login,signup}.ejs`,
@@ -69,7 +89,7 @@
   (Google/OTP variable names), and `package.json` (`google-auth-library` is now a direct
   dependency; already installed transitively).
   No migration was run and no existing user document was rewritten.
-- **Uncommitted (2026-11-07):** item-level preparation time + global fallback and student
+- **Committed in `ea01b19` (2026-11-07):** item-level preparation time + global fallback and student
   menu descriptions. New `utils/prep-time.js` and `tests/unit/item-prep-time.test.js`;
   modified `utils/pickup-slots.js`, `routes/cart.js`, `routes/orders.js`,
   `views/cart/index.ejs`, `views/partials/menu-table.ejs`, `views/partials/menu-manager.ejs`.
@@ -99,8 +119,20 @@
 11. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
 12. The Inventory page's own "add item" form does not offer a food type; items created
     there are `unknown` until edited from the vendor menu.
-13. Google OAuth and OTP delivery are unverified against live Google/Resend credentials;
-    only the flow and verification logic is covered (provider calls stubbed).
+13. Google sign-in on the live deployment: the localhost callback reported on 2026-11-10 is
+    **resolved**. A full live registration has since succeeded (authorization → consent → callback
+    → phone → OTP → account), which proves the callback URI, client and consent screen are all
+    accepted by Google. A `redirect_uri_mismatch` on a later **login** is therefore not a request
+    defect: `/auth/google/login` and `/auth/google/register` are the same `beginGoogleFlow(intent)`
+    factory (`routes/auth.js`), `intent` only selects the session intent and the failure redirect,
+    and the two live `Location` headers are byte-identical once `state`/`code_challenge` are masked
+    (9 params, 395 query bytes, `cmp` clean) — both accepted by Google 17/17 probes. The only
+    variable between the failed login and the successful registration is *when* each ran: Google
+    documents that client changes “may take 5 minutes to a few hours” to take effect, so a retry
+    inside that window fails exactly like a missing entry. `tests/unit/google-auth.test.js` now
+    pins the parity so the two entry points cannot drift. Still unverified: the consent leg in
+    this environment, `GOOGLE_CLIENT_SECRET`/`OTP_SECRET`/`RESEND_API_KEY` on Render, and OTP
+    delivery (all exercised only by the operator's live registration, not by this repo).
 14. Ten browser checks in `student-vendor-contact.test.js` (2) and
     `vendor-completed-orders.test.js` (8) fail at `5b220db` **without** the auth change;
     see `.AI/Testing.md` §9. Not caused by the authentication work.
@@ -147,4 +179,41 @@
   {"pass": 1045, "fail": 0}.
 - `node --check` on every changed server module, EJS compilation of the touched views and
   `git diff --check` were clean in the same session.
+- **OAuth redirect-origin guard (2026-11-10):** `node --test tests/unit/google-auth.test.js` →
+  43/43 pass (39 existing + 4 new: guard classification, production refusal of a localhost
+  callback, production acceptance of the `APP_URL` callback, development localhost preserved);
+  `node --test tests/unit/auth-redirect.test.js` → 5/5 pass; full `npm test` → 554/564 with the
+  same 10 pre-existing browser failures listed in §5.14 (no new failures). `node --check` clean
+  on `utils/google-auth.js`, `routes/auth.js` and the test file. Live Render checks were read-only
+  HTTP requests (`/login`, `/auth/google/login`, `/version.json`); no credentials, authorization
+  codes, tokens or session cookies were recorded. A live Google/Resend round-trip was **not** run.
+- **Production readiness audit (2026-11-10, read-only):** `/version.json` → `ea01b19…ceee6`
+  (matches local `HEAD` and `origin/main`); `/login` 200 with one `auth/google` link and
+  `connect.sid` (`HttpOnly; Secure; SameSite=Lax`); `/signup` 200 with the Google link;
+  `/auth/google/{login,register}` 302 to `accounts.google.com` with
+  `redirect_uri=http://localhost:3000/auth/google/callback` and S256 PKCE; callback with a bogus
+  state → 302 `/login` (route live, one-shot state enforced); `/api/auth/me` 401; `/shops` 200
+  (Atlas reachable). No secrets, codes, tokens or cookie values recorded. Local
+  `tests/unit/google-auth.test.js` re-run: 43/43.
+- **OAuth redirect_uri mismatch investigation (2026-11-10, read-only, no config changed):**
+  both start routes decoded → exactly one `redirect_uri`, `https://flashfoods.in/auth/google/callback`
+  (42 bytes, plain ASCII), one `client_id`, one `state` (64 hex), one S256 `code_challenge` (43),
+  `scope="openid email profile"`; 10 requests per route → one identical `client_id|redirect_uri`
+  fingerprint, `cf-cache-status: DYNAMIC`, no stale instance. Handing Google the literal emitted
+  URL (state + PKCE included) → **ACCEPTED** 6/6 (`/v3/signin/identifier`, `app_domain=https://flashfoods.in`).
+  Controls with the same client → `redirect_uri_mismatch` for `//auth/google/callback`,
+  `/auth/google/callback/`, `/Auth/google/callback`, `/auth/google/callback?x=1`, `http://`, `www.`;
+  `https://flashfoods.in:443/…` accepted. Bogus `client_id` → error page (validation is
+  client-specific). `www.` and `http://` 301 to the apex before any OAuth start. Repo contains
+  one OAuth client (local `.env` agrees). No browser session, cookie or consent was used; the
+  browser-visible error URL was not available for comparison.
+- **Login-only `redirect_uri_mismatch` follow-up (2026-11-10, read-only + one test):** registration
+  succeeded live, then login failed. Both start routes re-measured in the same minute: identical
+  9-param request, `cmp` byte-identical after masking `state`/`code_challenge`; Google accepted
+  the live login URL 17/17 (one transient `/signin/oauth/error` in an early burst, not
+  reproducible at 3s spacing or in later bursts). No `authError` artifact exists locally
+  (`authError` appears nowhere in the repo), so the recorded browser URL could not be decoded;
+  current output contains no parameter that could produce the mismatch. Added the parity test
+  “login and register emit the same Google authorization request”: `tests/unit/google-auth.test.js`
+  44/44.
 - No deployment was performed or verified in this repository session.

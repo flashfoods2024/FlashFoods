@@ -1,0 +1,327 @@
+import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import session from "express-session";
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { chromium } from "@playwright/test";
+
+import { Shop } from "../../models/Shop.js";
+import { MenuItem } from "../../models/MenuItem.js";
+import { shopsRouter } from "../../routes/shops.js";
+import { isMenuItemOrderable } from "../../utils/inventory.js";
+import { sortMenuItemsByAvailability } from "../../utils/menu-sort.js";
+import { formatLocalDateTime, formatPickupTime, getPickupUrgency } from "../../utils/time.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const VIEWS_DIR = path.join(__dirname, "..", "..", "views");
+
+let mongo;
+let server;
+let baseUrl;
+let browser;
+let shop;
+
+before(async () => {
+  mongo = await MongoMemoryServer.create();
+  const memoryUri = mongo.getUri();
+  assert.match(memoryUri, /^mongodb:\/\/127\.0\.0\.1:\d+\/?$/, `unexpected test database URI: ${memoryUri}`);
+  assert.notEqual(memoryUri, process.env.MONGODB_URI);
+  assert.notEqual(memoryUri, process.env.MONGO_URI);
+  await mongoose.connect(memoryUri);
+  assert.equal(mongoose.connection.host, "127.0.0.1");
+
+  const app = express();
+  app.set("view engine", "ejs");
+  app.set("views", VIEWS_DIR);
+  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json());
+  app.use(express.static(path.join(__dirname, "..", "..", "public")));
+  app.use(session({ secret: "menu-availability-sort-test", resave: false, saveUninitialized: false }));
+  app.use((req, _res, next) => {
+    req.flash = () => [];
+    next();
+  });
+  app.use((req, res, next) => {
+    res.locals.currentPath = req.path;
+    res.locals.currentUser = null;
+    res.locals.vendorShop = null;
+    res.locals.cartCount = 0;
+    res.locals.flash = { success: [], error: [] };
+    res.locals.env = { RAZORPAY_KEY_ID: undefined };
+    res.locals.firebaseConfig = null;
+    res.locals.appVersion = { version: "test", buildId: "test", buildTimestamp: null };
+    res.locals.assetVersion = "test";
+    res.locals.formatPickupTime = formatPickupTime;
+    res.locals.formatLocalDateTime = formatLocalDateTime;
+    res.locals.getPickupUrgency = getPickupUrgency;
+    next();
+  });
+  app.use(shopsRouter);
+
+  server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ headless: true });
+});
+
+after(async () => {
+  if (browser) await browser.close();
+  if (server) await new Promise((resolve) => server.close(resolve));
+  await mongoose.disconnect();
+  if (mongo) await mongo.stop();
+});
+
+beforeEach(async () => {
+  await Promise.all([Shop.deleteMany({}), MenuItem.deleteMany({})]);
+
+  shop = await Shop.create({
+    name: "Sorting Canteen",
+    slug: "sorting-canteen",
+    isOpen: true,
+    isActive: true,
+  });
+
+  // Insertion order deliberately differs from the route's name order so the
+  // test cannot pass by accident from the seed sequence.
+  await MenuItem.create([
+    { shop: shop._id, name: "Veg Sandwich", price: 60, category: "Snacks", foodType: "veg", manualAvailable: true },
+    { shop: shop._id, name: "Badam Milk", price: 40, category: "Drinks", foodType: "veg", manualAvailable: false, available: false },
+    { shop: shop._id, name: "Paneer Roll", price: 90, category: "Snacks", foodType: "veg", manualAvailable: true },
+    { shop: shop._id, name: "Cold Coffee", price: 70, category: "Drinks", foodType: "veg", manualAvailable: true, inventoryEnabled: true, inventoryStock: 0, available: false },
+    { shop: shop._id, name: "French Fries", price: 50, category: "Snacks", foodType: "veg", manualAvailable: true },
+    { shop: shop._id, name: "Egg Roll", price: 80, category: "Snacks", foodType: "non-veg", manualAvailable: false, available: false },
+    { shop: shop._id, name: "Veg Puff", price: 30, category: "Snacks", foodType: "veg", manualAvailable: false, available: false },
+  ]);
+});
+
+function plainItem(name, { manualAvailable = true, stock = null } = {}) {
+  if (stock === null) {
+    return { _id: name, name, manualAvailable, available: manualAvailable };
+  }
+  return {
+    _id: name,
+    name,
+    manualAvailable,
+    available: manualAvailable && stock > 0,
+    inventoryEnabled: true,
+    inventoryStock: stock,
+  };
+}
+
+function names(items) {
+  return items.map((item) => item.name);
+}
+
+function rowNames(html) {
+  return [...html.matchAll(/data-name="([^"]*)"/g)].map((match) => match[1]);
+}
+
+// ---------------------------------------------------------------------------
+// Stable availability partition (no database)
+// ---------------------------------------------------------------------------
+
+test("mixed availability is partitioned with the existing order kept inside each group", () => {
+  const items = [
+    plainItem("Badam Milk", { manualAvailable: false }),
+    plainItem("Veg Sandwich"),
+    plainItem("Cold Coffee", { manualAvailable: false }),
+    plainItem("Paneer Roll"),
+    plainItem("French Fries"),
+  ];
+
+  assert.deepEqual(names(sortMenuItemsByAvailability(items)), [
+    "Veg Sandwich",
+    "Paneer Roll",
+    "French Fries",
+    "Badam Milk",
+    "Cold Coffee",
+  ]);
+});
+
+test("an entirely available menu keeps its existing order", () => {
+  const items = [plainItem("C"), plainItem("A"), plainItem("B")];
+  assert.deepEqual(names(sortMenuItemsByAvailability(items)), ["C", "A", "B"]);
+});
+
+test("an entirely unavailable menu keeps its existing order", () => {
+  const items = [
+    plainItem("C", { manualAvailable: false }),
+    plainItem("A", { manualAvailable: false }),
+    plainItem("B", { manualAvailable: false }),
+  ];
+  assert.deepEqual(names(sortMenuItemsByAvailability(items)), ["C", "A", "B"]);
+});
+
+test("out-of-stock tracked items are unavailable even when the vendor left them available", () => {
+  const outOfStock = plainItem("Cold Coffee", { stock: 0 });
+  const inStock = plainItem("Paneer Roll", { stock: 2 });
+  assert.equal(isMenuItemOrderable(outOfStock), false);
+  assert.equal(isMenuItemOrderable(inStock), true);
+
+  assert.deepEqual(
+    names(sortMenuItemsByAvailability([outOfStock, inStock])),
+    ["Paneer Roll", "Cold Coffee"],
+  );
+});
+
+test("the input array and its items are never mutated", () => {
+  const items = Object.freeze([
+    Object.freeze(plainItem("Badam Milk", { manualAvailable: false })),
+    Object.freeze(plainItem("Veg Sandwich")),
+    Object.freeze(plainItem("Cold Coffee", { stock: 0 })),
+    Object.freeze(plainItem("Paneer Roll")),
+  ]);
+  const before = names(items);
+
+  const sorted = sortMenuItemsByAvailability(items);
+
+  assert.notEqual(sorted, items, "a new array is returned");
+  assert.deepEqual(names(items), before, "input order is preserved");
+  assert.equal(items[0].available, false, "item objects are not rewritten");
+  assert.equal(sorted.length, items.length);
+});
+
+test("every item is retained exactly once and repeated sorting is stable", () => {
+  const items = [
+    plainItem("Badam Milk", { manualAvailable: false }),
+    plainItem("Veg Sandwich"),
+    plainItem("Cold Coffee", { stock: 0 }),
+    plainItem("Paneer Roll"),
+    plainItem("French Fries"),
+    plainItem("Egg Roll", { manualAvailable: false }),
+  ];
+
+  const onceSorted = sortMenuItemsByAvailability(items);
+  assert.equal(onceSorted.length, items.length);
+  assert.deepEqual(
+    new Set(names(onceSorted)).size,
+    items.length,
+    "no row is duplicated",
+  );
+  assert.deepEqual(names(sortMenuItemsByAvailability(onceSorted)), names(onceSorted));
+});
+
+// ---------------------------------------------------------------------------
+// Server-rendered student menu
+// ---------------------------------------------------------------------------
+
+test("student menu renders every available item before every unavailable item", async () => {
+  const res = await fetch(`${baseUrl}/shops/${shop.slug}`, { headers: { Accept: "text/html" } });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+
+  // Name order inside each group is the route's existing `name: 1` order.
+  assert.deepEqual(rowNames(html), [
+    "french fries",
+    "paneer roll",
+    "veg sandwich",
+    "badam milk",
+    "cold coffee",
+    "egg roll",
+    "veg puff",
+  ]);
+
+  const availableCount = (html.match(/data-available="true"/g) || []).length;
+  const unavailableCount = (html.match(/data-available="false"/g) || []).length;
+  assert.equal(availableCount, 3);
+  assert.equal(unavailableCount, 4);
+  assert.equal(availableCount + unavailableCount, 7, "no item omitted");
+});
+
+test("search and category filters keep availability priority in the rendered DOM", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
+
+    await page.fill("[data-menu-search]", "roll");
+    const searched = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr"))
+        .filter((row) => !row.classList.contains("is-hidden"))
+        .map((row) => row.getAttribute("data-name")),
+    );
+    assert.deepEqual(searched, ["paneer roll", "egg roll"]);
+
+    await page.fill("[data-menu-search]", "");
+    await page.click('.filter-btn[data-filter="veg"]');
+    const filtered = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr"))
+        .filter((row) => !row.classList.contains("is-hidden"))
+        .map((row) => row.getAttribute("data-name")),
+    );
+    // Badam Milk and Cold Coffee are also veg; they stay last because they
+    // are unavailable.
+    assert.deepEqual(filtered, [
+      "french fries",
+      "paneer roll",
+      "veg sandwich",
+      "badam milk",
+      "cold coffee",
+      "veg puff",
+    ]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("a live availability update reorders the row without duplicating or dropping it", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
+
+    const before = await page.evaluate(() => ({
+      count: document.querySelectorAll("#import-table tbody tr").length,
+      order: Array.from(document.querySelectorAll("#import-table tbody tr")).map((row) =>
+        row.getAttribute("data-name"),
+      ),
+    }));
+
+    // Mirrors the socket handler: update the row's effective availability,
+    // then re-apply the same stable ordering.
+    await page.evaluate(() => {
+      const row = document.querySelector('#import-table tbody tr[data-name="french fries"]');
+      row.setAttribute("data-available", "false");
+      window.__menuTable.sortByAvailability();
+    });
+
+    const afterUnavailable = await page.evaluate(() => ({
+      count: document.querySelectorAll("#import-table tbody tr").length,
+      order: Array.from(document.querySelectorAll("#import-table tbody tr")).map((row) =>
+        row.getAttribute("data-name"),
+      ),
+    }));
+    assert.equal(afterUnavailable.count, before.count, "no row duplicated or dropped");
+    // French Fries was the first menu item (data-index 0), so it leads the
+    // unavailable group instead of jumping to the end.
+    assert.deepEqual(afterUnavailable.order, [
+      "paneer roll",
+      "veg sandwich",
+      "french fries",
+      "badam milk",
+      "cold coffee",
+      "egg roll",
+      "veg puff",
+    ]);
+
+    await page.evaluate(() => {
+      const row = document.querySelector('#import-table tbody tr[data-name="french fries"]');
+      row.setAttribute("data-available", "true");
+      window.__menuTable.sortByAvailability();
+    });
+    const afterAvailable = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr")).map((row) =>
+        row.getAttribute("data-name"),
+      ),
+    );
+    assert.deepEqual(
+      afterAvailable,
+      ["french fries", "paneer roll", "veg sandwich", "badam milk", "cold coffee", "egg roll", "veg puff"],
+      "it returns to its original place in the available group",
+    );
+  } finally {
+    await page.close();
+  }
+});

@@ -3,7 +3,11 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { User } from "../models/User.js";
-import { OtpChallenge } from "../models/OtpChallenge.js";
+import {
+  MANUAL_REGISTRATION_PURPOSE,
+  OtpChallenge,
+  REGISTRATION_PURPOSE,
+} from "../models/OtpChallenge.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { emailTransport } from "../utils/email.js";
 import { validateIndianPhone } from "../utils/phone.js";
@@ -17,6 +21,7 @@ import {
   createOAuthState,
   exchangeGoogleCodeForIdentity,
   googleAuthConfig,
+  googleRedirectUriProblem,
   oauthStatesMatch,
   resolveGoogleRedirectUri,
 } from "../utils/google-auth.js";
@@ -24,14 +29,15 @@ import {
 export const authRouter = express.Router();
 
 // ---------------------------------------------------------------------------
-// Google sign-in / Google-only student registration
+// Google sign-in / student registration (Google or email + password)
 // ---------------------------------------------------------------------------
 const OAUTH_INTENT_LOGIN = "login";
 const OAUTH_INTENT_REGISTER = "register";
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_STATE_TTL_MS = 30 * 60 * 1000;
-const REGISTRATION_PURPOSE = "student-registration";
 const REGISTRATION_OTP_TTL_MS = 10 * 60 * 1000;
+const MANUAL_PASSWORD_MIN_LENGTH = 6;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGISTRATION_OTP_MAX_ATTEMPTS = 5;
 const REGISTRATION_OTP_MAX_SENDS = 5;
 const REGISTRATION_OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -40,6 +46,27 @@ const REGISTRATION_OTP_PATTERN = /^\d{6}$/;
 const GENERIC_GOOGLE_ERROR =
   "We could not verify your Google account. Please try again.";
 const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+// Both credentials converge on the same challenge, code screens and account
+// creation; only the purpose, session slot and form endpoints differ.
+const REGISTRATION_FLOWS = {
+  google: {
+    purpose: REGISTRATION_PURPOSE,
+    sessionKey: "googleRegistration",
+    phoneAction: "/signup/google/phone",
+    verifyAction: "/signup/google/verify",
+    resendAction: "/signup/google/resend",
+    cancelAction: "/signup/google/cancel",
+  },
+  manual: {
+    purpose: MANUAL_REGISTRATION_PURPOSE,
+    sessionKey: "manualRegistration",
+    phoneAction: "/signup/manual/phone",
+    verifyAction: "/signup/manual/verify",
+    resendAction: "/signup/manual/resend",
+    cancelAction: "/signup/manual/cancel",
+  },
+};
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -50,25 +77,28 @@ function normalizeEmail(value) {
  * reversible from a database dump. The keyed hash (server secret + purpose +
  * email) makes the stored value useless without the running application.
  */
-function registrationOtpHash(email, otp) {
+function registrationOtpHash(purpose, email, otp) {
   const secret =
     process.env.OTP_SECRET || process.env.SESSION_SECRET || "dev-otp-secret";
   return crypto
     .createHmac("sha256", secret)
-    .update(`${REGISTRATION_PURPOSE}:${normalizeEmail(email)}:${String(otp)}`)
+    .update(`${purpose}:${normalizeEmail(email)}:${String(otp)}`)
     .digest("hex");
 }
 
 function clearRegistrationState(req) {
   if (!req.session) return;
   delete req.session.googleRegistration;
+  delete req.session.manualRegistration;
   delete req.session.otpChallengeId;
 }
 
-/** Returns the pending Google registration, expiring stale state. */
-function readRegistrationState(req) {
-  const pending = req.session?.googleRegistration;
-  if (!pending || !pending.email || !pending.googleId) return null;
+/** Returns the pending registration for one flow, expiring stale state. */
+function readRegistrationState(req, flowName) {
+  const flow = REGISTRATION_FLOWS[flowName];
+  const pending = req.session?.[flow.sessionKey];
+  if (!pending || !pending.email) return null;
+  if (flowName === "google" && !pending.googleId) return null;
   if (
     !pending.startedAt ||
     Date.now() - Number(pending.startedAt) > REGISTRATION_STATE_TTL_MS
@@ -77,6 +107,13 @@ function readRegistrationState(req) {
     return null;
   }
   return pending;
+}
+
+/** Which flow started the current registration, if any. */
+function activeRegistrationFlow(req) {
+  if (readRegistrationState(req, "google")) return "google";
+  if (readRegistrationState(req, "manual")) return "manual";
+  return null;
 }
 
 /**
@@ -112,16 +149,27 @@ async function establishStudentSession(
  * The cooldown and send cap are part of the atomic update filter, so two
  * concurrent requests cannot both issue a valid code.
  */
-async function issueRegistrationOtp({ email, googleId, name, phone }) {
+async function issueRegistrationOtp({
+  purpose,
+  email,
+  googleId,
+  passwordHash,
+  name,
+  phone,
+}) {
   const pendingEmail = normalizeEmail(email);
   const now = new Date();
   const cutoff = new Date(now.getTime() - REGISTRATION_OTP_RESEND_COOLDOWN_MS);
   const code = generateOtp();
+  // Each purpose carries only its own identity material: a verified Google
+  // subject or a pending bcrypt hash.
+  const identity =
+    purpose === REGISTRATION_PURPOSE ? { googleId } : { passwordHash };
   const fields = {
-    googleId,
+    ...identity,
     name,
     phone,
-    otpHash: registrationOtpHash(pendingEmail, code),
+    otpHash: registrationOtpHash(purpose, pendingEmail, code),
     attempts: 0,
     consumedAt: null,
     lastSentAt: now,
@@ -129,7 +177,7 @@ async function issueRegistrationOtp({ email, googleId, name, phone }) {
   };
 
   const current = await OtpChallenge.findOne({
-    purpose: REGISTRATION_PURPOSE,
+    purpose,
     email: pendingEmail,
   }).lean();
 
@@ -146,7 +194,7 @@ async function issueRegistrationOtp({ email, googleId, name, phone }) {
     }
 
     const filter = { _id: current._id };
-    const update = { $set: { ...fields } };
+    const update = { $set: { purpose, ...fields } };
     if (expired) {
       update.$set.sendCount = 1;
     } else {
@@ -182,7 +230,7 @@ async function issueRegistrationOtp({ email, googleId, name, phone }) {
 
   try {
     const challenge = await OtpChallenge.create({
-      purpose: REGISTRATION_PURPOSE,
+      purpose,
       email: pendingEmail,
       ...fields,
       sendCount: 1,
@@ -206,14 +254,14 @@ async function issueRegistrationOtp({ email, googleId, name, phone }) {
  * Consumes one verification attempt and, on a match, atomically marks the
  * challenge used so the same code can never be replayed.
  */
-async function verifyRegistrationCode({ challengeId, email, code }) {
+async function verifyRegistrationCode({ purpose, challengeId, email, code }) {
   const pendingEmail = normalizeEmail(email);
   const now = new Date();
 
   const challenge = await OtpChallenge.findOneAndUpdate(
     {
       _id: challengeId,
-      purpose: REGISTRATION_PURPOSE,
+      purpose,
       email: pendingEmail,
       consumedAt: null,
       expiresAt: { $gt: now },
@@ -236,7 +284,7 @@ async function verifyRegistrationCode({ challengeId, email, code }) {
   if (
     !signaturesMatch(
       challenge.otpHash,
-      registrationOtpHash(pendingEmail, code),
+      registrationOtpHash(purpose, pendingEmail, code),
     )
   ) {
     return {
@@ -392,10 +440,20 @@ function beginGoogleFlow(intent) {
   return (req, res) => {
     const config = googleAuthConfig();
     const redirectUri = resolveGoogleRedirectUri(req);
+    const redirectProblem = googleRedirectUriProblem(redirectUri);
     const failureRedirect =
       intent === OAUTH_INTENT_REGISTER ? "/signup" : "/login";
 
-    if (!config.configured || !redirectUri) {
+    if (!config.configured || !redirectUri || redirectProblem) {
+      if (redirectProblem && config.configured) {
+        // A deployed process pointed at a foreign callback (for example a
+        // developer's localhost) would send every user into a handshake that
+        // cannot complete. Refuse it and leave an actionable server log; the
+        // URL itself is configuration, never a secret.
+        console.error(
+          `[auth] Google OAuth redirect URI rejected (${redirectProblem}); it must be the https origin of APP_URL.`,
+        );
+      }
       req.flash(
         "error",
         "Google sign-in is not configured for this deployment.",
@@ -425,56 +483,34 @@ function beginGoogleFlow(intent) {
 }
 
 // ---------------------------------------------------------------------------
-// Registration (Google only)
+// Student registration: Google or manual email/password
 // ---------------------------------------------------------------------------
 
 authRouter.get("/signup", (req, res) => {
   return res.render("auth/signup", { pageTitle: "Sign Up" });
 });
 
-// Public manual account creation is closed. This route intentionally creates
-// nothing; it exists so stale clients get a clear answer instead of a 404.
-authRouter.post("/signup", (req, res) => {
-  req.flash(
-    "error",
-    "Student accounts are created with Google. Please continue with Google to sign up.",
-  );
-  return res.redirect("/signup");
-});
-
-authRouter.get("/signup/phone", (req, res) => {
-  const pending = readRegistrationState(req);
-  if (!pending) {
-    req.flash("error", "Please continue with Google to create your account.");
-    return res.redirect("/signup");
-  }
-  return res.render("auth/signup-phone", {
-    pageTitle: "Create Account",
-    verifiedEmail: pending.email,
-  });
-});
-
-authRouter.post("/signup/google/phone", requireDb, async (req, res) => {
+// Manual step 1: validate the address/password and keep only a bcrypt hash in
+// the session. No User exists yet; the phone + code steps still follow.
+authRouter.post("/signup/manual", requireDb, async (req, res) => {
   try {
-    const pending = readRegistrationState(req);
-    if (!pending) {
-      req.flash("error", "Please continue with Google to create your account.");
+    const email = normalizeEmail(req.body?.email);
+    const password = String(req.body?.password || "");
+
+    if (!EMAIL_PATTERN.test(email)) {
+      req.flash("error", "Enter a valid email address.");
+      return res.redirect("/signup");
+    }
+    if (password.length < MANUAL_PASSWORD_MIN_LENGTH) {
+      req.flash(
+        "error",
+        `Password must be at least ${MANUAL_PASSWORD_MIN_LENGTH} characters.`,
+      );
       return res.redirect("/signup");
     }
 
-    const phone = validateIndianPhone(req.body?.phone);
-    if (!phone) {
-      req.flash("error", "Enter a valid 10-digit Indian mobile number.");
-      return res.redirect("/signup/phone");
-    }
-
-    const existing = await User.findOne({
-      $or: [{ email: pending.email }, { googleId: pending.googleId }],
-    })
-      .select("_id")
-      .lean();
+    const existing = await User.findOne({ email }).select("_id").lean();
     if (existing) {
-      clearRegistrationState(req);
       req.flash(
         "error",
         "An account with this email already exists. Please log in with your existing account.",
@@ -482,54 +518,142 @@ authRouter.post("/signup/google/phone", requireDb, async (req, res) => {
       return res.redirect("/login");
     }
 
-    const issued = await issueRegistrationOtp({
-      email: pending.email,
-      googleId: pending.googleId,
-      name: pending.name,
-      phone,
-    });
-
-    if (!issued.ok) {
-      const message =
-        issued.reason === "too_many_sends"
-          ? "Too many verification codes were requested. Please wait a few minutes and try again."
-          : `Please wait ${issued.retryAfterSeconds} seconds before requesting another code.`;
-      req.flash("error", message);
-      return res.redirect(
-        issued.challengeId ? "/signup/verify" : "/signup/phone",
-      );
-    }
-
-    // The code leaves the server only inside this delivery call.
-    const delivered = await emailTransport.sendOtp(pending.email, issued.code);
-    if (!delivered) {
-      await OtpChallenge.deleteOne({ _id: issued.challenge._id });
-      req.flash(
-        "error",
-        "We could not send the verification email. Please try again in a moment.",
-      );
-      return res.redirect("/signup/phone");
-    }
-
-    req.session.otpChallengeId = String(issued.challenge._id);
-    req.session.googleRegistration = { ...pending, phone };
-    req.flash("success", `We sent a 6-digit code to ${pending.email}.`);
-    return res.redirect("/signup/verify");
-  } catch (err) {
-    console.error(
-      "[auth] Registration code request failed:",
-      err?.message || err,
-    );
-    req.flash("error", GENERIC_ERROR);
+    const passwordHash = await bcrypt.hash(password, 10);
+    clearRegistrationState(req);
+    req.session.manualRegistration = {
+      email,
+      // Manual signup collects no name; the account starts with the email
+      // local part, exactly like a Google identity without a display name.
+      name: email.split("@")[0],
+      passwordHash,
+      startedAt: Date.now(),
+    };
     return res.redirect("/signup/phone");
+  } catch (err) {
+    console.error("[auth] Manual signup start failed:", err?.message || err);
+    req.flash("error", GENERIC_ERROR);
+    return res.redirect("/signup");
   }
 });
 
+authRouter.get("/signup/phone", (req, res) => {
+  const flowName = activeRegistrationFlow(req);
+  const pending = flowName ? readRegistrationState(req, flowName) : null;
+  if (!flowName || !pending) {
+    req.flash("error", "Please start your account creation again.");
+    return res.redirect("/signup");
+  }
+  return res.render("auth/signup-phone", {
+    pageTitle: "Create Account",
+    verifiedEmail: pending.email,
+    mode: flowName,
+  });
+});
+
+/**
+ * Phone step shared by both flows: validate the number, refuse an account that
+ * appeared meanwhile, then issue the single live code for this purpose.
+ */
+function registrationPhoneHandler(flowName) {
+  const flow = REGISTRATION_FLOWS[flowName];
+
+  return async (req, res) => {
+    try {
+      const pending = readRegistrationState(req, flowName);
+      if (!pending) {
+        req.flash("error", "Please start your account creation again.");
+        return res.redirect("/signup");
+      }
+
+      const phone = validateIndianPhone(req.body?.phone);
+      if (!phone) {
+        req.flash("error", "Enter a valid 10-digit Indian mobile number.");
+        return res.redirect("/signup/phone");
+      }
+
+      const existing = await User.findOne({
+        $or:
+          flowName === "google"
+            ? [{ email: pending.email }, { googleId: pending.googleId }]
+            : [{ email: pending.email }],
+      })
+        .select("_id")
+        .lean();
+      if (existing) {
+        clearRegistrationState(req);
+        req.flash(
+          "error",
+          "An account with this email already exists. Please log in with your existing account.",
+        );
+        return res.redirect("/login");
+      }
+
+      const issued = await issueRegistrationOtp({
+        purpose: flow.purpose,
+        email: pending.email,
+        googleId: pending.googleId,
+        passwordHash: pending.passwordHash,
+        name: pending.name,
+        phone,
+      });
+
+      if (!issued.ok) {
+        const message =
+          issued.reason === "too_many_sends"
+            ? "Too many verification codes were requested. Please wait a few minutes and try again."
+            : `Please wait ${issued.retryAfterSeconds} seconds before requesting another code.`;
+        req.flash("error", message);
+        return res.redirect(
+          issued.challengeId ? "/signup/verify" : "/signup/phone",
+        );
+      }
+
+      // The code leaves the server only inside this delivery call.
+      const delivered = await emailTransport.sendOtp(
+        pending.email,
+        issued.code,
+      );
+      if (!delivered) {
+        await OtpChallenge.deleteOne({ _id: issued.challenge._id });
+        req.flash(
+          "error",
+          "We could not send the verification email. Please try again in a moment.",
+        );
+        return res.redirect("/signup/phone");
+      }
+
+      req.session.otpChallengeId = String(issued.challenge._id);
+      req.session[flow.sessionKey] = { ...pending, phone };
+      req.flash("success", `We sent a 6-digit code to ${pending.email}.`);
+      return res.redirect("/signup/verify");
+    } catch (err) {
+      console.error(
+        "[auth] Registration code request failed:",
+        err?.message || err,
+      );
+      req.flash("error", GENERIC_ERROR);
+      return res.redirect("/signup/phone");
+    }
+  };
+}
+
+authRouter.post(
+  "/signup/google/phone",
+  requireDb,
+  registrationPhoneHandler("google"),
+);
+authRouter.post(
+  "/signup/manual/phone",
+  requireDb,
+  registrationPhoneHandler("manual"),
+);
+
 authRouter.get("/signup/verify", async (req, res) => {
   try {
-    const pending = readRegistrationState(req);
-    if (!pending) {
-      req.flash("error", "Please continue with Google to create your account.");
+    const flowName = activeRegistrationFlow(req);
+    const pending = flowName ? readRegistrationState(req, flowName) : null;
+    if (!flowName || !pending) {
+      req.flash("error", "Please start your account creation again.");
       return res.redirect("/signup");
     }
 
@@ -555,6 +679,7 @@ authRouter.get("/signup/verify", async (req, res) => {
       verifiedEmail: pending.email,
       resendWaitSeconds,
       maxAttempts: REGISTRATION_OTP_MAX_ATTEMPTS,
+      mode: flowName,
     });
   } catch (err) {
     console.error("[auth] Verification page failed:", err?.message || err);
@@ -563,78 +688,78 @@ authRouter.get("/signup/verify", async (req, res) => {
   }
 });
 
-authRouter.post("/signup/google/verify", requireDb, async (req, res) => {
-  try {
-    const pending = readRegistrationState(req);
-    const challengeId = req.session?.otpChallengeId;
+/**
+ * Verification step shared by both flows: one atomic code consumption, one
+ * account created from the verified challenge, one regenerated session.
+ */
+function registrationVerifyHandler(flowName) {
+  const flow = REGISTRATION_FLOWS[flowName];
 
-    if (!pending || !pending.phone) {
-      req.flash("error", "Please continue with Google to create your account.");
-      return res.redirect("/signup");
-    }
-    if (!challengeId || !mongoose.isValidObjectId(challengeId)) {
-      req.flash(
-        "error",
-        "Your verification code expired. Please request a new one.",
-      );
-      return res.redirect("/signup/phone");
-    }
+  return async (req, res) => {
+    try {
+      const pending = readRegistrationState(req, flowName);
+      const challengeId = req.session?.otpChallengeId;
 
-    const code = String(req.body?.otp || "").replace(/\s+/g, "");
-    if (!REGISTRATION_OTP_PATTERN.test(code)) {
-      req.flash("error", "Enter the 6-digit code we emailed you.");
-      return res.redirect("/signup/verify");
-    }
-
-    const result = await verifyRegistrationCode({
-      challengeId,
-      email: pending.email,
-      code,
-    });
-
-    if (!result.ok) {
-      if (result.reason === "used") {
-        clearRegistrationState(req);
-        req.flash(
-          "error",
-          "This code has already been used. Please start again.",
-        );
+      if (!pending || !pending.phone) {
+        req.flash("error", "Please start your account creation again.");
         return res.redirect("/signup");
       }
-      if (result.reason === "expired") {
+      if (!challengeId || !mongoose.isValidObjectId(challengeId)) {
         req.flash(
           "error",
           "Your verification code expired. Please request a new one.",
         );
         return res.redirect("/signup/phone");
       }
-      if (result.reason === "too_many_attempts") {
+
+      const code = String(req.body?.otp || "").replace(/\s+/g, "");
+      if (!REGISTRATION_OTP_PATTERN.test(code)) {
+        req.flash("error", "Enter the 6-digit code we emailed you.");
+        return res.redirect("/signup/verify");
+      }
+
+      const result = await verifyRegistrationCode({
+        purpose: flow.purpose,
+        challengeId,
+        email: pending.email,
+        code,
+      });
+
+      if (!result.ok) {
+        if (result.reason === "used") {
+          clearRegistrationState(req);
+          req.flash(
+            "error",
+            "This code has already been used. Please start again.",
+          );
+          return res.redirect("/signup");
+        }
+        if (result.reason === "expired") {
+          req.flash(
+            "error",
+            "Your verification code expired. Please request a new one.",
+          );
+          return res.redirect("/signup/phone");
+        }
+        if (result.reason === "too_many_attempts") {
+          req.flash(
+            "error",
+            "Too many incorrect attempts. Please request a new code.",
+          );
+          return res.redirect("/signup/phone");
+        }
         req.flash(
           "error",
-          "Too many incorrect attempts. Please request a new code.",
+          `Incorrect code. ${result.attemptsLeft} attempt(s) left.`,
         );
-        return res.redirect("/signup/phone");
+        return res.redirect("/signup/verify");
       }
-      req.flash(
-        "error",
-        `Incorrect code. ${result.attemptsLeft} attempt(s) left.`,
-      );
-      return res.redirect("/signup/verify");
-    }
 
-    // The account is built only from the verified challenge and a literal
-    // server-side role; no client field can influence identity or role.
-    let user;
-    try {
-      user = await User.create({
-        name: result.challenge.name,
-        email: normalizeEmail(result.challenge.email),
-        googleId: String(result.challenge.googleId),
-        phone: result.challenge.phone,
-        role: "student",
-      });
-    } catch (err) {
-      if (err?.code === 11000) {
+      // A concurrent signup may have claimed the address after the code was
+      // issued; re-check before creation and still rely on the unique index.
+      const email = normalizeEmail(result.challenge.email);
+      const existing = await User.findOne({ email }).select("_id").lean();
+      if (existing) {
         clearRegistrationState(req);
         req.flash(
           "error",
@@ -642,79 +767,147 @@ authRouter.post("/signup/google/verify", requireDb, async (req, res) => {
         );
         return res.redirect("/login");
       }
-      throw err;
-    }
 
-    return await establishStudentSession(
-      req,
-      res,
-      user,
-      "Welcome to Flash Foods! Your account is ready.",
-    );
-  } catch (err) {
-    console.error("[auth] Registration verification failed:", err?.message || err);
-    req.flash("error", GENERIC_ERROR);
-    return res.redirect("/signup/verify");
-  }
-});
+      // The account is built only from the verified challenge and a literal
+      // server-side role; no client field can influence identity or role.
+      if (
+        (flowName === "google" && !result.challenge.googleId) ||
+        (flowName === "manual" && !result.challenge.passwordHash)
+      ) {
+        req.flash("error", GENERIC_ERROR);
+        return res.redirect("/signup");
+      }
 
-authRouter.post("/signup/google/resend", requireDb, async (req, res) => {
-  try {
-    const pending = readRegistrationState(req);
-    if (!pending || !pending.phone) {
-      req.flash("error", "Please enter your mobile number again to continue.");
-      return res.redirect(pending ? "/signup/phone" : "/signup");
-    }
+      let user;
+      try {
+        user = await User.create({
+          name: result.challenge.name,
+          email,
+          phone: result.challenge.phone,
+          role: "student",
+          ...(flowName === "google"
+            ? { googleId: String(result.challenge.googleId) }
+            : { passwordHash: result.challenge.passwordHash }),
+        });
+      } catch (err) {
+        if (err?.code === 11000) {
+          clearRegistrationState(req);
+          req.flash(
+            "error",
+            "An account with this email already exists. Please log in with your existing account.",
+          );
+          return res.redirect("/login");
+        }
+        throw err;
+      }
 
-    const issued = await issueRegistrationOtp({
-      email: pending.email,
-      googleId: pending.googleId,
-      name: pending.name,
-      phone: pending.phone,
-    });
-
-    if (!issued.ok) {
-      const message =
-        issued.reason === "too_many_sends"
-          ? "Too many verification codes were requested. Please wait a few minutes and try again."
-          : `Please wait ${issued.retryAfterSeconds} seconds before requesting another code.`;
-      req.flash("error", message);
+      return await establishStudentSession(
+        req,
+        res,
+        user,
+        "Welcome to Flash Foods! Your account is ready.",
+      );
+    } catch (err) {
+      console.error(
+        "[auth] Registration verification failed:",
+        err?.message || err,
+      );
+      req.flash("error", GENERIC_ERROR);
       return res.redirect("/signup/verify");
     }
+  };
+}
 
-    const delivered = await emailTransport.sendOtp(pending.email, issued.code);
-    if (!delivered) {
-      await OtpChallenge.deleteOne({ _id: issued.challenge._id });
-      req.flash(
-        "error",
-        "We could not send the verification email. Please try again in a moment.",
-      );
-      return res.redirect("/signup/phone");
+authRouter.post(
+  "/signup/google/verify",
+  requireDb,
+  registrationVerifyHandler("google"),
+);
+authRouter.post(
+  "/signup/manual/verify",
+  requireDb,
+  registrationVerifyHandler("manual"),
+);
+
+function registrationResendHandler(flowName) {
+  const flow = REGISTRATION_FLOWS[flowName];
+
+  return async (req, res) => {
+    try {
+      const pending = readRegistrationState(req, flowName);
+      if (!pending || !pending.phone) {
+        req.flash("error", "Please enter your mobile number again to continue.");
+        return res.redirect(pending ? "/signup/phone" : "/signup");
+      }
+
+      const issued = await issueRegistrationOtp({
+        purpose: flow.purpose,
+        email: pending.email,
+        googleId: pending.googleId,
+        passwordHash: pending.passwordHash,
+        name: pending.name,
+        phone: pending.phone,
+      });
+
+      if (!issued.ok) {
+        const message =
+          issued.reason === "too_many_sends"
+            ? "Too many verification codes were requested. Please wait a few minutes and try again."
+            : `Please wait ${issued.retryAfterSeconds} seconds before requesting another code.`;
+        req.flash("error", message);
+        return res.redirect("/signup/verify");
+      }
+
+      const delivered = await emailTransport.sendOtp(pending.email, issued.code);
+      if (!delivered) {
+        await OtpChallenge.deleteOne({ _id: issued.challenge._id });
+        req.flash(
+          "error",
+          "We could not send the verification email. Please try again in a moment.",
+        );
+        return res.redirect("/signup/phone");
+      }
+
+      req.session.otpChallengeId = String(issued.challenge._id);
+      req.flash("success", `We sent a new code to ${pending.email}.`);
+      return res.redirect("/signup/verify");
+    } catch (err) {
+      console.error("[auth] Resend failed:", err?.message || err);
+      req.flash("error", GENERIC_ERROR);
+      return res.redirect("/signup/verify");
     }
+  };
+}
 
-    req.session.otpChallengeId = String(issued.challenge._id);
-    req.flash("success", `We sent a new code to ${pending.email}.`);
-    return res.redirect("/signup/verify");
-  } catch (err) {
-    console.error("[auth] Resend failed:", err?.message || err);
-    req.flash("error", GENERIC_ERROR);
-    return res.redirect("/signup/verify");
-  }
-});
+authRouter.post(
+  "/signup/google/resend",
+  requireDb,
+  registrationResendHandler("google"),
+);
+authRouter.post(
+  "/signup/manual/resend",
+  requireDb,
+  registrationResendHandler("manual"),
+);
 
-authRouter.post("/signup/google/cancel", async (req, res) => {
-  const challengeId = req.session?.otpChallengeId;
-  clearRegistrationState(req);
-  try {
-    if (challengeId && mongoose.isValidObjectId(challengeId)) {
-      await OtpChallenge.deleteOne({ _id: challengeId, consumedAt: null });
+function registrationCancelHandler() {
+  return async (req, res) => {
+    const challengeId = req.session?.otpChallengeId;
+    clearRegistrationState(req);
+    try {
+      if (challengeId && mongoose.isValidObjectId(challengeId)) {
+        await OtpChallenge.deleteOne({ _id: challengeId, consumedAt: null });
+      }
+    } catch (err) {
+      console.error("[auth] Cancel cleanup failed:", err?.message || err);
     }
-  } catch (err) {
-    console.error("[auth] Cancel cleanup failed:", err?.message || err);
-  }
-  req.flash("success", "Account creation cancelled.");
-  return res.redirect("/signup");
-});
+    req.flash("success", "Account creation cancelled.");
+    return res.redirect("/signup");
+  };
+}
+
+authRouter.post("/signup/google/cancel", registrationCancelHandler());
+authRouter.post("/signup/manual/cancel", registrationCancelHandler());
 
 // ---------------------------------------------------------------------------
 // Google login

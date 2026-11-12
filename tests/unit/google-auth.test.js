@@ -19,7 +19,10 @@ import {
   requireVendor,
 } from "../../middleware/auth.js";
 import { emailTransport } from "../../utils/email.js";
-import { verifyGoogleIdToken } from "../../utils/google-auth.js";
+import {
+  googleRedirectUriProblem,
+  verifyGoogleIdToken,
+} from "../../utils/google-auth.js";
 import {
   formatLocalDateTime,
   formatPickupTime,
@@ -353,29 +356,31 @@ test("the real Google verifier rejects a malformed token instead of decoding it"
 // Signup surface
 // ---------------------------------------------------------------------------
 
-test("the signup page offers only Google and the manual endpoint creates nothing", async () => {
+test("the signup page offers Google and manual email signup, creating nothing yet", async () => {
   const client = createClient();
 
   const page = await client.request("GET", "/signup");
   assert.equal(page.status, 200);
   assert.match(page.text, /Continue with Google/);
   assert.match(page.text, /\/auth\/google\/register/);
-  assert.ok(!page.text.includes('name="password"'));
-  assert.ok(!page.text.includes('name="email"'));
+  assert.match(page.text, /action="\/signup\/manual"/);
+  assert.ok(page.text.includes('name="password"'));
+  assert.ok(page.text.includes('name="email"'));
 
-  const manual = await client.request("POST", "/signup", {
+  // Step 1 holds a pending hash only: no account and no code exist yet.
+  const manual = await client.request("POST", "/signup/manual", {
     name: "Manual Student",
     email: "manual.signup@flashfoods.test",
-    phone: "9001234567",
     password: "password123",
     role: "admin",
   });
   assert.equal(manual.status, 302);
-  assert.equal(manual.location, "/signup");
+  assert.equal(manual.location, "/signup/phone");
   assert.equal(
     await User.countDocuments({ email: "manual.signup@flashfoods.test" }),
     0,
   );
+  assert.equal(await OtpChallenge.countDocuments({}), 0);
 });
 
 test("the login page shows Google sign-in and keeps the email/password form", async () => {
@@ -1097,6 +1102,179 @@ test("Google authentication fails gracefully when OAuth credentials are missing"
     if (savedClientSecret === undefined)
       delete process.env.GOOGLE_CLIENT_SECRET;
     else process.env.GOOGLE_CLIENT_SECRET = savedClientSecret;
+  }
+});
+
+test("the redirect-URI guard classifies production configurations", () => {
+  const production = { appUrl: "https://flashfoods.test", nodeEnv: "production" };
+
+  assert.equal(googleRedirectUriProblem(undefined, production), "missing");
+  assert.equal(googleRedirectUriProblem("not a url", production), "invalid");
+  assert.equal(
+    googleRedirectUriProblem("http://flashfoods.test/auth/google/callback", production),
+    "not_https",
+  );
+  assert.equal(
+    googleRedirectUriProblem("http://localhost:3000/auth/google/callback", production),
+    "not_https",
+  );
+  assert.equal(
+    googleRedirectUriProblem("https://localhost:3000/auth/google/callback", production),
+    "origin_mismatch",
+  );
+  assert.equal(
+    googleRedirectUriProblem("https://other.example/auth/google/callback", production),
+    "origin_mismatch",
+  );
+  assert.equal(
+    googleRedirectUriProblem("https://flashfoods.test/auth/google/callback", production),
+    null,
+  );
+  // Development keeps the documented localhost callback.
+  assert.equal(
+    googleRedirectUriProblem("http://localhost:3000/auth/google/callback", {
+      nodeEnv: "development",
+    }),
+    null,
+  );
+});
+
+test("a production deployment refuses an OAuth callback on a developer machine", async () => {
+  const saved = {
+    nodeEnv: process.env.NODE_ENV,
+    appUrl: process.env.APP_URL,
+    redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
+  };
+  process.env.NODE_ENV = "production";
+  process.env.APP_URL = "https://flashfoods.test";
+  process.env.GOOGLE_OAUTH_REDIRECT_URI =
+    "http://localhost:3000/auth/google/callback";
+
+  try {
+    const client = createClient();
+    const start = await client.request("GET", "/auth/google/login");
+    assert.equal(start.status, 302);
+    assert.equal(start.location, "/login");
+    const page = await client.request("GET", "/login");
+    assert.match(page.text, /not configured/i);
+    await assertUnauthenticated(client);
+
+    const register = await client.request("GET", "/auth/google/register");
+    assert.equal(register.status, 302);
+    assert.equal(register.location, "/signup");
+  } finally {
+    if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = saved.nodeEnv;
+    process.env.APP_URL = saved.appUrl;
+    if (saved.redirectUri === undefined)
+      delete process.env.GOOGLE_OAUTH_REDIRECT_URI;
+    else process.env.GOOGLE_OAUTH_REDIRECT_URI = saved.redirectUri;
+  }
+});
+
+test("a production deployment accepts the callback on the application origin", async () => {
+  const saved = {
+    nodeEnv: process.env.NODE_ENV,
+    appUrl: process.env.APP_URL,
+    redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
+  };
+  process.env.NODE_ENV = "production";
+  process.env.APP_URL = "https://flashfoods.test";
+  process.env.GOOGLE_OAUTH_REDIRECT_URI =
+    "https://flashfoods.test/auth/google/callback";
+
+  try {
+    const client = createClient();
+    const start = await client.request("GET", "/auth/google/login");
+    assert.equal(start.status, 302);
+    const url = new URL(start.location);
+    assert.equal(url.origin, GOOGLE_AUTHORIZATION_HOST);
+    assert.equal(
+      url.searchParams.get("redirect_uri"),
+      "https://flashfoods.test/auth/google/callback",
+    );
+  } finally {
+    if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = saved.nodeEnv;
+    process.env.APP_URL = saved.appUrl;
+    if (saved.redirectUri === undefined)
+      delete process.env.GOOGLE_OAUTH_REDIRECT_URI;
+    else process.env.GOOGLE_OAUTH_REDIRECT_URI = saved.redirectUri;
+  }
+});
+
+test("login and register emit the same Google authorization request", async () => {
+  const saved = {
+    nodeEnv: process.env.NODE_ENV,
+    appUrl: process.env.APP_URL,
+    redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
+  };
+  process.env.NODE_ENV = "production";
+  process.env.APP_URL = "https://flashfoods.test";
+  delete process.env.GOOGLE_OAUTH_REDIRECT_URI;
+
+  try {
+    const client = createClient();
+    const login = await client.request("GET", "/auth/google/login");
+    const register = await client.request("GET", "/auth/google/register");
+    assert.equal(login.status, 302);
+    assert.equal(register.status, 302);
+
+    const loginUrl = new URL(login.location);
+    const registerUrl = new URL(register.location);
+    assert.equal(loginUrl.origin, GOOGLE_AUTHORIZATION_HOST);
+    assert.equal(registerUrl.origin, GOOGLE_AUTHORIZATION_HOST);
+
+    // Google validates the authorization request itself: the two flows must be
+    // indistinguishable to it. Only the per-attempt state and PKCE challenge
+    // may differ, so a login can never be rejected where registration worked.
+    assert.notEqual(
+      loginUrl.searchParams.get("state"),
+      registerUrl.searchParams.get("state"),
+    );
+    assert.notEqual(
+      loginUrl.searchParams.get("code_challenge"),
+      registerUrl.searchParams.get("code_challenge"),
+    );
+    for (const url of [loginUrl, registerUrl]) {
+      url.searchParams.set("state", "<state>");
+      url.searchParams.set("code_challenge", "<challenge>");
+    }
+    assert.equal(loginUrl.toString(), registerUrl.toString());
+    assert.deepEqual([...loginUrl.searchParams], [...registerUrl.searchParams]);
+  } finally {
+    if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = saved.nodeEnv;
+    process.env.APP_URL = saved.appUrl;
+    if (saved.redirectUri === undefined)
+      delete process.env.GOOGLE_OAUTH_REDIRECT_URI;
+    else process.env.GOOGLE_OAUTH_REDIRECT_URI = saved.redirectUri;
+  }
+});
+
+test("local development may still use the localhost OAuth callback", async () => {
+  const saved = {
+    nodeEnv: process.env.NODE_ENV,
+    redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
+  };
+  process.env.NODE_ENV = "development";
+  process.env.GOOGLE_OAUTH_REDIRECT_URI =
+    "http://localhost:3000/auth/google/callback";
+
+  try {
+    const client = createClient();
+    const start = await client.request("GET", "/auth/google/login");
+    assert.equal(start.status, 302);
+    assert.equal(
+      new URL(start.location).searchParams.get("redirect_uri"),
+      "http://localhost:3000/auth/google/callback",
+    );
+  } finally {
+    if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = saved.nodeEnv;
+    if (saved.redirectUri === undefined)
+      delete process.env.GOOGLE_OAUTH_REDIRECT_URI;
+    else process.env.GOOGLE_OAUTH_REDIRECT_URI = saved.redirectUri;
   }
 });
 

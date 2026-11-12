@@ -4,6 +4,7 @@ import { MenuItem } from "../models/MenuItem.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { getShopAvailability } from "../utils/shop-hours.js";
 import { decorateMenuItem } from "../utils/inventory.js";
+import { sortMenuItemsByAvailability } from "../utils/menu-sort.js";
 
 export const shopsRouter = express.Router();
 
@@ -25,7 +26,10 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
   }
   if (typeof shop.isOpen !== "boolean") shop.isOpen = true;
   const availability = getShopAvailability(shop);
-  const menuItems = (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
-    .map(decorateMenuItem);
+  // Availability first, then the existing name order inside each group.
+  const menuItems = sortMenuItemsByAvailability(
+    (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
+      .map(decorateMenuItem)
+  );
   return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems });
 });

@@ -7,7 +7,7 @@
   <p class="auth-identity">Code sent to <%= verifiedEmail %></p>
   <p class="auth-hint">Enter the 6-digit code from that email. It expires in 10 minutes; after <%= maxAttempts %> incorrect attempts you'll need a new code.</p>
 
-  <form method="post" action="/signup/google/verify" class="form" data-single-submit>
+  <form method="post" action="/signup/<%= mode %>/verify" class="form" data-single-submit>
     <label>
       <span>Verification code</span>
       <input
@@ -26,7 +26,7 @@
     <button class="btn portal-btn" type="submit">Verify and create account</button>
   </form>
 
-  <form method="post" action="/signup/google/resend" class="auth-secondary-action">
+  <form method="post" action="/signup/<%= mode %>/resend" class="auth-secondary-action">
     <button
       class="auth-link-btn"
       id="otp-resend-btn"
@@ -37,7 +37,7 @@
 
   <p class="auth-hint" style="text-align:center;">Wrong email? <a href="/signup">Start over</a></p>
 
-  <form method="post" action="/signup/google/cancel" class="auth-secondary-action">
+  <form method="post" action="/signup/<%= mode %>/cancel" class="auth-secondary-action">
     <button class="auth-link-btn" type="submit">Cancel</button>
   </form>
 </div>

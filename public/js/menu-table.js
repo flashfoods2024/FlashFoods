@@ -109,6 +109,39 @@
     if (clearEl) clearEl.hidden = !searchEl || !searchEl.value;
   };
 
+  // Stable availability grouping for live menu updates. The secondary key is
+  // the server-rendered `data-index` (the menu's existing order), not the
+  // current DOM position: a row that flips unavailable and back returns to its
+  // original place instead of drifting. Re-appending existing <tr> nodes cannot
+  // duplicate or drop a row. Vendor/import tables have no [data-available]
+  // rows, so they are left exactly as they are.
+  window.__menuTable.sortByAvailability = function() {
+    var tbody = document.querySelector('#import-table tbody');
+    if (!tbody) return;
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+    var hasAvailabilityRows = rows.some(function(row) {
+      return row.hasAttribute('data-available');
+    });
+    if (!hasAvailabilityRows) return;
+
+    rows.sort(function(a, b) {
+      var ai = parseInt(a.getAttribute('data-index'), 10);
+      var bi = parseInt(b.getAttribute('data-index'), 10);
+      if (isNaN(ai) || isNaN(bi)) return 0;
+      return ai - bi;
+    });
+
+    var available = rows.filter(function(row) {
+      return row.getAttribute('data-available') !== 'false';
+    });
+    var unavailable = rows.filter(function(row) {
+      return row.getAttribute('data-available') === 'false';
+    });
+    available.concat(unavailable).forEach(function(row) {
+      tbody.appendChild(row);
+    });
+  };
+
   var applyFilters = window.__menuTable.applyFilters;
 
   if (searchEl) {
