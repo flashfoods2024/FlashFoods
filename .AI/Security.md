@@ -85,12 +85,30 @@
 - Webhook (`routes/webhooks.js`): raw body, shop-specific secret, missing secret ⇒ 503,
   constant-time comparison (`utils/webhook-signature.js`), idempotency via the atomic
   `webhookEventId` precondition. Duplicate deliveries ack 200 without re-processing.
+  Payload amount and currency are verified against the persisted order; `payment.captured`
+  and `order.paid` confirm only a captured payment entity, `payment.authorized` never does.
+- Browser verification resolves the order → shop credentials (never the session cart) and
+  never reports success for a cancelled order.
+- Same-order retry (`POST /api/payments/razorpay/retry`) is the only way the browser may start
+  a second attempt: authenticated student, ownership checked against the internal order,
+  `pending_payment` + inside the 60-minute window, no `manual_review`, and the shop's own
+  checkout keys — never the platform keys for a vendor-owned shop. It queries
+  `orders.fetchPayments` first and refuses when a payment is captured (confirming it instead)
+  or authorized/pending. It creates no order, slot or inventory hold, and returns only the
+  public `key_id`, Razorpay order id and amount.
+- Confirmation is funnelled through `utils/payment-confirmation.js`, so browser, webhook and
+  reconciliation share one idempotent transition; a race produces one `paid` order and one
+  stock deduction.
+- Reconciliation (`utils/payment-reconciliation.js`) only ever *confirms* or *refunds*; it
+  never creates orders, and the expiry sweep skips any order whose payment state is
+  unverified. Refunds are single-flight and checked against `amount_refunded` before retry.
 - PhonePe callback verifies status and amount before `paid`.
 - Easebuzz callback verifies the response hash.
 - Refunds are single-flight (`refundStatus` claim) and use `amountChargedPaise`.
 - Mock checkout is hard-gated to the `testing` shop slug.
-- **Standing risk:** `routes/orders.js` contains temporary debug logging of the Razorpay
-  key id and partial secret fragments — remove before production, never extend it.
+- The temporary Razorpay credential debug logging in `routes/orders.js` was removed on
+  2026-11-14; do not reintroduce it. Payment logging goes through `utils/payment-log.js`,
+  which serialises an allowlist of fields only (no keys, secrets, signatures or payloads).
 - Gateway secrets are stored plaintext in `Shop.paymentSettings` (schema decision);
   never expose them to views, logs or API responses.
 

@@ -1,13 +1,14 @@
 # Status — Current State
 
-> Snapshot: **2026-11-13**. Revision `d92ce4f` (manual signup + student availability sorting)
-> plus the uncommitted inventory, auth, menu-sort and regression-remediation work described
-> in §3 and §7. Status answers "what is true now". History answers "what happened and why".
+> Snapshot: **2026-11-14**. Revision `9e120e6` (manual signup + student availability sorting)
+> plus the uncommitted inventory, auth, menu-sort, regression-remediation and payment
+> reliability work described in §3 and §7. Status answers "what is true now". History
+> answers "what happened and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (45 files, 599 tests at the latest run: **599 pass, 0 fail**;
+- Unit suite: `npm test` (46 files, 649 tests at the latest run: **649 pass, 0 fail**;
   in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -23,7 +24,8 @@
 | Cart → checkout → order lifecycle | working | `stage1-comprehensive`, order-math suites |
 | Cart quantity stepper + autosave | working; isolated browser checks | `views/cart/index.ejs`, `routes/cart.js`, `tests/unit/cart-line.test.js` |
 | Razorpay, Easebuzz, PhonePe payment paths | working | verify/callback/webhook unit tests |
-| Razorpay webhook (signature, idempotency) | working | webhook signature + idempotency tests |
+| Razorpay webhook (signature, idempotency) | hardened 2026-11-14: `payment.captured`, `order.paid` (captured only), `payment.failed`; payload amount/currency verified; shared confirmation service; no dashboard registration yet (operator step) | `routes/webhooks.js`, `tests/unit/payment-reliability.test.js` |
+| Razorpay payment recovery | implemented 2026-11-14: browser retry/timeout/recovery UI, independent reconciliation sweep, expiry guard (no cancellation on unverified payment), late-capture recovery or refund, tracked `paymentRecovery`/`paymentReconciliation` ledger, structured `[payment]` logs | `utils/payment-confirmation.js`, `utils/payment-reconciliation.js`, `server.js`, `views/cart/index.ejs`, `tests/unit/payment-reliability.test.js` |
 | Cancel / partial adjustment / refunds | working for Razorpay + PhonePe | cancel/adjust suites |
 | QR pickup (primary) + OTP (backup) | working; verification UI lives on Pending Orders, legacy `GET /vendor/verify` page removed (404) | QR/OTP guard suites, replay tests |
 | Vendor order console, pending counts | working | vendor E2E, socket emit sites |
@@ -115,6 +117,46 @@
   `views/cart/index.ejs`, `views/partials/menu-table.ejs`, `views/partials/menu-manager.ejs`.
   No schema change or migration.
 
+- **Uncommitted (2026-11-14):** payment reliability remediation. New
+  `utils/payment-confirmation.js` (one idempotent `pending_payment → paid` service used by the
+  browser route, the webhook and reconciliation, plus late-capture recovery/refund),
+  `utils/payment-reconciliation.js` (bounded sweep every 2 minutes, per-order backoff, expiry
+  hold guard), `utils/razorpay-gateway.js` (single SDK seam) and `utils/payment-log.js`
+  (allowlisted structured logs). `routes/webhooks.js` hardened (`order.paid`,
+  captured-only rule, payload amount/currency verification, `payment.failed` cannot downgrade a
+  paid order). `routes/orders.js`: `/verify-payment` no longer depends on the session cart,
+  resolves credentials from the order's shop, classifies pending vs terminal outcomes, adds
+  `GET /api/payments/razorpay/status/:razorpayOrderId`, and the existing status endpoint now
+  reports `paymentState` and can trigger a bounded recovery check; the plaintext
+  `RAZORPAY CRED DEBUG` block is removed. `utils/inventory.js` expiry accepts
+  `skipOrderIds`; `server.js` reconciles before expiring. `models/Order.js` adds
+  `paymentConfirmedVia`, `paymentRecovery`, `paymentReconciliation` (no migration; old
+  documents read defaults). `views/cart/index.ejs` adds timeout/AbortController/backoff
+  retries, `modal.ondismiss`, `payment.failed`, three payment states and session-storage
+  recovery; `views/orders/show.ejs` renders payment/refund states and stops polling terminal
+  orders. New `tests/unit/payment-reliability.test.js` (34 tests). No price, discount, gateway
+  or credential change; no production data touched. Reports:
+  `Build/Reports/FLASHFOODS_PAYMENT_RELIABILITY_IMPLEMENTATION.md` and
+  `Build/Reports/FLASHFOODS_PAYMENT_RELIABILITY_TEST_MATRIX.md`.
+- **Uncommitted (2026-11-14, follow-up):** `payment.failed` no longer cancels the order. The
+  handler appends the attempt to `Order.paymentAttempts` (payment id, status, event timestamp,
+  error code/description, webhook event id; last 10 kept) and leaves the order
+  `pending_payment` with its pickup slot reserved, because Razorpay can capture after a failed
+  attempt on the same Razorpay order id. A `paid` order is never downgraded. Late-capture
+  recovery now also recognises orders the previous handler cancelled with a failed payment id
+  in `paymentNote` (`cancellationActor: "system"`), so pre-fix orders can still be recovered.
+  Owner-notification still fires only after the database confirms `paid`. Report:
+  `Build/Reports/FLASHFOODS_RAZORPAY_PAYMENT_RETRY_FIX.md`.
+- **Uncommitted (2026-11-14, checkout recovery):** the cart page stores the Razorpay order id
+  the moment `/create-razorpay-order` succeeds and keeps it through `payment.failed` and
+  checkout dismissal; a new `POST /api/payments/razorpay/retry` authorises a same-order retry
+  (ownership, payability, gateway payment list, shop keys) and never creates an order, slot or
+  inventory hold; `payment.failed` now offers **Retry payment** instead of forgetting the
+  reference, and an unknown outcome still offers **Check payment status**. Legacy failed notes
+  are no longer labelled "Captured" in admin (`utils/admin.js#paymentStatusLabel`) and a
+  cancelled vendor order reads "Not Paid". Report:
+  `Build/Reports/FLASHFOODS_CHECKOUT_RECOVERY_HARDENING.md`.
+
 ## 4. In-flight features
 
 | Feature | State |
@@ -134,7 +176,10 @@
 6. Socket.IO has no authentication.
 7. Cart is session-only; lost on restart.
 8. Invoice PDFs depend on `BILLING_STORAGE_DIR` being persistent and shared.
-9. Temporary debug logging in `routes/orders.js` prints partial Razorpay credentials.
+9. The Razorpay webhook is implemented and hardened but **not registered** in the production
+   Razorpay Dashboard. Until it is, browser verification plus reconciliation are the only
+   confirmation channels (and the reconciliation late-capture scan covers post-expiry
+   captures). Registration steps are in the payment reliability report.
 10. Default Playwright config mutates a real database if `MONGO_URI` points at one.
 11. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
 12. The Inventory page's own "add item" form does not offer a food type; items created
@@ -160,7 +205,9 @@
 2. Keep billing safe: production template/activation and storage durability (F13).
 3. Decide F09 navigation scope before implementing Phases 2–6.
 4. Session store + Socket.IO auth before any multi-instance deployment.
-5. Remove the temporary payment debug logging before production.
+5. Register the production Razorpay webhook (URL `https://flashfoods.in/webhooks/razorpay`,
+   events `payment.captured`, `payment.failed`, `order.paid`) with a dashboard-generated
+   secret stored as `RAZORPAY_WEBHOOK_SECRET`, then send a test delivery and confirm 200.
 
 ## 7. Verification status
 
@@ -233,6 +280,14 @@
   current output contains no parameter that could produce the mismatch. Added the parity test
   “login and register emit the same Google authorization request”: `tests/unit/google-auth.test.js`
   44/44.
+- **Payment reliability (2026-11-14):** full `npm test` → **649/649 pass** (46 files,
+  including `payment-reliability` 50/50 after the `payment.failed` and same-order-retry work). Focused regression set
+  (`webhook-signature`, `payment-verification`, `inventory`, `order-cancel`, `order-adjust`,
+  `notification-dispatch`) 59/59; `stage1-comprehensive` 10/10; re-run of
+  `payment-reliability` + `stage1-comprehensive` after the final view edit 44/44.
+  `node --check` on every changed server module, EJS compile of `views/cart/index.ejs` and
+  `views/orders/show.ejs`. No real payment, refund, deploy or dashboard change was made;
+  browser-level checkout behaviour remains unexercised because it needs a live gateway.
 - **Regression remediation (2026-11-13):** R1–R5 fixed and verified. `vendor-completed-orders`
   17/17, `student-vendor-contact` 9/9, `menu-availability-sort` 10/10, related inventory/menu/
   prep/cart suites 90/90, full `npm test` **599/599**. R1 hidden rules, R2 44px contact targets,

@@ -45,7 +45,7 @@
     <div><span>Parcel Charge</span><strong><%= formatMoney(order.parcelCharge) %></strong></div>
     <% } %>
     <div><span>Vendor</span><strong><%= order.shop?.vendor?.name || "Unassigned" %></strong></div>
-    <div><span>Transaction ID</span><strong class="mono"><%= order.transactionId || order.paymentNote || "Not available" %></strong></div>
+    <div><span>Transaction ID</span><strong class="mono"><%= typeof transactionRef !== "undefined" ? transactionRef : (order.transactionId || order.paymentNote || "Not available") %></strong></div>
     <div><span>Refund status</span><strong><%= order.refundStatus %></strong></div>
     <% if (order.adjustedAt) { %>
       <div><span>Original Total</span><strong><%= formatMoney(order.originalTotal) %></strong></div>

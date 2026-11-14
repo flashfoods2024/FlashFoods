@@ -13,6 +13,10 @@ import { MenuItem } from "./models/MenuItem.js";
 import { Order } from "./models/Order.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
 import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
+import {
+  collectPendingPaymentHoldIds,
+  reconcilePendingRazorpayPayments,
+} from "./utils/payment-reconciliation.js";
 import { sweepDueInventoryResets } from "./utils/inventory-reset.js";
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
@@ -388,16 +392,42 @@ const server = app.listen(port, "0.0.0.0", () => {
 
 initSocket(server);
 
-// Abandoned checkouts hold their inventory reservation until this sweep runs.
-// No other transition frees an unpaid order, so stock would otherwise stay
-// reserved forever.
-function sweepExpiredCheckouts() {
-  expireStalePendingPaymentOrders()
-    .then(({ expiredShops }) => Promise.all(expiredShops.map(emitMenuSnapshot)))
-    .catch((err) => console.error("[Inventory] expiry sweep failed:", err.message));
+// Abandoned checkouts hold their pickup slot until this sweep runs. Before
+// cancelling on age alone the sweep asks the payment reconciler whether the
+// gateway may have captured the money: an order whose payment is confirmed, or
+// whose gateway state cannot be verified, is never cancelled here.
+async function sweepExpiredCheckouts() {
+  try {
+    const guard = await collectPendingPaymentHoldIds();
+    if (!guard.ok) {
+      console.error("[Inventory] expiry sweep skipped: payment guard unavailable");
+      return;
+    }
+    const { expiredShops } = await expireStalePendingPaymentOrders({
+      skipOrderIds: guard.holdOrderIds,
+    });
+    await Promise.all(expiredShops.map(emitMenuSnapshot));
+  } catch (err) {
+    console.error("[Inventory] expiry sweep failed:", err.message);
+  }
 }
 sweepExpiredCheckouts();
 setInterval(sweepExpiredCheckouts, 10 * 60 * 1000).unref();
+
+// Independent payment reconciliation. Runs more often than the expiry sweep so a
+// capture whose browser callback was lost is confirmed within minutes instead of
+// waiting an hour. Bounded per sweep, per order, and single-flight.
+function sweepPaymentReconciliation() {
+  reconcilePendingRazorpayPayments()
+    .then((summary) => {
+      if (summary?.ok !== false && (summary?.confirmed || 0) + (summary?.refunded || 0) > 0) {
+        console.log("[payment] reconciliation sweep:", JSON.stringify(summary));
+      }
+    })
+    .catch((err) => console.error("[payment] reconciliation sweep failed:", err.message));
+}
+sweepPaymentReconciliation();
+setInterval(sweepPaymentReconciliation, 2 * 60 * 1000).unref();
 
 // Daily stock reset. Each shop's current stock returns to its configured
 // default at its local reset time (Shop.inventoryResetTime in Shop.timezone).

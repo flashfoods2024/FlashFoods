@@ -135,6 +135,24 @@ const orderSchema = new mongoose.Schema(
     // Used to make webhook delivery idempotent (no duplicate processing).
     webhookEventId: { type: String, default: "" },
 
+    // Individual Razorpay payment attempts made against this order's Razorpay
+    // order id. A failed attempt is history, never the order's state: Razorpay
+    // allows another attempt on the same order (UPI retries routinely emit
+    // `payment.failed` and then `payment.captured`), so the order stays
+    // `pending_payment` and the attempt is appended here instead. Bounded to
+    // the 10 most recent attempts.
+    paymentAttempts: [
+      {
+        paymentId: { type: String, default: "" },
+        status: { type: String, default: "" },
+        at: { type: Date, default: null },
+        errorCode: { type: String, default: "" },
+        errorDescription: { type: String, default: "" },
+        source: { type: String, default: "webhook" },
+        eventId: { type: String, default: "" },
+      },
+    ],
+
     // Generic gateway transaction reference for non-Razorpay gateways
     // (e.g. Easebuzz). Lets the pending-order tracking pattern be reused
     // without overloading the Razorpay-specific identifier fields.
@@ -158,6 +176,41 @@ const orderSchema = new mongoose.Schema(
     // Set when an order transitions to `paid`; refund math must use this value
     // rather than the mutable `total`.
     amountChargedPaise: { type: Number, default: null },
+
+    // Which channel confirmed the payment. The database is authoritative; this
+    // field only records how the confirmation arrived.
+    paymentConfirmedVia: {
+      type: String,
+      enum: ["", "browser_verify", "webhook", "reconciliation"],
+      default: "",
+    },
+
+    // Tracked recovery case for captured money that could not become a fulfilled
+    // order: a late capture awaiting refund, an in-flight refund, or a case that
+    // needs a human. A captured payment must never disappear without one of these.
+    paymentRecovery: {
+      state: {
+        type: String,
+        enum: ["none", "recovering", "refund_pending", "refunded", "manual_review"],
+        default: "none",
+      },
+      reason: { type: String, default: "" },
+      amountPaise: { type: Number, default: null },
+      detectedAt: { type: Date, default: null },
+      resolvedAt: { type: Date, default: null },
+      refundAttemptedAt: { type: Date, default: null },
+      lastError: { type: String, default: "" },
+    },
+
+    // Gateway reconciliation ledger: how often the payment state was checked and
+    // when the next bounded retry is due.
+    paymentReconciliation: {
+      attempts: { type: Number, default: 0, min: 0 },
+      lastAttemptAt: { type: Date, default: null },
+      nextAttemptAt: { type: Date, default: null },
+      lastResult: { type: String, default: "" },
+      lastError: { type: String, default: "" },
+    },
 
     // Deprecated reservation snapshot. Historical records remain auditable,
     // but this field no longer affects stock, availability or orderability.

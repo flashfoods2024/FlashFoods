@@ -81,3 +81,39 @@ export function formatOrderStatus(status) {
 export function formatBooleanStatus(value, trueLabel = "Enabled", falseLabel = "Disabled") {
   return value ? trueLabel : falseLabel;
 }
+
+// A failed attempt is recorded in `paymentAttempts`, and the previous
+// `payment.failed` handler also wrote that payment id into `paymentNote`. Such a
+// note is not evidence of a capture, so it must never be labelled "Captured".
+function failedAttemptPaymentIds(order) {
+  const attempts = Array.isArray(order?.paymentAttempts) ? order.paymentAttempts : [];
+  return new Set(
+    attempts
+      .filter((attempt) => attempt && String(attempt.status || "") === "failed")
+      .map((attempt) => String(attempt.paymentId || ""))
+      .filter(Boolean),
+  );
+}
+
+export function hasCapturedPaymentReference(order) {
+  const note = String(order?.paymentNote || "");
+  if (!note || note === "mock") return false;
+  return !failedAttemptPaymentIds(order).has(note);
+}
+
+export function paymentStatusLabel(order) {
+  if (order?.status === "cancelled") {
+    return order.refundStatus === "completed" ? "Refunded" : "Cancelled";
+  }
+  if (order?.status === "pending_payment") return "Pending";
+  if (hasCapturedPaymentReference(order)) return "Captured";
+  return "Paid";
+}
+
+export function paymentReference(order) {
+  const transactionId = String(order?.transactionId || "");
+  if (transactionId) return transactionId;
+  const note = String(order?.paymentNote || "");
+  if (note && failedAttemptPaymentIds(order).has(note)) return "Not available";
+  return note || "Not available";
+}

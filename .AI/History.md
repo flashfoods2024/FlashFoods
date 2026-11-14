@@ -399,3 +399,114 @@
 - `.AI/Reports/Archive/` — billing template archives and prior work documentation
 
 **No source code, test files, payment integrations, CSS, or EJS templates were modified.**
+
+## 2026-11-14 — Payment reliability: captured payments can no longer be lost
+
+**Trigger.** A ₹88 Razorpay payment (Paytm, iPhone, slow link) was captured on 2026-11-13
+while the order stayed `pending_payment`; the vendor never saw it and the operator refunded
+manually. Read-only root cause: `Build/Reports/FLASHFOODS_PAYMENT_FAILURE_ROOT_CAUSE_AUDIT.md`.
+Cause: the only configured confirmation channel was the browser `POST /verify-payment` (no
+webhook was registered), that single unguarded `fetch` did not complete, and nothing server-side
+reconciled; the 60-minute sweep then cancelled the order on age alone and a later
+`payment.captured` would have been swallowed without a refund.
+
+**What changed.**
+- `utils/payment-confirmation.js` — one idempotent confirmation service used by the browser
+  route, the webhook and reconciliation. Verifies captured status, order id, currency and exact
+  paise; confirms through `confirmOrderWithInventory`; notifies the vendor only after the
+  database commit. Adds late-capture handling: recover (reopen → re-reserve pickup slot →
+  confirm) when the pickup time is at most 30 minutes past and stock/capacity allow, otherwise
+  refund with a single-flight guard and an `amount_refunded` check; non-recoverable
+  cancellations become tracked manual-review cases.
+- `utils/payment-reconciliation.js` — 2-minute sweep via `orders.fetchPayments`, per-order
+  backoff (30 s → 10 min, 8 attempts, 24 h escalation), single-flight, refund retries, and a
+  late-capture scan over recently expired orders. `collectPendingPaymentHoldIds()` is the
+  expiry guard: `server.js` now reconciles before cancelling and skips held orders.
+- `routes/webhooks.js` — `payment.captured` + `order.paid` (captured entity only),
+  `payment.authorized` explicitly ignored, payload amount/currency verified, `payment.failed`
+  cannot downgrade a paid order.
+- `routes/orders.js` — `/verify-payment` resolves the order and its shop credentials instead of
+  the session cart, distinguishes retryable pending from terminal outcomes, and the status
+  endpoints expose `paymentState`; the plaintext `RAZORPAY CRED DEBUG` block was removed.
+- `views/cart/index.ejs` — request timeout via `AbortController`, 4 attempts with exponential
+  backoff, `modal.ondismiss`, `payment.failed`, three visible payment states, session-storage
+  recovery by Razorpay order id, and an explicit "do not pay again" path.
+- `models/Order.js` — `paymentConfirmedVia`, `paymentRecovery`, `paymentReconciliation`
+  (additive; no migration needed).
+
+**Deliberate limits.** No checkout/gateway/price change, no new dependency, no key rotation, no
+deploy, no dashboard change, no real payment or refund in tests. FlashFoods has no admin alert
+channel, so a manual-review case is a durable order record plus a structured `[payment]` error
+log — documented as a limitation rather than inventing an email/Slack destination.
+
+**Verification.** `npm test` 633/633 (new `payment-reliability` 34/34); focused payment /
+inventory / cancel / adjust / notification suites 59/59; `stage1-comprehensive` 10/10.
+Browser checkout was not exercised (needs a live gateway).
+
+**Lesson.** A payment confirmation channel is not "implemented" because the handler exists: it
+is only active once it is registered and its delivery is proven. Until then every confirmation
+must assume the customer's browser can vanish at any moment.
+
+## 2026-11-14 — `payment.failed` is an attempt, not a cancelled order
+
+**Problem found in review.** The webhook cancelled the whole order, stamped the failed payment
+id into `paymentNote` and released the pickup slot on a single `payment.failed` event. Razorpay
+allows another attempt against the same Razorpay order id and UPI retries routinely emit
+`payment.failed` followed by `payment.captured`, so a successful retry arrived at a cancelled
+order and fell through late-capture recovery into `manual_review` (its cancellation reason
+matched none of the recoverable ones). Side effect of the same write: `routes/admin.js` maps a
+non-`mock` `paymentNote` to "Captured", so a failed attempt made a pending order look captured
+in the admin list.
+
+**Fix.** `payment.failed` now only appends an attempt to the new `Order.paymentAttempts`
+(payment id, status, event timestamp, error code/safe description, webhook event id; `$slice`
+keeps the last 10, `paymentAttempts.eventId` + `webhookEventId` make redelivery idempotent).
+The order keeps `pending_payment`, its `paymentNote`, its pickup slot and its stock, so the
+next `payment.captured` on the same Razorpay order confirms it through
+`confirmCapturedRazorpayPayment` and the vendor is notified after the database commit. A `paid`
+order is never downgraded by a delayed failure. Late-capture recovery also treats legacy rows
+cancelled by the old handler (`cancellationActor: "system"` + `pay_…`/`failed` in
+`paymentNote`) as recoverable, so existing stranded orders can still be healed.
+
+**Tests.** The old assertion that `payment.failed` cancels was replaced by seven scenarios:
+failed attempt keeps order payable and slot reserved, failed→captured confirms once and shows
+in the vendor pending query, delayed failed never downgrades a paid order, several failed
+attempts create one payable order and no duplicate, duplicate failed delivery records one
+attempt, failed attempts do not block the expiry lifecycle, and a legacy cancelled-on-failure
+order is recovered by a capture. `payment-reliability` 40/40; full `npm test` 639/639.
+
+**Lesson.** A gateway event describes a *payment attempt*; the order's payment state belongs to
+the application. Cancelling an order on an attempt-level event converts a recoverable retry
+into a manual refund.
+
+## 2026-11-14 — Same-order checkout retry and browser-independent recovery
+
+**Problem.** `views/cart/index.ejs` called `forgetPendingOrder()` inside the Razorpay
+`payment.failed` handler and stored the Razorpay order id only from the success handler, so a
+failed attempt erased the only browser-side pointer to an order that was still payable. The
+customer's next tap created a *second* FlashFoods order (second pickup slot, second pending
+row), and after a reload there was nothing to recover with.
+
+**Fix.** The reference is written immediately after `/create-razorpay-order` succeeds, kept
+through `payment.failed` and through checkout dismissal (nothing was charged in the dismissal
+case either), and cleared only on a verified terminal outcome or a confirmation. A new
+`POST /api/payments/razorpay/retry` is the single way to start a second attempt: authenticated
+student, ownership, `pending_payment` inside the 60-minute window, no `manual_review`, the shop's
+own keys, and a fresh `orders.fetchPayments` check that refuses a captured payment (confirming
+it instead) or an authorized/pending one. It creates no order, slot or inventory hold, so
+multiple failed attempts still end in exactly one `paid` order and one deduction. A known
+failure offers **Retry payment**; an unknown outcome offers **Check payment status** and never a
+second charge. Legacy `paymentNote` values holding a failed attempt's id are no longer labelled
+"Captured" in admin (`utils/admin.js#paymentStatusLabel`, `paymentReference`), and a cancelled
+vendor order reads "Not Paid" instead of "Payment Confirmed".
+
+**Tests.** New in `payment-reliability`: retry authorisation returns the shop configuration and
+creates nothing; retry then capture confirms one order with one deduction and one vendor-visible
+order; a gateway-side capture is confirmed instead of charging twice; authorized payment and
+paid/cancelled/expired/manual-review orders are refused; gateway outage refuses safely;
+reload-then-recover by Razorpay id; duplicate submissions confirm once; legacy labels. Full
+`npm test` 649/649.
+
+**Lesson.** Recovery state that lives only in a success callback disappears exactly when it is
+needed. Store the reference when the order is created, and let the server — not the browser
+session — decide whether another charge is allowed.

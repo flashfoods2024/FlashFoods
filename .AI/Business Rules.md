@@ -165,6 +165,23 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
   (403) and stamps `paymentNote: "mock"`. It exists for tests only.
 - Webhook: raw body, shop-specific secret, 503 when the secret is missing (fail closed),
   idempotent via `Order.webhookEventId`.
+- **A retry pays the existing order.** A failed attempt keeps the FlashFoods order and its
+  pickup slot; the customer retries the *same* Razorpay order (new payment id) and a capture
+  confirms that same order exactly once. A retry never creates a second order, slot or stock
+  hold, and it is refused once a payment is captured or in flight.
+- **A failed payment attempt is not a failed order.** `payment.failed` records the attempt
+  (payment id, error, event id) and leaves the order `pending_payment` with its pickup slot
+  and stock untouched, so a retry on the same Razorpay order id can still confirm it. The order
+  leaves `pending_payment` only through a confirmed capture or the 60-minute expiry sweep.
+- **A captured payment is never lost.** It must end in a confirmed order visible to the
+  vendor, or in a tracked refund/recovery record. Browser verification, webhook and
+  reconciliation all share one confirmation service and are idempotent together.
+- Late capture on an order cancelled as `payment_expired`: the order is recovered when the
+  pickup time is at most **30 minutes** past and stock/pickup capacity still allow it;
+  otherwise the captured amount is refunded and the refund reference persisted. Any other
+  cancellation (e.g. vendor) is a tracked manual-review case, never an automatic refund.
+- An unpaid order is only cancelled by the 60-minute expiry sweep after the gateway confirms
+  there is no captured payment; an unreachable/ambiguous gateway holds the order instead.
 
 ## 8. Refunds and adjustments
 

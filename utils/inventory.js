@@ -876,10 +876,17 @@ export async function expireStalePendingPaymentOrders({
   now = new Date(),
   ttlMs = PENDING_PAYMENT_TTL_MS,
   shopId = null,
+  // Orders the payment reconciler could not prove unpaid. They must not be
+  // cancelled on age alone: the gateway may have captured the money.
+  skipOrderIds = [],
 } = {}) {
   const cutoff = new Date(now.getTime() - ttlMs);
   const query = { status: "pending_payment", createdAt: { $lte: cutoff } };
   if (shopId) query.shop = shopId;
+  const skip = (Array.isArray(skipOrderIds) ? skipOrderIds : []).filter((id) =>
+    mongoose.isValidObjectId(String(id)),
+  );
+  if (skip.length) query._id = { $nin: skip };
 
   const stale = await Order.find(query).select("_id shop pickupTime").lean();
   const expired = [];

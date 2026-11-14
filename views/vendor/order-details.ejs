@@ -18,8 +18,8 @@
 <% const isAdjusted = !!(order.adjustedAt); %>
 <% const paymentStatus = order.status === "pending_payment"
   ? "Payment Pending"
-  : order.status === "cancelled" && order.refundStatus === "completed"
-    ? "Refunded"
+  : order.status === "cancelled"
+    ? (order.refundStatus === "completed" ? "Refunded" : "Not Paid")
     : "Payment Confirmed"; %>
 <% const timelineStage = order.collectedAt
   ? 5

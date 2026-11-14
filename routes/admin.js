@@ -40,6 +40,8 @@ import {
 import {
   formatOrderStatus,
   normalizeQuery,
+  paymentReference,
+  paymentStatusLabel,
   startOfIstDay,
   startOfIstMonth,
   startOfIstWeek,
@@ -341,15 +343,6 @@ async function findOrdersBySearch(searchValue) {
     { $project: { _id: 1 } },
   ]);
   return rows.map((row) => row._id);
-}
-
-function paymentStatusLabel(order) {
-  if (order.status === "cancelled") {
-    return order.refundStatus === "completed" ? "Refunded" : "Cancelled";
-  }
-  if (order.status === "pending_payment") return "Pending";
-  if (order.paymentNote && order.paymentNote !== "mock") return "Captured";
-  return "Paid";
 }
 
 adminRouter.get("/", async (req, res) => {
@@ -1327,6 +1320,7 @@ adminRouter.get("/orders/:id", async (req, res) => {
     orderNumber,
     formatOrderStatus,
     paymentStatus: paymentStatusLabel(order),
+    transactionRef: paymentReference(order),
     formatMoney,
   });
 });

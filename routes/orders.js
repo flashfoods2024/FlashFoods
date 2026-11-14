@@ -37,15 +37,20 @@ import { isShopAvailable } from "../utils/shop-hours.js";
 import { getShopDiscount, computeDiscountPaise } from "../utils/discount.js";
 import { createPickupQr } from "../utils/qr-pickup.js";
 import QRCode from "qrcode";
+import { verifyPhonePeCompletedPayment } from "../utils/payment-verification.js";
 import {
-  verifyRazorpayCapturedPayment,
-  verifyPhonePeCompletedPayment,
-} from "../utils/payment-verification.js";
+  confirmCapturedRazorpayPayment,
+  describePaymentState,
+} from "../utils/payment-confirmation.js";
+import { reconcilePendingRazorpayPayment } from "../utils/payment-reconciliation.js";
+import { razorpayGateway } from "../utils/razorpay-gateway.js";
+import { paymentLog } from "../utils/payment-log.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import { getFile } from "../utils/invoice/storage.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
 import {
   InventoryError,
+  PENDING_PAYMENT_TTL_MS,
   createOrderWithInventory,
   confirmOrderWithInventory,
   isMenuItemOrderable,
@@ -229,6 +234,10 @@ function getCart(req) {
   return req.session.cart;
 }
 
+function clearCart(req) {
+  req.session.cart = { shopId: null, items: [] };
+}
+
 function parseOrderQuantity(value) {
   const raw = value === undefined || value === null ? "" : String(value).trim();
   if (!/^\d+$/.test(raw)) return null;
@@ -292,25 +301,7 @@ ordersRouter.post(
         return res.status(400).json({ error: pickupReservation.error });
       }
 
-      const { keyId, keySecret, instance } = createRazorpayFromShop(shop);
-      // ponytail: temporary auth-failure diagnostic, remove after root cause proven
-      console.log("RAZORPAY CRED DEBUG:", {
-        source:
-          shop.paymentConfigured &&
-          shop.paymentSettings?.razorpay?.keyId &&
-          shop.paymentSettings?.razorpay?.keySecret
-            ? "shop:paymentSettings.razorpay"
-            : "env:RAZORPAY_*",
-        keyId,
-        secretLength: String(keySecret || "").length,
-        secretFirst5: String(keySecret || "").slice(0, 5),
-        secretLast5: String(keySecret || "").slice(-5),
-        secretHasWhitespace: /\s/.test(String(keySecret || "")),
-        shopId: String(shop._id),
-        shopName: shop.name,
-        cartShopId: String(cart.shopId),
-      });
-
+      const { keyId, instance } = createRazorpayFromShop(shop);
       let rzpOrder;
       try {
         rzpOrder = await instance.orders.create({
@@ -375,45 +366,13 @@ ordersRouter.post(
         razorpay_order_id,
         razorpay_payment_id,
         razorpay_signature,
-        pickupTime,
-      } = req.body;
+      } = req.body || {};
 
-      const cart = getCart(req);
-
-      if (!cart.shopId || !cart.items.length) {
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
         return res.status(400).json({
           success: false,
-          message: "Cart is empty",
-        });
-      }
-
-      const sign = razorpay_order_id + "|" + razorpay_payment_id;
-
-      const paymentShop = await Shop.findById(cart.shopId)
-        .select("paymentGateway paymentConfigured paymentSettings")
-        .lean();
-      if (paymentShop && paymentShop.paymentGateway !== "razorpay") {
-        return res.status(400).json({
-          success: false,
-          message: "This shop is not using Razorpay.",
-        });
-      }
-
-      const { keySecret, instance } = createRazorpayFromShop(paymentShop);
-
-      const expectedSign = crypto
-        .createHmac("sha256", keySecret)
-        .update(sign.toString())
-        .digest("hex");
-
-      // Constant-time comparison — a plain `===` leaks the HMAC byte-by-byte
-      // to a timing attacker who can drive this endpoint.
-      const isAuthentic = signaturesMatch(expectedSign, razorpay_signature);
-
-      if (!isAuthentic) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid payment signature",
+          code: "INVALID_REQUEST",
+          message: "Missing payment details.",
         });
       }
 
@@ -425,23 +384,76 @@ ordersRouter.post(
         });
       }
 
-      // Idempotent replay: an order already advanced by a previous submit or
-      // by the webhook is acknowledged without re-hitting the gateway.
+      // Idempotent replay: an order already advanced by the webhook, the
+      // reconciler or an earlier submit is acknowledged without re-hitting the
+      // gateway. A cancelled order is reported honestly instead of as success.
       if (order.status !== "pending_payment") {
-        req.session.cart = { shopId: null, items: [] };
-        return res.json({ success: true, orderId: order._id });
+        clearCart(req);
+        const paymentState = describePaymentState(order);
+        if (["paid", "accepted", "ready_for_pickup", "completed"].includes(order.status)) {
+          return res.json({
+            success: true,
+            orderId: order._id,
+            status: order.status,
+            paymentState,
+          });
+        }
+        return res.status(409).json({
+          success: false,
+          code: "ORDER_NOT_CONFIRMABLE",
+          orderId: order._id,
+          status: order.status,
+          paymentState,
+          message: "This order can no longer be confirmed.",
+        });
       }
 
-      // Authoritative amount check: the signature only proves Razorpay issued a
-      // payment for this order id. Fetch the payment and require it to be
-      // captured for exactly the persisted order total (integer paise).
+      // Credentials are resolved from the ORDER's shop, never from the session
+      // cart: an expired or lost cart must not make a captured payment
+      // unverifiable.
+      const orderShop = await Shop.findById(order.shop)
+        .select("name vendor paymentGateway paymentConfigured paymentSettings")
+        .lean();
+      if (orderShop && orderShop.paymentGateway !== "razorpay") {
+        return res.status(400).json({
+          success: false,
+          message: "This shop is not using Razorpay.",
+        });
+      }
+
+      const { keySecret, instance } = createRazorpayFromShop(orderShop);
+
+      const expectedSign = crypto
+        .createHmac("sha256", keySecret)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest("hex");
+
+      // Constant-time comparison - a plain `===` leaks the HMAC byte-by-byte
+      // to a timing attacker who can drive this endpoint.
+      if (!signaturesMatch(expectedSign, razorpay_signature)) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_SIGNATURE",
+          message: "Invalid payment signature",
+        });
+      }
+
+      // The signature only proves Razorpay issued a payment for this order id.
+      // Fetch the payment and let the shared service require a capture for
+      // exactly the persisted order total (integer paise).
       let payment;
       try {
-        payment = await instance.payments.fetch(razorpay_payment_id);
+        payment = await razorpayGateway().fetchPayment(instance, razorpay_payment_id);
       } catch (err) {
-        console.error(
-          "[verify-payment] Razorpay payment fetch failed:",
-          err?.message || err,
+        paymentLog(
+          "browser_verification_gateway_error",
+          {
+            orderId: String(order._id),
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
+            error: err,
+          },
+          "error",
         );
         return res.status(502).json({
           success: false,
@@ -450,120 +462,76 @@ ordersRouter.post(
         });
       }
 
-      const amountVerdict = verifyRazorpayCapturedPayment({
+      const result = await confirmCapturedRazorpayPayment({
+        order,
+        shop: orderShop,
         payment,
-        expectedPaise: toPaise(order.total),
-        razorpayOrderId: razorpay_order_id,
+        source: "browser",
+        paymentId: razorpay_payment_id,
       });
 
-      if (!amountVerdict.ok) {
-        console.error("[verify-payment] rejected payment:", {
-          orderId: String(order._id),
-          reason: amountVerdict.reason,
-          actualPaise: amountVerdict.actualPaise,
-          expectedPaise: amountVerdict.expectedPaise,
-        });
-        return res.status(400).json({
-          success: false,
-          code: "AMOUNT_MISMATCH",
-          message: "Payment amount could not be verified.",
+      if (result.outcome === "confirmed" || result.outcome === "already_confirmed") {
+        clearCart(req);
+        return res.json({
+          success: true,
+          orderId: order._id,
+          status: result.order?.status || "paid",
+          paymentState: "paid",
         });
       }
 
-      // Atomic, idempotent confirmation: the status precondition guarantees a
-      // double-submit (or a webhook racing this call) can only mark the order
-      // paid once, so side effects never fire twice.
-      let confirmation;
-      try {
-        confirmation = await confirmOrderWithInventory({
-          orderId: order._id,
-          shopId: order.shop,
-          orderUpdate: {
-            paymentNote: razorpay_payment_id,
-            transactionId: razorpay_payment_id,
-            razorpayPaymentId: razorpay_payment_id,
-            amountChargedPaise: amountVerdict.actualPaise,
-          },
-        });
-      } catch (confirmationError) {
-        if (!(confirmationError instanceof InventoryError)) throw confirmationError;
-
-        // Payment is captured but stock was unavailable. Never create an
-        // oversold paid order; attempt the existing gateway refund path and
-        // leave a durable manual-reconciliation state if it fails.
-        const failedOrder = await Order.findOneAndUpdate(
-          { _id: order._id, status: "pending_payment" },
-          {
-            $set: {
-              status: "cancelled",
-              paymentNote: "inventory_unavailable",
-              transactionId: razorpay_payment_id,
-              razorpayPaymentId: razorpay_payment_id,
-              amountChargedPaise: amountVerdict.actualPaise,
-              refundStatus: "pending",
-            },
-          },
-          { new: true },
-        );
-        if (failedOrder) {
-          try {
-            const refund = await instance.payments.refund(razorpay_payment_id, {
-              amount: amountVerdict.actualPaise,
-              speed: "normal",
-              notes: { reason: "Inventory unavailable at confirmation" },
-            });
-            await Order.updateOne(
-              { _id: failedOrder._id, refundStatus: "pending" },
-              {
-                $set: {
-                  refundStatus: "completed",
-                  refundId: String(refund?.id || ""),
-                  refundProcessedAt: new Date(),
-                },
-              },
-            );
-          } catch (refundError) {
-            console.error("[verify-payment] inventory-failure refund failed:", refundError);
-            await Order.updateOne(
-              { _id: failedOrder._id, refundStatus: "pending" },
-              { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
-            );
-          }
-          await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
-        }
-        req.session.cart = { shopId: null, items: [] };
+      if (
+        result.outcome === "refunded" ||
+        result.outcome === "already_refunded" ||
+        result.outcome === "refund_pending"
+      ) {
+        clearCart(req);
         return res.status(409).json({
           success: false,
-          code: "INVENTORY_UNAVAILABLE",
-          message: "The item sold out before payment confirmation. Your payment is being refunded.",
+          code: "PAYMENT_REFUNDED",
+          orderId: order._id,
+          refundStatus: result.order?.refundStatus || "pending",
+          paymentState: "refund_pending",
+          message:
+            "The item sold out before payment confirmation. Your payment is being refunded.",
         });
       }
 
-      const updated = confirmation.order;
-
-      req.session.cart = {
-        shopId: null,
-        items: [],
-      };
-
-       if (!confirmation.changed) {
-        // Already advanced by a concurrent request or the webhook — ack
-        // idempotently without re-firing notifications.
-        return res.json({ success: true, orderId: order._id });
+      if (result.outcome === "not_captured") {
+        // A valid signature with an uncaptured payment is not a failure: the
+        // capture may still be in progress, so the client retries.
+        return res.status(409).json({
+          success: false,
+          pending: true,
+          code: "PAYMENT_PENDING",
+          orderId: order._id,
+          paymentState: "confirming",
+          message: "Your payment is still being processed.",
+        });
       }
 
-      emitPendingCount(updated.shop);
-      dispatchNewOrderNotification(updated);
+      if (result.outcome === "rejected" || result.outcome === "manual_review") {
+        return res.status(409).json({
+          success: false,
+          code: "PAYMENT_NOT_VERIFIED",
+          orderId: order._id,
+          paymentState: "manual_review",
+          message: "We could not match this payment to your order. Our team has been alerted.",
+        });
+      }
 
-      return res.json({
-        success: true,
-        orderId: updated._id,
+      return res.status(409).json({
+        success: false,
+        code: "CONFIRMATION_PENDING",
+        orderId: order._id,
+        paymentState: describePaymentState(result.order),
+        message: "We are still confirming your order.",
       });
     } catch (err) {
-      console.error(err);
-
+      paymentLog("browser_verification_failed", { error: err }, "error");
       return res.status(500).json({
         success: false,
+        code: "SERVER_ERROR",
         message: "Payment verification failed",
       });
     }
@@ -1031,7 +999,7 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
     const state = statusResult?.state || "";
 
     if (state === "COMPLETED") {
-      // Fail closed: COMPLETED is not enough — the captured amount must exist
+      // Fail closed: COMPLETED is not enough - the captured amount must exist
       // and equal the order total (integer paise).
       const amountVerdict = verifyPhonePeCompletedPayment({
         statusResult,
@@ -1142,7 +1110,7 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
       );
       const failedOrder = cancelled || await Order.findOne({ _id: order._id, status: "cancelled" });
       if (failedOrder) {
-        // Payment did not complete — free the slot and inventory reservation.
+        // Payment did not complete - free the slot and inventory reservation.
         await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
       }
 
@@ -1184,7 +1152,7 @@ ordersRouter.post(
       req.flash("error", "That canteen no longer exists.");
       return res.redirect("/shops");
     }
-    // ponytail: mock checkout is a QA-only shortcut — hard block for any
+    // ponytail: mock checkout is a QA-only shortcut - hard block for any
     // real vendor so a misconfigured test can never mint a fake paid order.
     if (shop.slug !== "testing") {
       return res
@@ -1315,6 +1283,13 @@ ordersRouter.get(
   },
 );
 
+// `shop`/`items`/`pickupTime` are required by the reconciliation path so a
+// status refresh can run the same shared confirmation service as a webhook.
+const STUDENT_PAYMENT_STATUS_SELECT =
+  "customer shop status adjustedAt refundAmount refundStatus refundId paymentNote " +
+  "paymentRecovery paymentReconciliation paymentConfirmedVia razorpayOrderId " +
+  "razorpayPaymentId amountChargedPaise items pickupTime createdAt total";
+
 ordersRouter.get(
   "/api/orders/:id/status",
   requireDb,
@@ -1326,9 +1301,17 @@ ordersRouter.get(
       return res.status(404).json({ error: "Order not found." });
     }
 
-    const order = await Order.findById(id).select("customer status adjustedAt refundAmount").lean();
+    let order = await Order.findById(id).select(STUDENT_PAYMENT_STATUS_SELECT).lean();
     if (!order || String(order.customer) !== String(req.session.userId)) {
       return res.status(404).json({ error: "Order not found." });
+    }
+
+    // Bounded recovery: while the payment is unresolved, ask the gateway (the
+    // persisted backoff applies) so a page refresh can heal a payment whose
+    // browser callback was lost.
+    if (order.status === "pending_payment" && order.razorpayOrderId) {
+      await reconcilePendingRazorpayPayment(order, { trigger: "student_status" });
+      order = (await Order.findById(id).select(STUDENT_PAYMENT_STATUS_SELECT).lean()) || order;
     }
 
     const adjusted = !!(order.adjustedAt);
@@ -1336,6 +1319,231 @@ ordersRouter.get(
       status: order.status,
       adjusted,
       refundAmount: adjusted ? (order.refundAmount || 0) : undefined,
+      refundStatus: order.refundStatus || "none",
+      paymentState: describePaymentState(order),
+    });
+  },
+);
+
+function gatewayPaymentList(result) {
+  if (Array.isArray(result)) return result;
+  const items = result?.items;
+  return Array.isArray(items) ? items : [];
+}
+
+// Same-order payment retry.
+//
+// A failed attempt does not end the FlashFoods order: Razorpay keeps the order
+// open and another attempt may be captured against the same Razorpay order id.
+// This endpoint is the only way the browser may start that attempt. It re-checks
+// ownership, payability and the gateway's own payment list first, so a retry can
+// never charge twice, and it creates no order, no slot and no inventory hold.
+ordersRouter.post(
+  "/api/payments/razorpay/retry",
+  requireDb,
+  requireAuth,
+  requireStudent,
+  async (req, res) => {
+    try {
+      const razorpayOrderId = String(req.body?.razorpayOrderId || "").trim();
+      if (!/^[A-Za-z0-9_]{4,64}$/.test(razorpayOrderId)) {
+        return res.status(400).json({
+          success: false,
+          code: "INVALID_REQUEST",
+          message: "Missing payment reference.",
+        });
+      }
+
+      const order = await Order.findOne({ razorpayOrderId });
+      if (!order || String(order.customer) !== String(req.session.userId)) {
+        return res.status(404).json({
+          success: false,
+          code: "ORDER_NOT_FOUND",
+          message: "Order not found.",
+        });
+      }
+
+      const orderId = String(order._id);
+      const confirmedStatuses = ["paid", "accepted", "ready_for_pickup", "completed"];
+      if (order.status !== "pending_payment") {
+        const alreadyPaid = confirmedStatuses.includes(order.status);
+        return res.status(409).json({
+          success: false,
+          code: alreadyPaid ? "ALREADY_PAID" : "ORDER_NOT_PAYABLE",
+          orderId,
+          status: order.status,
+          paymentState: describePaymentState(order),
+          message: alreadyPaid
+            ? "This order is already paid."
+            : "This order can no longer be paid.",
+        });
+      }
+
+      // The order stops being payable when the pending-payment window closes:
+      // the expiry sweep may cancel it at any moment, so no new money may enter.
+      const createdAt = order.createdAt ? new Date(order.createdAt).getTime() : 0;
+      if (createdAt && Date.now() - createdAt >= PENDING_PAYMENT_TTL_MS) {
+        return res.status(409).json({
+          success: false,
+          code: "ORDER_EXPIRED",
+          orderId,
+          status: order.status,
+          paymentState: describePaymentState(order),
+          message: "This payment window has closed. Please place a new order.",
+        });
+      }
+
+      if (String(order.paymentRecovery?.state || "") === "manual_review") {
+        return res.status(409).json({
+          success: false,
+          code: "PAYMENT_UNDER_REVIEW",
+          orderId,
+          status: order.status,
+          paymentState: "manual_review",
+          message: "A payment for this order is under review. Do not pay again.",
+        });
+      }
+
+      // Checkout configuration comes from the ORDER's shop, so a retry works
+      // even when the session cart was lost, cleared or switched shops.
+      const orderShop = await Shop.findById(order.shop)
+        .select("name vendor paymentGateway paymentConfigured paymentSettings")
+        .lean();
+      if (!orderShop || orderShop.paymentGateway !== "razorpay") {
+        return res.status(400).json({
+          success: false,
+          code: "GATEWAY_NOT_CONFIGURED",
+          orderId,
+          message: "This shop is not using Razorpay.",
+        });
+      }
+
+      const { keyId, instance } = createRazorpayFromShop(orderShop);
+
+      let payments;
+      try {
+        payments = await razorpayGateway().fetchOrderPayments(instance, razorpayOrderId);
+      } catch (error) {
+        paymentLog(
+          "retry_gateway_error",
+          { orderId, razorpayOrderId, error },
+          "error",
+        );
+        return res.status(502).json({
+          success: false,
+          code: "GATEWAY_UNAVAILABLE",
+          orderId,
+          status: order.status,
+          paymentState: "confirming",
+          message: "We could not check this payment with the bank. Please try again in a moment.",
+        });
+      }
+
+      const items = gatewayPaymentList(payments);
+      const captured = items.find(
+        (entry) => String(entry?.status || "") === "captured" || entry?.captured === true,
+      );
+      if (captured) {
+        // The money is already in: confirm it through the shared service instead
+        // of letting the student pay a second time.
+        const result = await confirmCapturedRazorpayPayment({
+          order,
+          shop: orderShop,
+          payment: captured,
+          source: "browser",
+          paymentId: String(captured.id || ""),
+        });
+        const confirmed = result.outcome === "confirmed" || result.outcome === "already_confirmed";
+        paymentLog("retry_blocked_already_captured", {
+          orderId,
+          razorpayOrderId,
+          outcome: result.outcome,
+        });
+        return res.status(409).json({
+          success: false,
+          code: confirmed ? "ALREADY_PAID" : "PAYMENT_ALREADY_CAPTURED",
+          orderId,
+          status: result.order?.status || order.status,
+          paymentState: describePaymentState(result.order || order),
+          message: confirmed
+            ? "This payment was already received. Your order is confirmed."
+            : "A payment was already captured for this order. Do not pay again.",
+        });
+      }
+
+      const inFlight = items.some((entry) =>
+        ["authorized", "created", "pending"].includes(String(entry?.status || "")),
+      );
+      if (inFlight) {
+        return res.status(409).json({
+          success: false,
+          code: "PAYMENT_PENDING",
+          orderId,
+          status: order.status,
+          paymentState: "confirming",
+          message: "A payment is still being processed. Check the payment status instead of paying again.",
+        });
+      }
+
+      paymentLog("retry_payment_allowed", {
+        orderId,
+        razorpayOrderId,
+        failedAttempts: items.filter((entry) => String(entry?.status || "") === "failed").length,
+      });
+
+      return res.json({
+        success: true,
+        key_id: keyId,
+        id: razorpayOrderId,
+        order_id: razorpayOrderId,
+        amount: toPaise(order.total),
+        currency: "INR",
+        orderId,
+        paymentState: describePaymentState(order),
+      });
+    } catch (err) {
+      paymentLog("retry_payment_failed", { error: err }, "error");
+      return res.status(500).json({
+        success: false,
+        code: "SERVER_ERROR",
+        message: "Could not start the payment retry.",
+      });
+    }
+  },
+);
+
+// Cart-page recovery: after an interrupted callback the browser knows only the
+// Razorpay order id. Ownership is enforced against the internal order.
+ordersRouter.get(
+  "/api/payments/razorpay/status/:razorpayOrderId",
+  requireDb,
+  requireAuth,
+  requireStudent,
+  async (req, res) => {
+    const razorpayOrderId = String(req.params.razorpayOrderId || "");
+    if (!/^[A-Za-z0-9_]{4,64}$/.test(razorpayOrderId)) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    let order = await Order.findOne({ razorpayOrderId })
+      .select(STUDENT_PAYMENT_STATUS_SELECT)
+      .lean();
+    if (!order || String(order.customer) !== String(req.session.userId)) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+
+    if (order.status === "pending_payment") {
+      await reconcilePendingRazorpayPayment(order, { trigger: "student_status" });
+      order =
+        (await Order.findOne({ razorpayOrderId }).select(STUDENT_PAYMENT_STATUS_SELECT).lean()) ||
+        order;
+    }
+
+    return res.json({
+      orderId: String(order._id),
+      status: order.status,
+      refundStatus: order.refundStatus || "none",
+      paymentState: describePaymentState(order),
     });
   },
 );
@@ -1390,6 +1598,8 @@ ordersRouter.get(
       order: withVendorContact(order),
       pickupQr,
       customInvoice,
+      // Derived from the database; drives the payment/refund messaging only.
+      paymentState: describePaymentState(order),
     });
   },
 );

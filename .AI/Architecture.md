@@ -90,7 +90,7 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 | `routes/` | controllers (auth, catalog, cart, orders, vendor, billing, admin, webhooks, api) |
 | `models/` | `User`, `OtpChallenge`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
 | `middleware/` | `auth.js`, `requireDb.js`, `csrfOriginProtection.js`, `csrfConfig.js`, `upload.js`, `billingUpload.js` |
-| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, notifications, analytics, menu reset |
+| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, shared payment confirmation (`payment-confirmation.js`), payment reconciliation (`payment-reconciliation.js`), Razorpay gateway seam (`razorpay-gateway.js`), structured payment logging (`payment-log.js`), notifications, analytics, menu reset |
 | `utils/invoice/` | template service, mapping, data/snapshot, numbering, renderer, storage, header measurement |
 | `views/` | `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | `js/`, `styles.css`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored pdf.js/liquid-gl |

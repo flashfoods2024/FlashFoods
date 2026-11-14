@@ -84,13 +84,23 @@
     <p class="muted">This order was picked up. Code used: <strong class="mono"><%= order.pickupOtp %></strong>.</p>
   <% } else if (order.status === "cancelled") { %>
     <p class="muted">Order Cancelled</p>
-    <% if (order.refundStatus === "completed") { %>
-      <p class="muted">Refund Initiated</p>
-    <% } else if (order.refundStatus === "failed") { %>
+    <% if (typeof paymentState !== "undefined" && paymentState === "refunded") { %>
+      <p class="muted">Refund completed. The amount returns to your original payment method.</p>
+    <% } else if (typeof paymentState !== "undefined" && paymentState === "refund_failed") { %>
       <p class="muted">Refund processing issue. Please contact support.</p>
+    <% } else if (typeof paymentState !== "undefined" && paymentState === "refund_pending") { %>
+      <p class="muted">A refund for your captured payment is in progress.</p>
+    <% } else if (typeof paymentState !== "undefined" && paymentState === "manual_review") { %>
+      <p class="muted">Your payment needs a manual review and our team has been alerted. Please contact support with this order number.</p>
+    <% } else if (typeof paymentState !== "undefined" && paymentState === "payment_expired") { %>
+      <p class="muted">The payment was not completed in time. You can place the order again.</p>
     <% } %>
   <% } else if (order.status === "pending_payment") { %>
-    <p class="muted">Complete payment when checkout supports it.</p>
+    <% if (typeof paymentState !== "undefined" && (paymentState === "confirming" || paymentState === "manual_review")) { %>
+      <p class="muted">We are confirming your payment with the bank. This page updates automatically — do not pay again.</p>
+    <% } else { %>
+      <p class="muted">Payment is still pending. If you already paid, stay on this page: we are checking automatically.</p>
+    <% } %>
   <% } %>
 
   <h2 class="h2 portal-ink">Items</h2>
@@ -128,9 +138,13 @@
   (function () {
     var orderId = "<%= order._id %>";
     var currentStatus = "<%= order.status %>";
+    var currentPaymentState = "<%= typeof paymentState !== "undefined" ? paymentState : "" %>";
     var wasAdjusted = <%= isAdjusted %>;
 
-    var intervalId = setInterval(async function () {
+    // A completed or cancelled order can no longer change; stop polling.
+    var terminalStatus = currentStatus === "completed" || currentStatus === "cancelled";
+
+    var intervalId = terminalStatus ? null : setInterval(async function () {
       try {
         var res = await fetch("/api/orders/" + encodeURIComponent(orderId) + "/status", {
           headers: { Accept: "application/json" },
@@ -139,7 +153,8 @@
         if (!res.ok) return;
 
         var data = await res.json();
-        if ((data.status && data.status !== currentStatus) || (data.adjusted && !wasAdjusted)) {
+        var paymentChanged = data.paymentState && data.paymentState !== currentPaymentState;
+        if ((data.status && data.status !== currentStatus) || (data.adjusted && !wasAdjusted) || paymentChanged) {
           window.location.reload();
         }
       } catch (e) {
@@ -148,7 +163,7 @@
     }, 5000);
 
     window.addEventListener("beforeunload", function () {
-      clearInterval(intervalId);
+      if (intervalId) clearInterval(intervalId);
     });
   })();
 </script>

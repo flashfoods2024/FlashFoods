@@ -8,7 +8,7 @@
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (45 files, 599 tests in the latest run: 599 pass, 0 fail; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (46 files, 649 tests in the latest run: 649 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -100,5 +100,25 @@ its own fixtures. New E2E work must follow it.
 | 2026-10-31 | F13: 341 unit; invoice-view 3/3 |
 | 2026-10-31 | F14: 346 unit; billing 1/1 |
 | 2026-11-01 | F15/F16: 361 unit; billing 2/2; invoice-view 3/3; vendor-profile 15/15 |
+| 2026-11-14 | Payment reliability: `npm test` 639/639 (new `payment-reliability` 40/40); focused payment/inventory/cancel/adjust/notification/webhook-signature 59/59; `stage1-comprehensive` 10/10 |
+| 2026-11-14 | Checkout recovery hardening: `npm test` 649/649 (`payment-reliability` 50/50, incl. same-order retry, reload recovery, duplicate submissions, display labels) |
+
+### Payment reliability suite (`tests/unit/payment-reliability.test.js`)
+
+In-memory MongoDB + fake gateway via `utils/razorpay-gateway.js`
+(`setRazorpayGatewayForTests`); no network, no real payment, no real refund. Covers browser
+verification (confirm, replay, invalid signature, amount/currency mismatch, uncaptured,
+gateway error, verify↔webhook race), webhook (`payment.captured`, duplicate, invalid
+signature, missing secret, `order.paid` captured/authorized, `payment.authorized`,
+late-capture recovery, late-capture refund, already-refunded, manual-review), the
+`payment.failed` retry lifecycle (failed attempt keeps the order payable and its slot, then a
+capture confirms the same order; failed→captured; captured→delayed failed never downgrades;
+several failed attempts create no duplicate order; duplicate failed delivery is recorded once;
+failed attempts do not block the expiry lifecycle; legacy cancelled-on-failure orders are
+recovered), reconciliation (confirm, authorized-not-captured, gateway hold, expiry
+guard, authoritative no-capture cancellation, sweep summary, refund retry, late-capture
+scan), student status endpoints (ownership, recovery trigger), and structural checks on the
+cart/order views. Browser-level checkout behaviour is **not** exercised (requires a real
+gateway).
 
 Run the suite rather than trusting these numbers.

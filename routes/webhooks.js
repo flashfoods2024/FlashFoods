@@ -3,15 +3,36 @@ import { Order } from "../models/Order.js";
 import { Shop } from "../models/Shop.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { resolveWebhookSecret } from "../config/razorpay.js";
-import { createRazorpayFromShop } from "../config/razorpay.js";
-import { emitPendingCount } from "../socket/index.js";
-import { dispatchNewOrderNotification } from "../utils/notification-dispatch.js";
 import { verifyRazorpayWebhook } from "../utils/webhook-signature.js";
-import { toPaise } from "../utils/money.js";
-import { releaseSlot } from "../utils/pickup-slots.js";
-import { InventoryError, confirmOrderWithInventory } from "../utils/inventory.js";
+import { confirmCapturedRazorpayPayment } from "../utils/payment-confirmation.js";
+import { paymentLog } from "../utils/payment-log.js";
 
 export const webhooksRouter = express.Router();
+
+const ORDER_SELECT =
+  "status total shop razorpayOrderId razorpayPaymentId webhookEventId paymentNote refundStatus " +
+  "cancellationActor paymentRecovery paymentReconciliation items pickupTime createdAt";
+
+function paymentEntityOf(event) {
+  return event?.payload?.payment?.entity || {};
+}
+
+function isCapturedEntity(entity) {
+  return Boolean(entity) && (String(entity.status || "") === "captured" || entity.captured === true);
+}
+
+function truncate(value, max = 200) {
+  return String(value || "").slice(0, max);
+}
+
+// The event's own timestamp (Razorpay sends unix seconds). Used for the payment
+// attempt history so an attempt is stamped with when it happened, not when the
+// delivery arrived.
+function eventTimestamp(event) {
+  const seconds = Number(event?.created_at);
+  if (Number.isFinite(seconds) && seconds > 0) return new Date(seconds * 1000);
+  return new Date();
+}
 
 // Razorpay webhook receiver.
 //
@@ -21,7 +42,7 @@ export const webhooksRouter = express.Router();
 //
 // We respond 200 after successful processing so Razorpay stops retrying;
 // transient processing failures return 500 and remain safe to retry because
-// processing is idempotent via the x-razorpay-event-id header.
+// confirmation is idempotent (x-razorpay-event-id + atomic status transition).
 webhooksRouter.post(
   "/webhooks/razorpay",
   express.raw({ type: "application/json" }),
@@ -35,14 +56,11 @@ webhooksRouter.post(
         : Buffer.from(req.body || "");
 
       if (!signature) {
-        console.warn(
-          "[razorpay-webhook] rejected: missing x-razorpay-signature header",
-          { eventId },
-        );
+        paymentLog("webhook_rejected", { reason: "missing_signature", webhookEventId: eventId }, "error");
         return res.status(400).json({ error: "Missing signature" });
       }
 
-      // Parse only after we have the raw bytes captured for verification.
+      // Parse only after the raw bytes are captured for verification.
       let event;
       try {
         event = JSON.parse(rawBody.toString("utf8"));
@@ -50,172 +68,184 @@ webhooksRouter.post(
         return res.status(400).json({ error: "Invalid JSON" });
       }
 
-      const paymentEntity = event?.payload?.payment?.entity || {};
-      const razorpayOrderId = paymentEntity.order_id;
-      const razorpayPaymentId = paymentEntity.id;
+      const paymentEntity = paymentEntityOf(event);
+      const orderEntity = event?.payload?.order?.entity || {};
+      const razorpayOrderId = String(paymentEntity.order_id || orderEntity.id || "");
+      const razorpayPaymentId = String(paymentEntity.id || "");
+      const eventType = String(event?.event || "");
 
-      // Resolve the order first so we can use the shop-specific webhook secret.
-      // If the order is unknown we cannot attribute the event; ack with 200 to
-      // avoid endless retries for events that don't belong to us.
+      // Resolve the order first so the shop-specific webhook secret can be used.
+      // An event for an order we do not know is acknowledged (200) to stop
+      // Razorpay retries; it is never trusted.
       const order = razorpayOrderId
-        ? await Order.findOne({ razorpayOrderId })
+        ? await Order.findOne({ razorpayOrderId }).select(ORDER_SELECT)
         : null;
 
       if (!order) {
+        paymentLog("webhook_ignored", {
+          reason: "unknown_order",
+          razorpayOrderId,
+          razorpayPaymentId,
+          webhookEventId: eventId,
+          statusBefore: eventType,
+        });
         return res.status(200).json({ received: true, ignored: true });
       }
 
       const shop = await Shop.findById(order.shop)
-        .select("paymentConfigured paymentSettings")
+        .select("name vendor paymentGateway paymentConfigured paymentSettings pickupSlots timezone")
         .lean();
 
       // Fail closed on missing configuration: never verify with an empty key.
       const { secret, source, reason } = resolveWebhookSecret(shop);
       if (!secret) {
-        console.error(
-          "[razorpay-webhook] REJECTED: webhook secret not configured — failing closed",
+        paymentLog(
+          "webhook_rejected",
           {
-            orderId: String(order._id),
-            shopId: order.shop ? String(order.shop) : null,
+            reason: reason || "webhook_secret_missing",
             secretSource: source,
-            reason,
-            eventId,
+            orderId: String(order._id),
+            webhookEventId: eventId,
           },
+          "error",
         );
         return res.status(503).json({ error: "Webhook not configured" });
       }
 
       const verdict = verifyRazorpayWebhook({ secret, rawBody, signature });
       if (!verdict.ok) {
-        console.error(
-          "[razorpay-webhook] signature verification failed — rejecting event",
+        paymentLog(
+          "webhook_rejected",
           {
-            orderId: String(order._id),
-            shopId: order.shop ? String(order.shop) : null,
-            secretSource: source,
             reason: verdict.reason,
-            eventId,
+            secretSource: source,
+            orderId: String(order._id),
+            webhookEventId: eventId,
           },
+          "error",
         );
         return res.status(400).json({ error: "Invalid signature" });
       }
 
-      // Idempotency: if this exact event was already processed, ack and stop.
+      // Idempotency: this exact event was already processed.
       if (eventId && order.webhookEventId === eventId) {
-        console.log("[razorpay-webhook] duplicate event ignored", {
+        paymentLog("webhook_duplicate", {
           orderId: String(order._id),
-          eventId,
+          webhookEventId: eventId,
         });
         return res.status(200).json({ received: true, duplicate: true });
       }
 
-      const eventType = event?.event;
+      const logBase = {
+        source: "webhook",
+        orderId: String(order._id),
+        razorpayOrderId,
+        razorpayPaymentId,
+        webhookEventId: eventId,
+        statusBefore: order.status,
+      };
 
-      if (eventType === "payment.captured") {
-        let confirmation;
-        try {
-          confirmation = await confirmOrderWithInventory({
-            orderId: order._id,
-            shopId: order.shop,
-            orderUpdate: {
-              paymentNote: razorpayPaymentId,
-              transactionId: razorpayPaymentId,
-              razorpayPaymentId,
-              webhookEventId: eventId,
-              amountChargedPaise: toPaise(order.total),
-            },
+      if (eventType === "payment.captured" || eventType === "order.paid") {
+        // `order.paid` carries the payment entity too, but it can fire for an
+        // authorized (not yet captured) payment. Only a captured payment may
+        // confirm an order; anything else is acknowledged and left alone.
+        if (!isCapturedEntity(paymentEntity)) {
+          paymentLog("webhook_payment_not_captured", {
+            ...logBase,
+            reason: eventType === "order.paid" ? "order_paid_without_capture" : "payment_not_captured",
+            outcome: String(paymentEntity.status || "unknown"),
           });
-        } catch (error) {
-          if (!(error instanceof InventoryError)) throw error;
-          const failedOrder = await Order.findOneAndUpdate(
-            { _id: order._id, status: "pending_payment" },
-            {
-              $set: {
-                status: "cancelled",
-                paymentNote: "inventory_unavailable",
-                razorpayPaymentId,
-                transactionId: razorpayPaymentId,
-                webhookEventId: eventId,
-                amountChargedPaise: toPaise(order.total),
-                refundStatus: "pending",
-              },
-            },
-            { new: true },
-          );
-          if (failedOrder) {
-            try {
-              const { instance } = createRazorpayFromShop(shop);
-              const refund = await instance.payments.refund(razorpayPaymentId, {
-                amount: toPaise(order.total),
-                speed: "normal",
-                notes: { reason: "Inventory unavailable at webhook confirmation" },
-              });
-              await Order.updateOne(
-                { _id: failedOrder._id, refundStatus: "pending" },
-                {
-                  $set: {
-                    refundStatus: "completed",
-                    refundId: String(refund?.id || ""),
-                    refundProcessedAt: new Date(),
-                  },
-                },
-              );
-            } catch (refundError) {
-              console.error("[razorpay-webhook] inventory-failure refund failed:", refundError);
-              await Order.updateOne(
-                { _id: failedOrder._id, refundStatus: "pending" },
-                { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
-              );
-            }
-            await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
-          }
+          if (eventId) await Order.updateOne({ _id: order._id }, { $set: { webhookEventId: eventId } });
+          return res.status(200).json({ received: true, captured: false });
         }
 
-        if (confirmation?.changed) {
-          emitPendingCount(confirmation.order.shop);
-          dispatchNewOrderNotification(confirmation.order);
-        } else if (eventId) {
-          // Record the event on a duplicate/racing order so later retries are
-          // acknowledged without repeating payment side effects.
-          await Order.updateOne({ razorpayOrderId }, { $set: { webhookEventId: eventId } });
+        const result = await confirmCapturedRazorpayPayment({
+          order,
+          shop,
+          payment: paymentEntity,
+          source: "webhook",
+          paymentId: razorpayPaymentId,
+          eventId,
+        });
+
+        paymentLog("webhook_processed", {
+          ...logBase,
+          outcome: result.outcome,
+          statusAfter: result.order?.status || order.status,
+          refundStatus: result.order?.refundStatus,
+        });
+
+        if (eventId && result.outcome !== "confirmed" && result.outcome !== "recovered") {
+          // Record the event on the order so a retry of this exact delivery is
+          // acknowledged without repeating gateway or refund work.
+          await Order.updateOne({ _id: order._id }, { $set: { webhookEventId: eventId } });
         }
-      } else if (eventType === "payment.failed") {
-        const cancelled = await Order.findOneAndUpdate(
-          { razorpayOrderId, status: "pending_payment", webhookEventId: { $ne: eventId } },
+
+        return res.status(200).json({ received: true, outcome: result.outcome });
+      }
+
+      if (eventType === "payment.failed") {
+        // One failed payment attempt is NOT a failed order. Razorpay allows
+        // another attempt against the same Razorpay order id, and UPI retries
+        // routinely emit `payment.failed` followed by `payment.captured` for
+        // that same order. So the order keeps its canonical payment state
+        // (`pending_payment`), keeps its pickup slot, and stays payable; the
+        // attempt itself is appended to its history for support/audit.
+        // A `paid` order is never downgraded by a delayed failure event.
+        const attempt = {
+          paymentId: truncate(razorpayPaymentId, 120),
+          status: "failed",
+          at: eventTimestamp(event),
+          errorCode: truncate(paymentEntity?.error_code, 80),
+          errorDescription: truncate(
+            paymentEntity?.error_description || paymentEntity?.error_reason,
+            300,
+          ),
+          source: "webhook",
+          eventId: truncate(eventId, 120),
+        };
+
+        // Idempotency: the same delivery never records the attempt twice, and a
+        // different failed attempt on the same order is still recorded.
+        const attemptFilter = { razorpayOrderId };
+        if (eventId) {
+          attemptFilter.webhookEventId = { $ne: eventId };
+          attemptFilter["paymentAttempts.eventId"] = { $ne: eventId };
+        }
+
+        const attemptRecorded = await Order.findOneAndUpdate(
+          attemptFilter,
           {
-            $set: {
-              status: "cancelled",
-              paymentNote: razorpayPaymentId || "failed",
-              razorpayPaymentId: razorpayPaymentId || "",
-              webhookEventId: eventId,
-            },
+            $push: { paymentAttempts: { $each: [attempt], $slice: -10 } },
+            ...(eventId ? { $set: { webhookEventId: eventId } } : {}),
           },
-          { new: true }
+          { new: true },
         );
 
-        // Payment failed — free only the pickup slot. Pending payments never
-        // hold stock in the direct inventory model.
-        const failedOrder = cancelled || await Order.findOne({
-          razorpayOrderId,
-          status: "cancelled",
+        const statusAfter = attemptRecorded?.status || order.status;
+        paymentLog("webhook_payment_failed", {
+          ...logBase,
+          outcome: attemptRecorded ? "attempt_recorded" : "duplicate_attempt",
+          errorCode: attempt.errorCode,
+          statusAfter,
+          orderStillPayable: statusAfter === "pending_payment",
         });
-        if (failedOrder) {
-          await releaseSlot(failedOrder.shop, failedOrder.pickupTime);
-        }
 
-        if (eventId) {
-          await Order.updateOne(
-            { razorpayOrderId, webhookEventId: { $ne: eventId } },
-            { $set: { webhookEventId: eventId } }
-          );
-        }
+        return res.status(200).json({
+          received: true,
+          outcome: attemptRecorded ? "attempt_recorded" : "duplicate_attempt",
+          orderStatus: statusAfter,
+          orderStillPayable: statusAfter === "pending_payment",
+        });
       }
-      // Any other event type is acknowledged but not acted upon.
 
-      return res.status(200).json({ received: true });
+      // `payment.authorized` and every other event type are acknowledged but not
+      // acted upon: an authorized payment is not a capture.
+      paymentLog("webhook_unhandled", { ...logBase, outcome: eventType || "unknown_event" });
+      return res.status(200).json({ received: true, handled: false });
     } catch (err) {
-      console.error("Razorpay webhook error:", err);
+      paymentLog("webhook_error", { error: err }, "error");
       return res.status(500).json({ error: "Webhook processing failed" });
     }
-  }
+  },
 );

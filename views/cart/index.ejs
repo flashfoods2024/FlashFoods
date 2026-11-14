@@ -226,8 +226,10 @@
       <% } %>
     </div>
 
+    <div id="rzp-payment-status" class="rzp-payment-status" role="status" aria-live="polite" hidden></div>
+
     <p class="muted small portal-soft">
-      Payment is simulated. You will get a pickup code to show at the counter.
+      Payments are processed securely by your canteen's payment gateway. You will get a pickup code to show at the counter.
     </p>
   </div>
   </div>
@@ -638,14 +640,363 @@
   renderState(cartInitialState);
 
   // ── RAZORPAY ──
+  //
+  // Confirmation is server-authoritative: the browser only asks the server to
+  // verify, retries transient failures, and never marks anything paid itself.
+  // Every callback path ends in one of three visible states, and a payment whose
+  // outcome is unknown is recovered by polling the server (by Razorpay order id)
+  // instead of asking the customer to pay again.
   var rzpButton = document.getElementById("rzp-button");
+  var rzpStatus = document.getElementById("rzp-payment-status");
+  var RZP_VERIFY_TIMEOUT_MS = 12000;
+  var RZP_VERIFY_MAX_ATTEMPTS = 4;
+  var RZP_RECOVERY_POLLS = 4;
+  var RZP_PENDING_KEY = "ff_pending_razorpay_order";
+  var paymentAttempted = false;
+  var paymentFinalized = false;
+
+  function rzpDelay(ms) {
+    return new Promise(function(resolve) { setTimeout(resolve, ms); });
+  }
+
+  function setRzpStatus(text, tone) {
+    if (!rzpStatus) return;
+    if (!text) {
+      rzpStatus.hidden = true;
+      rzpStatus.textContent = "";
+      return;
+    }
+    rzpStatus.hidden = false;
+    rzpStatus.textContent = text;
+    rzpStatus.setAttribute("data-tone", tone || "info");
+  }
+
+  function setPayButton(label, disabled) {
+    if (!rzpButton) return;
+    rzpButton.textContent = label;
+    rzpButton.disabled = !!disabled;
+  }
+
+  function rememberPendingOrder(rzpOrderId) {
+    try { if (rzpOrderId) window.sessionStorage.setItem(RZP_PENDING_KEY, rzpOrderId); } catch (e) {}
+  }
+
+  function forgetPendingOrder() {
+    try { window.sessionStorage.removeItem(RZP_PENDING_KEY); } catch (e) {}
+  }
+
+  function readPendingOrder() {
+    try { return window.sessionStorage.getItem(RZP_PENDING_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function fetchWithTimeout(url, options, timeoutMs) {
+    var controller = new AbortController();
+    var timer = setTimeout(function() { controller.abort(); }, timeoutMs);
+    return fetch(url, Object.assign({}, options, {
+      signal: controller.signal,
+      credentials: "same-origin",
+    })).finally(function() { clearTimeout(timer); });
+  }
+
+  async function postVerifyPayment(payload) {
+    var response = await fetchWithTimeout("/verify-payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }, RZP_VERIFY_TIMEOUT_MS);
+    var data = null;
+    try { data = await response.json(); } catch (e) { data = null; }
+    return { ok: response.ok, status: response.status, data: data || {} };
+  }
+
+  // Retries only the verification request. It never creates another order and
+  // never starts another payment.
+  async function verifyPaymentWithRetry(payload) {
+    var attempt = 0;
+    while (attempt < RZP_VERIFY_MAX_ATTEMPTS) {
+      attempt += 1;
+      setRzpStatus(
+        attempt === 1 ? "Verifying your payment…" : "Still confirming your payment… (attempt " + attempt + ")",
+        "pending"
+      );
+      setPayButton(attempt === 1 ? "Verifying payment…" : "Confirming order…", true);
+      try {
+        var result = await postVerifyPayment(payload);
+        if (result.ok && result.data.success) {
+          return { outcome: "confirmed", orderId: result.data.orderId };
+        }
+        var code = result.data.code || ("http_" + result.status);
+        var transient = result.status >= 500 ||
+          code === "GATEWAY_UNAVAILABLE" ||
+          code === "PAYMENT_PENDING" ||
+          code === "CONFIRMATION_PENDING";
+        if (!transient) {
+          return { outcome: "terminal", code: code, message: result.data.message || "" };
+        }
+      } catch (err) {
+        // Network error, timeout/abort: retry.
+      }
+      if (attempt < RZP_VERIFY_MAX_ATTEMPTS) {
+        await rzpDelay(1000 * Math.pow(2, attempt - 1));
+      }
+    }
+    return { outcome: "unverified" };
+  }
+
+  async function fetchPaymentStatus(rzpOrderId) {
+    try {
+      var response = await fetchWithTimeout(
+        "/api/payments/razorpay/status/" + encodeURIComponent(rzpOrderId),
+        { headers: { Accept: "application/json" } },
+        RZP_VERIFY_TIMEOUT_MS
+      );
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function describePaymentState(state) {
+    if (state === "cancelled") return "This order was not paid and has been released. You can place a new order.";
+    if (state === "refund_pending") return "Your payment was received but the order could not be fulfilled. A refund is in progress.";
+    if (state === "refunded") return "Your payment was received but the order could not be fulfilled. It has been refunded.";
+    if (state === "refund_failed") return "We could not complete your refund automatically. Support has been alerted.";
+    if (state === "manual_review") return "Your payment needs a manual review. Our team has been alerted — do not pay again.";
+    if (state === "payment_expired") return "This payment did not complete. You can try again.";
+    return "Your payment may have been received. We are still checking with the bank — do not pay again.";
+  }
+
+  async function recoverPayment(rzpOrderId) {
+    for (var poll = 0; poll < RZP_RECOVERY_POLLS; poll += 1) {
+      var data = await fetchPaymentStatus(rzpOrderId);
+      if (data && data.orderId) {
+        if (data.paymentState === "paid") return data;
+        if (["refund_pending", "refunded", "refund_failed", "manual_review", "payment_expired"].indexOf(data.paymentState) !== -1) {
+          return data;
+        }
+      }
+      if (poll < RZP_RECOVERY_POLLS - 1) await rzpDelay(5000 * Math.pow(2, poll));
+    }
+    return await fetchPaymentStatus(rzpOrderId);
+  }
+
+  function showRecovery(recovered, fallbackState) {
+    if (recovered && recovered.paymentState === "paid" && recovered.orderId) {
+      setRzpStatus("Order confirmed. Opening your order…", "ok");
+      window.location.href = "/orders/" + recovered.orderId;
+      return;
+    }
+    setRzpStatus(describePaymentState(recovered ? recovered.paymentState : fallbackState), "warn");
+    setPayButton("Check payment status", false);
+  }
+
+  var RZP_TERMINAL_STATES = [
+    "cancelled", "refund_pending", "refunded", "refund_failed", "manual_review", "payment_expired",
+  ];
+
+  function clearRecoveryModes() {
+    delete rzpButton.dataset.recoveryOrderId;
+    delete rzpButton.dataset.retryOrderId;
+  }
+
+  // One entry point for a first payment and for a same-order retry: only the
+  // source of the Razorpay order id and the amount differ.
+  function openRazorpayCheckout(config) {
+    var rzpOrderId = config.rzpOrderId;
+    var checkoutPickupTime = config.pickupTime || (pickupSelect ? pickupSelect.value : '');
+    paymentAttempted = false;
+    paymentFinalized = false;
+    var options = {
+      key: config.keyId || "<%= razorpayKeyId || '' %>",
+      amount: config.amount,
+      currency: config.currency || "INR",
+      name: "Flash Foods",
+      description: "Order Payment",
+      order_id: rzpOrderId,
+      handler: async function(response) {
+        if (paymentFinalized) return;
+        paymentAttempted = true;
+        rememberPendingOrder(rzpOrderId);
+        var result = await verifyPaymentWithRetry(Object.assign({}, response, { pickupTime: checkoutPickupTime }));
+        if (result.outcome === "confirmed" && result.orderId) {
+          paymentFinalized = true;
+          forgetPendingOrder();
+          setRzpStatus("Order confirmed. Opening your order…", "ok");
+          window.location.href = "/orders/" + result.orderId;
+          return;
+        }
+        if (result.outcome === "terminal") {
+          setRzpStatus(
+            result.message || "We could not confirm this payment. If money was deducted it will be refunded automatically.",
+            "warn"
+          );
+          delete rzpButton.dataset.retryOrderId;
+          rzpButton.dataset.recoveryOrderId = rzpOrderId;
+          setPayButton("Check payment status", false);
+          return;
+        }
+        // Unknown outcome: never ask the customer to pay again.
+        setRzpStatus("Payment received. Confirming with the bank…", "pending");
+        setPayButton("Confirming order…", true);
+        delete rzpButton.dataset.retryOrderId;
+        rzpButton.dataset.recoveryOrderId = rzpOrderId;
+        var recovered = await recoverPayment(rzpOrderId);
+        showRecovery(recovered, "confirming");
+      },
+      modal: {
+        ondismiss: function() {
+          if (paymentFinalized) return;
+          // The order stays payable after dismissal, so the reference is kept
+          // in both branches: only a verified terminal outcome clears it.
+          rememberPendingOrder(rzpOrderId);
+          if (!paymentAttempted) {
+            // Nothing was charged: retry the SAME order instead of building a
+            // second pending order and reserving another pickup slot.
+            delete rzpButton.dataset.recoveryOrderId;
+            rzpButton.dataset.retryOrderId = rzpOrderId;
+            setRzpStatus("Checkout closed before paying. Your order is still held — retry to pay for it.", "warn");
+            setPayButton("Retry payment", false);
+            return;
+          }
+          // A payment may have completed behind the dismissed modal.
+          delete rzpButton.dataset.retryOrderId;
+          rzpButton.dataset.recoveryOrderId = readPendingOrder() || rzpOrderId;
+          setRzpStatus("Checkout closed. If money was deducted, tap \"Check payment status\" — do not pay again.", "warn");
+          setPayButton("Check payment status", false);
+        },
+      },
+    };
+    var rzp = new Razorpay(options);
+    rzp.on("payment.failed", function(failure) {
+      paymentAttempted = true;
+      // A failed attempt is only an attempt: the FlashFoods order is still
+      // payable, so keep its reference and offer a retry of the SAME Razorpay
+      // order rather than a new order.
+      rememberPendingOrder(rzpOrderId);
+      delete rzpButton.dataset.recoveryOrderId;
+      rzpButton.dataset.retryOrderId = rzpOrderId;
+      var description = failure && failure.error && failure.error.description
+        ? failure.error.description
+        : "the payment did not go through";
+      setRzpStatus("Payment failed: " + description + ". Your order and pickup slot are still held — retry to pay.", "warn");
+      setPayButton("Retry payment", false);
+    });
+    rzp.open();
+  }
+
+  // The server authorises a same-order retry: it re-checks ownership, that the
+  // order is still payable, and the gateway's own payment list before returning
+  // the shop's checkout configuration. It never creates an order or a slot.
+  async function startSameOrderRetry(rzpOrderId) {
+    setPayButton("Checking your order…", true);
+    var response = null;
+    var data = null;
+    try {
+      response = await fetchWithTimeout("/api/payments/razorpay/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ razorpayOrderId: rzpOrderId }),
+      }, RZP_VERIFY_TIMEOUT_MS);
+      try { data = await response.json(); } catch (e) { data = null; }
+    } catch (err) {
+      // Nothing was charged and the order is untouched, so the retry stays offered.
+      setRzpStatus("We could not start the retry. Check your connection and try again.", "warn");
+      setPayButton("Retry payment", false);
+      return;
+    }
+
+    var code = (data && data.code) || ("http_" + (response ? response.status : 0));
+    if (response && response.ok && data && data.id && data.amount) {
+      rememberPendingOrder(rzpOrderId);
+      delete rzpButton.dataset.retryOrderId;
+      setRzpStatus("Opening Razorpay for your existing order…", "info");
+      openRazorpayCheckout({
+        keyId: data.key_id,
+        rzpOrderId: rzpOrderId,
+        amount: data.amount,
+        currency: data.currency,
+        pickupTime: pickupSelect ? pickupSelect.value : '',
+      });
+      return;
+    }
+    if (code === "ALREADY_PAID") {
+      forgetPendingOrder();
+      clearRecoveryModes();
+      setRzpStatus("This order is already paid. Opening your order…", "ok");
+      if (data && data.orderId) {
+        window.location.href = "/orders/" + data.orderId;
+        return;
+      }
+      setPayButton("Check payment status", false);
+      return;
+    }
+    if (code === "PAYMENT_PENDING" || code === "PAYMENT_ALREADY_CAPTURED") {
+      // Uncertain: offer the status check, never another payment attempt.
+      delete rzpButton.dataset.retryOrderId;
+      rzpButton.dataset.recoveryOrderId = rzpOrderId;
+      setRzpStatus((data && data.message) || "We are still checking this payment — do not pay again.", "warn");
+      setPayButton("Check payment status", false);
+      return;
+    }
+    if (code === "ORDER_NOT_PAYABLE" || code === "ORDER_EXPIRED" || code === "PAYMENT_UNDER_REVIEW") {
+      forgetPendingOrder();
+      delete rzpButton.dataset.retryOrderId;
+      setRzpStatus((data && data.message) || "This order can no longer be paid. Please place a new order.", "warn");
+      setPayButton("Pay with Razorpay", false);
+      return;
+    }
+    setRzpStatus((data && data.message) || "We could not start the retry. Please try again.", "warn");
+    setPayButton("Retry payment", false);
+  }
+
   if (rzpButton) {
     rzpButton.addEventListener("click", async function() {
+      // Recovery mode: an earlier attempt's outcome is unknown. Checking is
+      // always safe; paying again is only offered when nothing was charged.
+      var recoveryId = rzpButton.dataset.recoveryOrderId;
+      if (recoveryId) {
+        setPayButton("Checking payment status…", true);
+        var recovered = await recoverPayment(recoveryId);
+        var state = recovered && recovered.paymentState ? recovered.paymentState : "unknown";
+        if (state === "paid") {
+          forgetPendingOrder();
+          clearRecoveryModes();
+          showRecovery(recovered, "paid");
+          return;
+        }
+        if (state === "awaiting_payment") {
+          // The order is still payable and nothing was captured: retry it.
+          delete rzpButton.dataset.recoveryOrderId;
+          rzpButton.dataset.retryOrderId = recoveryId;
+          setRzpStatus("No payment was received for this order yet. You can retry paying for it.", "warn");
+          setPayButton("Retry payment", false);
+          return;
+        }
+        if (RZP_TERMINAL_STATES.indexOf(state) !== -1) {
+          forgetPendingOrder();
+          clearRecoveryModes();
+          setRzpStatus(describePaymentState(state), "warn");
+          setPayButton("Pay with Razorpay", false);
+          return;
+        }
+        setRzpStatus(describePaymentState(state), "warn");
+        setPayButton("Check payment status", false);
+        return;
+      }
+
+      // Same-order retry: pay the existing order again, never a new one.
+      var retryId = rzpButton.dataset.retryOrderId;
+      if (retryId) {
+        await startSameOrderRetry(retryId);
+        return;
+      }
+
       if (!allVariantsSelected) { alert("Please select a variant for all items before paying."); return; }
       var pickupTime = pickupSelect ? pickupSelect.value : '';
       if (!pickupTime) { alert("Please select a pickup time."); return; }
-      rzpButton.disabled = true;
-      rzpButton.textContent = "Processing...";
+      setRzpStatus("", "info");
+      setPayButton("Processing...", true);
       try {
         var response = await fetch("/create-razorpay-order", {
           method: "POST",
@@ -657,38 +1008,36 @@
           var msg = data.error || "Failed to create order";
           if (data.missingItems) msg = "Please select a variant for: " + data.missingItems.join(", ");
           alert(msg);
-          rzpButton.disabled = false;
-          rzpButton.textContent = "Pay with Razorpay";
+          setPayButton("Pay with Razorpay", false);
           return;
         }
       } catch (err) {
         console.error("Razorpay order creation failed:", err);
         alert("Failed to create order. Please try again.");
-        rzpButton.disabled = false;
-        rzpButton.textContent = "Pay with Razorpay";
+        setPayButton("Pay with Razorpay", false);
         return;
       }
-      var options = {
-        key: data.key_id || "<%= razorpayKeyId || '' %>",
+
+      // Remember the reference before checkout opens, so a reload or a lost
+      // callback can always be traced back to this order.
+      rememberPendingOrder(data.id);
+      openRazorpayCheckout({
+        keyId: data.key_id,
+        rzpOrderId: data.id,
         amount: data.amount,
         currency: data.currency,
-        name: "Flash Foods",
-        description: "Order Payment",
-        order_id: data.id,
-        handler: async function(response) {
-          var verifyResponse = await fetch("/verify-payment", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...response, pickupTime: pickupTime }),
-          });
-          var vdata = await verifyResponse.json();
-          if (vdata.success) window.location.href = "/orders/" + vdata.orderId;
-          else alert("Payment verification failed");
-        },
-      };
-      var rzp = new Razorpay(options);
-      rzp.open();
+        pickupTime: pickupTime,
+      });
     });
+
+    // Returning to the cart after losing connection: resume recovery for the
+    // payment whose callback never returned.
+    var pendingOrderId = readPendingOrder();
+    if (pendingOrderId) {
+      rzpButton.dataset.recoveryOrderId = pendingOrderId;
+      setRzpStatus("An earlier payment for this order is unfinished. Tap \"Check payment status\" before paying again.", "warn");
+      setPayButton("Check payment status", false);
+    }
   }
 
   // ── EASEBUZZ ──
