@@ -194,8 +194,9 @@ async function verifyIssuedInvoice(invoice) {
 /**
  * Idempotent invoice issuance. Safe to call on completion and on every
  * download; never creates a second invoice or number for one order.
+ * `allowCreate: false` serves only an already-issued invoice (student access).
  */
-export async function ensureInvoiceForOrder(orderId) {
+export async function ensureInvoiceForOrder(orderId, { allowCreate = true } = {}) {
   if (!mongoose.isValidObjectId(orderId)) {
     return { ok: false, reason: "not_found" };
   }
@@ -217,6 +218,8 @@ export async function ensureInvoiceForOrder(orderId) {
     }
     return { ok: true, invoice: existing, bytes: integrity.bytes, existing: true };
   }
+
+  if (!allowCreate) return { ok: false, reason: "invoice_not_issued" };
 
   const order = await Order.findById(orderId).lean();
   if (!order) return { ok: false, reason: "not_found" };

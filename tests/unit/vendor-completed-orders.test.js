@@ -214,6 +214,88 @@ test("completed card shows pickup OTP, student contact and every item", async ()
   assert.ok(html.includes(`/vendor/orders/${order._id}`));
 });
 
+test("only completed cards expose the bill action", async () => {
+  await makeOrder();
+  const cancelled = await makeOrder({ status: "cancelled", pickupOtp: "111111" });
+
+  const html = await (await fetchAs("/vendor/orders/completed", "va")).text();
+  const cards = html.split("<article").slice(1);
+  const completedCard = cards.find((card) =>
+    card.includes('data-order-status="completed"'),
+  );
+  const cancelledCard = cards.find((card) =>
+    card.includes('data-order-status="cancelled"'),
+  );
+  assert.ok(completedCard && cancelledCard);
+
+  assert.ok(completedCard.includes("vendor-order-card__bill"));
+  assert.ok(completedCard.includes("Generate / Download Bill"));
+  assert.match(
+    completedCard,
+    /\/vendor\/orders\/[a-f0-9]{24}\/invoice\?download=1/,
+  );
+  assert.equal(cancelledCard.includes("vendor-order-card__bill"), false);
+  assert.equal(
+    cancelledCard.includes(`/vendor/orders/${cancelled._id}/invoice`),
+    false,
+  );
+});
+
+test("completed order detail exposes the bill action, cancelled does not", async () => {
+  const completed = await makeOrder();
+  const cancelled = await makeOrder({ status: "cancelled", pickupOtp: "222333" });
+
+  const completedHtml = await (
+    await fetchAs(`/vendor/orders/${completed._id}`, "va")
+  ).text();
+  assert.ok(completedHtml.includes("Generate / Download Bill"));
+  assert.ok(
+    completedHtml.includes(
+      `/vendor/orders/${completed._id}/invoice?download=1`,
+    ),
+  );
+
+  const cancelledHtml = await (
+    await fetchAs(`/vendor/orders/${cancelled._id}`, "va")
+  ).text();
+  assert.equal(cancelledHtml.includes("Generate / Download Bill"), false);
+  assert.equal(
+    cancelledHtml.includes(`/vendor/orders/${cancelled._id}/invoice`),
+    false,
+  );
+});
+
+test("bill disclosure expands and stays clickable at mobile and desktop widths", async () => {
+  await makeOrder();
+  const page = await browser.newPage();
+  try {
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${baseUrl}/vendor/orders/completed?as=va`, {
+        waitUntil: "domcontentloaded",
+      });
+
+      const card = page.locator(".vendor-order-card").first();
+      const summary = card.locator("summary");
+      await summary.click();
+      assert.equal(page.url(), `${baseUrl}/vendor/orders/completed?as=va`);
+      assert.equal(await card.locator("details").evaluate((el) => el.open), true);
+
+      const link = card.locator('a:has-text("Generate / Download Bill")');
+      assert.ok(await link.isVisible());
+      const box = await link.boundingBox();
+      assert.ok(box && box.width > 0 && box.height > 0);
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      assert.ok(overflow <= 1, `bill action overflows by ${overflow}px at ${width}px`);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 test("cancelled order without an OTP shows OTP unavailable, never the order id", async () => {
   const order = await makeOrder({ status: "cancelled", pickupOtp: "111111" });
   await Order.updateOne({ _id: order._id }, { $unset: { pickupOtp: 1 } });

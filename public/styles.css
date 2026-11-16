@@ -912,6 +912,20 @@ fieldset.fieldset legend {
   display: block;
 }
 
+.vendor-order-card__bill summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+
+.vendor-order-card__bill[open] summary {
+  margin-bottom: 8px;
+}
+
+.vendor-order-card__bill .btn {
+  width: 100%;
+}
+
 .vendor-section {
   margin-top: 24px;
 }

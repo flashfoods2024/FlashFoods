@@ -1,14 +1,14 @@
 # Testing
 
-> Verified 2026-11-13 (`d92ce4f` plus the uncommitted auth, inventory, menu-sort and
-> regression-remediation changes). Commands below are the literal `package.json` scripts.
+> Verified 2026-11-16 (`bd76d43` plus the uncommitted vendor-controlled billing and GST-inclusive
+> invoice changes). Commands below are the literal `package.json` scripts.
 > Never claim a suite passed without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (46 files, 649 tests in the latest run: 649 pass, 0 fail; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (47 files, 671 tests in the latest run: 671 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -39,8 +39,9 @@ node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
   QR/OTP, Google authentication + registration OTP (`google-auth.test.js`),
   signatures, webhook verification, payment verification,
   FCM dispatch/targeting, invoice pipeline (data, mapping, numbering, immutability,
-  reset, field fitting, header measurement), menu reset, menu food-type classification,
-  shop hours, permissions, vendor analytics.
+  reset, field fitting, header measurement), billing access control (student read-only,
+  vendor generation, shop scope, concurrency, pickup issuance), menu reset, menu food-type
+  classification, shop hours, permissions, vendor analytics.
 - Tests are the executable specification for money and state transitions. A change there
   without a test is incomplete.
 
@@ -49,8 +50,8 @@ node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
 | Config | Specs | Environment |
 |---|---|---|
 | `playwright.vendor-profile.config.js` | `tests/e2e/vendor-profile.spec.js` (15) | isolated harness, in-memory Mongo, port 3123 |
-| `playwright.billing.config.js` | `tests/e2e/billing-template.spec.js` (2) | isolated billing harness, `testing` shop |
-| `playwright.invoice-view.config.js` | `tests/e2e/invoice-view.spec.js` (3) | isolated server, mobile viewports |
+| `playwright.billing.config.js` | `tests/e2e/billing-template.spec.js` (2) | isolated billing harness, `testing` shop; currently blocked before billing by a pre-existing editor-update assertion at spec line 458 |
+| `playwright.invoice-view.config.js` | `tests/e2e/invoice-view.spec.js` (4) | isolated server, seeded issued invoice; includes vendor bill download |
 | `playwright.config.js` | `smoke`, `login`, `permissions`, `student-workflow`, `mobile/*`, `instrumentation/*` | **default config — see §6** |
 
 The isolated pattern (`scripts/qa-vendor-profile-server.mjs`, `scripts/qa-billing-server.mjs`)
@@ -70,7 +71,7 @@ its own fixtures. New E2E work must follow it.
 | Admin menu import | Import Ready unchanged; Import All includes flagged/unpriced rows, unpriced rows stay unorderable, missing food type stays unclassified, duplicates import separately, same-session resubmit and retry cannot duplicate, non-admin and cross-shop denial, Playwright confirm/cancel (`menu-import-all.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
-| Invoices | render, numbering, immutability, fallback |
+| Invoices | render, numbering, immutability, fallback, GST-inclusive breakdown (₹790, ₹355, 1–500 paise reconciliation, rendered PDF text), student read-only access, vendor generation, cross-shop/non-completed denial, concurrency, pickup auto-issuance (`billing-access.test.js`) |
 | Auth/authorization | role blocks + cross-owner access |
 | Google auth / registration OTP | token verification (audience, issuer, expiry, verified email, malformed token), login linking/conflict/vendor refusal, OTP hash/expiry/replay/attempts/cooldown/concurrency, session rotation, password + reset regression (`google-auth.test.js`) |
 | Views/CSS | desktop unchanged (min-width 768) when mobile UI changes; order search/filter hidden-state, 44px contact targets, 320px overflow and restored card/toolbar computed styles (`vendor-completed-orders.test.js`, `student-vendor-contact.test.js`) |
@@ -102,6 +103,8 @@ its own fixtures. New E2E work must follow it.
 | 2026-11-01 | F15/F16: 361 unit; billing 2/2; invoice-view 3/3; vendor-profile 15/15 |
 | 2026-11-14 | Payment reliability: `npm test` 639/639 (new `payment-reliability` 40/40); focused payment/inventory/cancel/adjust/notification/webhook-signature 59/59; `stage1-comprehensive` 10/10 |
 | 2026-11-14 | Checkout recovery hardening: `npm test` 649/649 (`payment-reliability` 50/50, incl. same-order retry, reload recovery, duplicate submissions, display labels) |
+| 2026-11-16 | Vendor-controlled billing: `npm test` 664/664; focused billing/order set 94/94 (`billing-access` 12/12, `vendor-completed-orders` 20/20); invoice-view E2E 4/4. Billing-template E2E fails at its editor step 458 identically on clean `bd76d43` (pre-existing). |
+| 2026-11-16 | GST-inclusive invoices: `npm test` 671/671; focused invoice/billing set 100/100; invoice-view E2E 4/4. Billing-template E2E still stops at its pre-existing editor step 458. |
 
 ### Payment reliability suite (`tests/unit/payment-reliability.test.js`)
 

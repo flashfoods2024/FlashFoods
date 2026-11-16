@@ -149,6 +149,40 @@ test("student order detail hides the invoice card when there is no invoice", asy
   }
 });
 
+test("vendor expands a completed order and downloads its existing bill", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+  });
+  const page = await context.newPage();
+  try {
+    await login(page, fixture.vendorEmail, fixture.password);
+    await page.goto("/vendor/orders/completed");
+
+    const card = page.locator(
+      `.vendor-order-card:has(a[href="/vendor/orders/${fixture.completedOrderId}"])`,
+    );
+    await expect(card).toHaveCount(1);
+    await card.locator("summary").click();
+
+    const link = card.locator('a:has-text("Generate / Download Bill")');
+    await expect(link).toHaveAttribute(
+      "href",
+      `/vendor/orders/${fixture.completedOrderId}/invoice?download=1`,
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      link.click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(
+      /^invoice-INV-testing-\d{6}\.pdf$/,
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 test("a different student cannot reach another student's invoice", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
   const another = await context.newPage();

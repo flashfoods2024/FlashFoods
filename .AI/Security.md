@@ -58,6 +58,11 @@
   - student order access: `order.customer` must equal the session user
   - menu mutation: item's `shop` must equal the vendor's shop
   - invoice download: `Invoice.customer`/`Order.customer` must equal the session user
+  - vendor invoice generation: order must be found with `{ _id, shop: req.vendorShopId }`;
+    the resolver then enforces completed eligibility and the shop's active template
+- Invoice generation is vendor-only. `GET /orders/:id/invoice` is read-only
+  (`ensureInvoiceForOrder(..., { allowCreate: false })`) and can never create an `Invoice`;
+  hiding the vendor button is presentation only, not the control.
 - Admin actions on a vendor's shop go through `resolveAdminVendorShop`; never trust a
   shop/vendor id from the request body without verifying the relation.
 - Menu-import confirmation additionally binds the staged session to the shop:

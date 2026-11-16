@@ -573,6 +573,25 @@ test.describe.serial("custom billing template on the Testing shop", () => {
     await vendorPage.goto("/vendor/menu");
     await expect(vendorPage.locator("#billing-template-card")).toContainText("1 invoice(s) issued");
 
+    // 10a. Vendor expands the completed order and downloads its existing bill.
+    await vendorPage.goto("/vendor/orders/completed");
+    const billCard = vendorPage.locator(
+      `.vendor-order-card:has(a[href="/vendor/orders/${orderId}"])`,
+    );
+    await billCard.locator("summary").click();
+    const billLink = billCard.locator('a:has-text("Generate / Download Bill")');
+    await expect(billLink).toHaveAttribute(
+      "href",
+      `/vendor/orders/${orderId}/invoice?download=1`,
+    );
+    const [billDownload] = await Promise.all([
+      vendorPage.waitForEvent("download"),
+      billLink.click(),
+    ]);
+    expect(billDownload.suggestedFilename()).toMatch(
+      /^invoice-INV-testing-\d{6}\.pdf$/,
+    );
+
     // 11. Replacing the template must not change historical invoices.
     const templateTwo = await writeCleanTemplate("clean-template-v2.pdf", "master template v2");
     await vendorPage.goto("/vendor/menu/billing-template");

@@ -8,21 +8,27 @@ import { validateMapping } from "../../utils/invoice/mapping.js";
 
 const pageSizes = [{ width: 595, height: 842 }];
 
-function mapping(taxMode = "none") {
+function mapping(taxMode = "none", { taxFields = false } = {}) {
+  const fields = {
+    invoiceNumber: { x: 500, y: 760, align: "right", fontSize: 10, font: "bold", maxWidth: 150, maxLines: 1 },
+    invoiceDate: { x: 500, y: 744, align: "right", fontSize: 9, font: "regular", maxWidth: 150, maxLines: 1 },
+    customerName: { x: 48, y: 720, align: "left", fontSize: 10, font: "medium", maxWidth: 240, maxLines: 1 },
+    subtotal: { x: 500, y: 300, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 },
+    total: { x: 500, y: 270, align: "right", fontSize: 12, font: "bold", maxWidth: 160, maxLines: 1 },
+    amountInWords: { x: 48, y: 220, align: "left", fontSize: 9, font: "regular", maxWidth: 420, maxLines: 3 },
+  };
+  if (taxFields) {
+    fields.cgst = { x: 500, y: 254, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 };
+    fields.sgst = { x: 500, y: 238, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 };
+  }
+
   const raw = {
     schemaVersion: 1,
     page: 0,
     taxMode,
     cgstRateBp: taxMode === "none" ? 0 : 250,
     sgstRateBp: taxMode === "none" ? 0 : 250,
-    fields: {
-      invoiceNumber: { x: 500, y: 760, align: "right", fontSize: 10, font: "bold", maxWidth: 150, maxLines: 1 },
-      invoiceDate: { x: 500, y: 744, align: "right", fontSize: 9, font: "regular", maxWidth: 150, maxLines: 1 },
-      customerName: { x: 48, y: 720, align: "left", fontSize: 10, font: "medium", maxWidth: 240, maxLines: 1 },
-      subtotal: { x: 500, y: 300, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 },
-      total: { x: 500, y: 270, align: "right", fontSize: 12, font: "bold", maxWidth: 160, maxLines: 1 },
-      amountInWords: { x: 48, y: 220, align: "left", fontSize: 9, font: "regular", maxWidth: 420, maxLines: 3 },
-    },
+    fields,
     itemTable: {
       originX: 48,
       originY: 580,
@@ -166,7 +172,7 @@ test("inclusive tax breakdown reconciles exactly to the payable total", () => {
     order: orderFixture(),
     shop,
     customer,
-    mapping: mapping("inclusive_breakdown"),
+    mapping: mapping("inclusive_breakdown", { taxFields: true }),
     invoiceNumber: "INV-x-000003",
   });
   assert.equal(data.totals.taxMode, "inclusive_breakdown");
@@ -174,6 +180,104 @@ test("inclusive tax breakdown reconciles exactly to the payable total", () => {
     data.totals.taxableBasePaise + data.totals.cgstPaise + data.totals.sgstPaise,
     data.totals.payablePaise,
   );
+});
+
+function taxOrder(total) {
+  return orderFixture({
+    items: [{ name: "Thali", price: total, quantity: 1, status: "active" }],
+    discountPercent: 0,
+    discountAmountPaise: 0,
+    parcelCharge: 0,
+    total,
+  });
+}
+
+function taxData(total, taxMapping = mapping("none", { taxFields: true })) {
+  return buildInvoiceData({
+    order: taxOrder(total),
+    shop,
+    customer,
+    mapping: taxMapping,
+    invoiceNumber: "INV-x-000006",
+  });
+}
+
+test("mapped CGST/SGST fields get the fixed 5% inclusive breakdown for 790", () => {
+  const data = taxData(790);
+
+  assert.equal(data.totals.taxMode, "inclusive_breakdown");
+  assert.equal(data.totals.payablePaise, 79000);
+  assert.equal(data.totals.taxableBasePaise, 75238);
+  assert.equal(data.totals.cgstPaise, 1881);
+  assert.equal(data.totals.sgstPaise, 1881);
+  assert.equal(data.totals.cgstPercent, 2.5);
+  assert.equal(data.totals.sgstPercent, 2.5);
+  assert.equal(data.totals.taxableBaseText, "\u20B9752.38");
+  assert.equal(data.totals.cgstText, "\u20B918.81");
+  assert.equal(data.totals.sgstText, "\u20B918.81");
+  assert.equal(
+    data.totals.taxableBasePaise + data.totals.cgstPaise + data.totals.sgstPaise,
+    79000,
+  );
+});
+
+test("fixed 5% overrides any vendor-configured tax rates", () => {
+  const configured = mapping("inclusive_breakdown", { taxFields: true });
+  configured.cgstRateBp = 900;
+  configured.sgstRateBp = 900;
+
+  const data = taxData(790, configured);
+
+  assert.equal(data.totals.cgstPaise, 1881);
+  assert.equal(data.totals.sgstPaise, 1881);
+});
+
+test("355 rupee GST-inclusive total breaks down to the paisa", () => {
+  const data = taxData(355);
+
+  assert.equal(data.totals.payablePaise, 35500);
+  assert.equal(data.totals.taxableBasePaise, 33810);
+  assert.equal(data.totals.cgstPaise, 845);
+  assert.equal(data.totals.sgstPaise, 845);
+  assert.equal(
+    data.totals.taxableBasePaise + data.totals.cgstPaise + data.totals.sgstPaise,
+    35500,
+  );
+});
+
+test("fractional and odd paise always reconcile with a deterministic split", () => {
+  for (let paise = 1; paise <= 500; paise += 1) {
+    const totals = taxData(paise / 100).totals;
+
+    assert.equal(totals.payablePaise, paise);
+    assert.equal(
+      totals.taxableBasePaise + totals.cgstPaise + totals.sgstPaise,
+      paise,
+    );
+    assert.equal(totals.cgstPaise + totals.sgstPaise, paise - totals.taxableBasePaise);
+    assert.ok(totals.taxableBasePaise >= 0);
+    assert.ok(totals.sgstPaise >= totals.cgstPaise - 1);
+    assert.ok(totals.cgstPaise >= totals.sgstPaise - 1);
+  }
+});
+
+test("zero or invalid totals still fail closed before tax is applied", () => {
+  assert.throws(
+    () => taxData(0),
+    (error) => error.reason === "invalid_payable",
+  );
+});
+
+test("templates without tax fields keep the tax breakdown blank", () => {
+  const data = taxData(790, mapping());
+
+  assert.equal(data.totals.taxMode, "none");
+  assert.equal(data.totals.taxableBasePaise, null);
+  assert.equal(data.totals.cgstPaise, null);
+  assert.equal(data.totals.sgstPaise, null);
+  assert.equal(data.totals.cgstText, "");
+  assert.equal(data.totals.sgstText, "");
+  assert.equal(data.totals.taxableBaseText, "");
 });
 
 test("sample data is deterministic and marked SAMPLE", () => {

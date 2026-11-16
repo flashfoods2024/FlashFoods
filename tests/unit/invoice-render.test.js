@@ -4,7 +4,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, PDFDict, PDFName } from "pdf-lib";
 import { validateTemplatePdf } from "../../utils/invoice/pdf-validate.js";
-import { buildSampleData } from "../../utils/invoice/invoice-data.js";
+import { buildInvoiceData, buildSampleData } from "../../utils/invoice/invoice-data.js";
 import { validateMapping } from "../../utils/invoice/mapping.js";
 import { generateInvoicePdf } from "../../utils/invoice/invoice-generator.js";
 import {
@@ -30,19 +30,25 @@ async function makeTemplate() {
   return Buffer.from(await doc.save());
 }
 
-function mappingFor({ withContinuationTotals = true } = {}) {
+function mappingFor({ withContinuationTotals = true, withTaxFields = false } = {}) {
+  const fields = {
+    invoiceNumber: { x: 500, y: 760, align: "right", fontSize: 10, font: "bold", maxWidth: 150, maxLines: 1 },
+    invoiceDate: { x: 500, y: 744, align: "right", fontSize: 9, font: "regular", maxWidth: 150, maxLines: 1 },
+    customerName: { x: 48, y: 720, align: "left", fontSize: 10, font: "medium", maxWidth: 240, maxLines: 1 },
+    subtotal: { x: 500, y: 300, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 },
+    total: { x: 500, y: 270, align: "right", fontSize: 12, font: "bold", maxWidth: 160, maxLines: 1 },
+    amountInWords: { x: 48, y: 220, align: "left", fontSize: 9, font: "regular", maxWidth: 420, maxLines: 3 },
+  };
+  if (withTaxFields) {
+    fields.cgst = { x: 500, y: 254, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 };
+    fields.sgst = { x: 500, y: 238, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 };
+  }
+
   const raw = {
     schemaVersion: 1,
     page: 0,
     taxMode: "none",
-    fields: {
-      invoiceNumber: { x: 500, y: 760, align: "right", fontSize: 10, font: "bold", maxWidth: 150, maxLines: 1 },
-      invoiceDate: { x: 500, y: 744, align: "right", fontSize: 9, font: "regular", maxWidth: 150, maxLines: 1 },
-      customerName: { x: 48, y: 720, align: "left", fontSize: 10, font: "medium", maxWidth: 240, maxLines: 1 },
-      subtotal: { x: 500, y: 300, align: "right", fontSize: 9, font: "regular", maxWidth: 140, maxLines: 1 },
-      total: { x: 500, y: 270, align: "right", fontSize: 12, font: "bold", maxWidth: 160, maxLines: 1 },
-      amountInWords: { x: 48, y: 220, align: "left", fontSize: 9, font: "regular", maxWidth: 420, maxLines: 3 },
-    },
+    fields,
     itemTable: {
       originX: 48,
       originY: 580,
@@ -167,6 +173,39 @@ test("renderer keeps the template unchanged and draws Roboto text", async () => 
   const templateHelvetica = templateFonts.filter((name) => name.includes("Helvetica")).length;
   const renderedHelvetica = renderedFonts.filter((name) => name.includes("Helvetica")).length;
   assert.equal(renderedHelvetica, templateHelvetica, "no standard font fallback");
+});
+
+test("renderer prints taxable subtotal and CGST/SGST for a 790 total", async () => {
+  const templateBytes = await makeTemplate();
+  const mapping = mappingFor({ withTaxFields: true });
+  const shop = { _id: "shop1", name: "Well B", slug: "well-b" };
+  const data = buildInvoiceData({
+    order: {
+      _id: "aaaaaaaaaaaaaaaaaaaaaaaa",
+      items: [{ name: "Thali", price: 790, quantity: 1, status: "active" }],
+      orderType: "dinein",
+      parcelCharge: 0,
+      discountPercent: 0,
+      total: 790,
+      status: "completed",
+      collectedAt: new Date(),
+      paymentNote: "mock",
+      createdAt: new Date(),
+      pickupTime: new Date(),
+    },
+    shop,
+    customer: { name: "Aarav", phone: "9999999999", email: "a@example.com" },
+    mapping,
+    invoiceNumber: "INV-test-000001",
+  });
+
+  const rendered = await generateInvoicePdf({ templateBytes, mapping, data });
+  const [page] = await textItemsByPage(rendered.bytes);
+  const texts = page.map((item) => item.str);
+
+  assert.ok(texts.includes("\u20B9752.38"), "taxable subtotal expected");
+  assert.equal(texts.filter((text) => text === "\u20B918.81").length, 2, "CGST and SGST expected");
+  assert.ok(texts.includes("\u20B9790.00"), "GST-inclusive total expected");
 });
 
 test("renderer adds continuation pages for long item lists", async () => {

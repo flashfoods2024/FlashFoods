@@ -1607,12 +1607,15 @@ ordersRouter.get(
 // ---------------------------------------------------------------------------
 // Custom invoice download (billing template feature)
 //
-// Only an issued custom PDF invoice is served here. Shops without an active
-// billing template keep the existing default order bill on /orders/:id; this
-// route then explains that no custom invoice exists instead of inventing one.
+// Only an issued custom PDF invoice is served here; this route never creates
+// one. Shops without an active billing template keep the existing default order
+// bill on /orders/:id; this route then explains that no custom invoice exists
+// instead of inventing one.
 // ---------------------------------------------------------------------------
 const INVOICE_FAILURE_MESSAGES = {
   not_found: "Order not found.",
+  invoice_not_issued:
+    "Your invoice is not available yet. Please contact the canteen.",
   not_completed: "Your invoice will be available after pickup.",
   not_collected: "Your invoice will be available after pickup.",
   payment_not_verified: "No invoice is available for this order.",
@@ -1697,14 +1700,17 @@ ordersRouter.get(
     const download =
       req.query.download === "1" || req.query.download === "true";
 
-    const result = await ensureInvoiceForOrder(order._id);
+    const result = await ensureInvoiceForOrder(order._id, { allowCreate: false });
     if (!result.ok) {
-      logInvoiceFailure({
-        correlationId,
-        orderId: order._id,
-        stage: "resolve",
-        result,
-      });
+      // Before vendor issuance this is the expected state, not a delivery error.
+      if (result.reason !== "invoice_not_issued") {
+        logInvoiceFailure({
+          correlationId,
+          orderId: order._id,
+          stage: "resolve",
+          result,
+        });
+      }
       req.flash(
         "error",
         INVOICE_FAILURE_MESSAGES[result.reason] ||

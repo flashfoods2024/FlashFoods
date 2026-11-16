@@ -43,7 +43,9 @@ const FIELD_VALUES = {
   orderRef: (data) => data.order.shortRef,
   orderType: (data) => data.shop.orderTypeLabel,
   pickupTime: (data) => data.order.pickupTimeIst,
-  subtotal: (data) => data.totals.foodSubtotalText,
+  // With tax applied, Subtotal is the taxable value; otherwise the food subtotal.
+  subtotal: (data) =>
+    data.totals.taxableBaseText || data.totals.foodSubtotalText,
   discount: (data) => (data.totals.discountPaise > 0 ? data.totals.discountText : ""),
   parcelCharge: (data) =>
     data.totals.parcelChargePaise > 0 ? data.totals.parcelChargeText : "",

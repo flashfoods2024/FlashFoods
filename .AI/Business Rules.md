@@ -220,13 +220,29 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
 ## 11. Invoices
 
 - Custom invoice exists only when the shop has an **active, usable** template version.
-- Issuance happens on pickup completion (best effort, after the completion write):
-  eligibility → template → atomic shop-scoped number → PDF render → private storage →
-  `Invoice` document.
-- One invoice per order (unique `order`), idempotent on retry.
-- Issued invoices are immutable; `?download=1` serves identical bytes as an attachment.
+- **Vendors generate bills.** The vendor action on Completed Orders (and the completed order
+  details page) calls `GET /vendor/orders/:id/invoice`: it generates if missing and reuses an
+  existing invoice. Students have no generation control.
+- Issuance also happens automatically on pickup completion (best effort, after the completion
+  write): eligibility → template → atomic shop-scoped number → PDF render → private storage →
+  `Invoice` document. Automatic issuance is still vendor-triggered (the vendor performs pickup).
+- Eligibility for generation is not merely `completed`: `collectedAt` must exist, payment
+  evidence must exist (`amountChargedPaise > 0` or `paymentNote === "mock"`), the persisted
+  total must be positive, and the shop's template must be active and usable.
+- **Student access is read-only.** `GET /orders/:id/invoice` serves an already-issued invoice
+  for the student's own order only; it never creates one. Without an invoice the student sees
+  "Your invoice is not available yet. Please contact the canteen."
+- Vendor generation is scoped to the vendor's shop; another shop's order is treated as not
+  found. One invoice per order (unique `order`), idempotent on retry.
+- Issued invoices are immutable; `?download=1` serves identical bytes as an attachment on both
+  the student and vendor routes.
 - Shops without a usable template keep the default order bill in `views/orders/show.ejs`.
-- Tax is not computed by default (`taxMode: "none"`); no tax values are fabricated.
+- **GST is fixed and inclusive.** The persisted order total is the GST-inclusive payable.
+  When the template maps CGST and/or SGST, the invoice shows a 5% breakdown (CGST 2.5% +
+  SGST 2.5%): `taxable = round(total / 1.05)`, `totalGST = total − taxable`,
+  `CGST = round(totalGST / 2)`, `SGST = totalGST − CGST`. The mapped **Subtotal shows the
+  taxable value**, Total stays the order total, and the components always sum to the total to
+  the paisa. Templates without tax fields show no tax. Vendor-configured rates are ignored.
 
 ## 12. Admin
 

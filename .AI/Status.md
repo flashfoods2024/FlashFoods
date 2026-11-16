@@ -1,14 +1,13 @@
 # Status — Current State
 
-> Snapshot: **2026-11-14**. Revision `9e120e6` (manual signup + student availability sorting)
-> plus the uncommitted inventory, auth, menu-sort, regression-remediation and payment
-> reliability work described in §3 and §7. Status answers "what is true now". History
+> Snapshot: **2026-11-16**. Revision `bd76d43` plus the uncommitted vendor-controlled billing
+> and GST-inclusive invoice changes described in §3. Status answers "what is true now". History
 > answers "what happened and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (46 files, 649 tests at the latest run: **649 pass, 0 fail**;
+- Unit suite: `npm test` (47 files, 671 tests at the latest run: **671 pass, 0 fail**;
   in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -39,12 +38,30 @@
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
 | Student Home layout | working; the approved mobile presentation is the only presentation at every width **and now fills the viewport** — no fixed 766px canvas. Scoped to `body.student-mobile-shell` (set in `header.ejs` for student routes `/`, `/shops`, `/shops/*`, `/orders`, `/orders/*`, `/cart`, `/profile`). Above 766px: full-width shell with `clamp(16px, 4vw, 40px)` gutters, fluid card grids (dish 3→5 columns, canteen/order/menu card grids), scaled headings, profile cards paired from 1025px, and a bottom nav that spans the portal width with equal 220px-max items. Other roles' pages never receive the class | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
-| Custom invoice templates + issuance + download | working | billing suites |
+| Custom invoice templates + issuance + download | working; vendor-only generation from expanded Completed Orders + completed order details; student download is read-only; pickup auto-issuance retained | `tests/unit/billing-access.test.js`, `vendor-completed-orders`, invoice-view E2E |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
 | Graphify knowledge graph | updated 2026-11-13 after the regression remediation (1,702 nodes, 4,400 edges, 104 communities; EJS remains AST-less) | `graphify-out/graph.json` |
 
 ## 3. Working tree
 
+- **Uncommitted (2026-11-16): vendor-controlled bill generation.** `GET /orders/:id/invoice`
+  now calls `ensureInvoiceForOrder(..., { allowCreate: false })` and can never create an
+  invoice; `invoice_not_issued` is the friendly pre-issuance response. Vendors get a
+  completed-only `<details>` action in `views/vendor/completed-orders.ejs` and a direct action
+  on the completed branch of `views/vendor/order-details.ejs`; both reuse
+  `GET /vendor/orders/:id/invoice?download=1`. `routes/billing.js` honours `?download=1`.
+  Automatic pickup issuance is unchanged. New `tests/unit/billing-access.test.js` (12) and
+  expanded completed-order render/browser tests (20); invoice-view E2E is 4/4. Full unit suite
+  664/664. No model, schema, dependency, PDF-engine or template-editor change.
+- **Uncommitted (2026-11-16): GST-inclusive invoice breakdown.** `buildTax` in
+  `utils/invoice/invoice-data.js` now applies a fixed 5% inclusive GST (CGST 2.5% + SGST 2.5%)
+  whenever the template maps CGST and/or SGST. Integer paise: `taxable = round(total / 1.05)`,
+  `totalGST = total − taxable`, `CGST = round(totalGST / 2)`, `SGST = totalGST − CGST`, so the
+  breakdown always reconciles to the unchanged order total. `utils/invoice/invoice-generator.js`
+  renders the mapped Subtotal as the taxable value when tax applies; templates without tax
+  fields are unchanged. New GST tests in `tests/unit/invoice-data.test.js` and
+  `tests/unit/invoice-render.test.js`; full `npm test` 671/671. No snapshot, schema, numbering
+  or historical invoice was rewritten.
 - Tree is clean at `a82c340` (parcel/discount UI). The food-type classification, menu-import
   “Import All”, vendor inventory and verify-pickup removal described in earlier snapshots are
   committed; the stale “uncommitted” labels are gone with them. No migration was run for
@@ -163,7 +180,7 @@
 |---|---|
 | F09 native-feel student navigation | Phase 1 (baseline) complete; Phases 2–6 pending. No persistent shell implemented. Plan archived at `.AI/Reports/Archive/ai/goal.md` + `roadmap.md`. |
 | Inventory availability/stock | direct-stock model locally verified; one completed remote order still has legacy reservation metadata and needs operator-confirmed reconciliation only if physical stock must be changed |
-| F17 invoice table/column builder | investigation complete; implementation **not** started |
+| F17 invoice table/column builder | shipped (Git `93fff74`); earlier "not started" note was stale — mapping v3, editor and renderer all use it |
 | F13 production invoice root cause | local hardening done; production diagnosis blocked on access |
 
 ## 5. Known issues (open)

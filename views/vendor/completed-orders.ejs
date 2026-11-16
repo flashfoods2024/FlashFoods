@@ -87,6 +87,14 @@
           <p class="cart-total"><strong>Parcel Charge:</strong> &#8377;<%= Number(order.parcelCharge).toFixed(2) %></p>
         <% } %>
         <p class="cart-total"><strong>Total:</strong> &#8377;<%= Number(order.total).toFixed(2) %></p>
+        <% if (order.status === "completed") { %>
+          <div class="vendor-order-card__actions">
+            <details class="vendor-order-card__bill">
+              <summary>Bill / invoice</summary>
+              <a class="btn btn--small" href="/vendor/orders/<%= order._id %>/invoice?download=1">Generate / Download Bill</a>
+            </details>
+          </div>
+        <% } %>
       </article>
     <% }) %>
   </div>

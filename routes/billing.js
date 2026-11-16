@@ -175,10 +175,13 @@ function sendResult(req, res, result, { okMessage, redirectPath }) {
   return res.redirect(redirectPath);
 }
 
-function streamPdf(res, bytes, filename) {
+function streamPdf(res, bytes, filename, disposition = "inline") {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Length", bytes.length);
-  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  res.setHeader(
+    "Content-Disposition",
+    `${disposition}; filename="${filename}"`,
+  );
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -707,7 +710,14 @@ billingRouter.get(
       req.flash("error", "The invoice file could not be read.");
       return res.redirect(`/vendor/orders/${order._id}`);
     }
-    return streamPdf(res, bytes, `invoice-${invoice.number || "order"}.pdf`);
+    const download =
+      req.query.download === "1" || req.query.download === "true";
+    return streamPdf(
+      res,
+      bytes,
+      `invoice-${invoice.number || "order"}.pdf`,
+      download ? "attachment" : "inline",
+    );
   },
 );
 

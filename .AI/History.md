@@ -510,3 +510,65 @@ reload-then-recover by Razorpay id; duplicate submissions confirm once; legacy l
 **Lesson.** Recovery state that lives only in a success callback disappears exactly when it is
 needed. Store the reference when the order is created, and let the server — not the browser
 session — decide whether another charge is allowed.
+
+## 2026-11-16 — Vendor-controlled bill generation; students become read-only
+
+**Problem.** The custom invoice route for students called `ensureInvoiceForOrder(order._id)`
+without a read-only option, so any student could create an invoice for their own completed
+order by opening `/orders/:id/invoice`. The vendor route already existed and was shop-scoped,
+but Completed Orders and the completed order-details page offered no way to reach it.
+
+**Decision.** Generation is vendor-only. Students keep downloading invoices already issued for
+their own orders. Automatic issuance at pickup remains enabled because it is triggered by the
+vendor's own pickup action and is already idempotent.
+
+**Change.** `ensureInvoiceForOrder(orderId, { allowCreate = true })` returns
+`invoice_not_issued` after the existing-invoice branch when creation is disallowed; the student
+route passes `{ allowCreate: false }` and flashes a friendly message. A completed-only
+`<details>` disclosure in each Completed Orders card and a button on the completed details page
+link to `/vendor/orders/:id/invoice?download=1`; the vendor route reuses the same resolver, so
+it generates when missing and reuses when present. `streamPdf` gained an optional disposition
+so `?download=1` is an attachment. No model, schema, dependency, numbering, storage, PDF
+engine, editor or pickup flow changed.
+
+**Tests.** New `tests/unit/billing-access.test.js` (12): student no-create, student own/foreign
+download, vendor generate/reuse, cross-shop and non-completed denial, missing payment/collection
+and template, six concurrent requests → one invoice, pickup auto-issuance followed by reuse,
+unauthenticated redirect. Completed-order render/browser tests now assert the action exists only
+for completed orders and is clickable at 360/1280 px. Invoice-view E2E (4/4) downloads the bill
+from the vendor card. Full `npm test` 664/664. The isolated billing-template E2E still fails at
+its editor-update assertion (spec line 458) identically on clean `bd76d43`; it is pre-existing
+and unrelated to this change.
+
+**Lesson.** A download URL is not a permission to create the artifact. Separate "produce" from
+"read" at the resolver boundary, and keep the authorization decision on the server while the UI
+only exposes the vendor's entry point.
+
+## 2026-11-16 — GST-inclusive breakdown fills the mapped CGST/SGST fields
+
+**Problem.** Vendors had mapped CGST and SGST in the template editor, but generated invoices
+left both blank. `buildTax` only ran for `taxMode: "inclusive_breakdown"` with declared rates;
+the editor defaulted every mapping to `taxMode: "none"` and offered no tax control, so the
+breakdown never ran. Separately, the `subtotal` field printed the food subtotal, not the
+taxable value the breakdown produced.
+
+**Decision.** GST is a fixed product rule: the persisted order total is GST-inclusive at 5%
+(CGST 2.5% + SGST 2.5%), and no vendor configuration is involved. The breakdown applies
+whenever the template maps CGST and/or SGST; templates without tax fields are untouched.
+
+**Change.** `utils/invoice/invoice-data.js#buildTax` now computes the breakdown in integer
+paise: `taxable = round(total / 1.05)`, `totalGST = total - taxable`,
+`CGST = round(totalGST / 2)`, `SGST = totalGST - CGST`. Deriving one component from the rounded
+total guarantees `taxable + CGST + SGST === total`, including odd paise. The mapped Subtotal
+renders `taxableBaseText` (`utils/invoice/invoice-generator.js`). The payable total, order
+document, snapshots of issued invoices, numbering, storage and PDF engine are unchanged.
+
+**Tests.** `invoice-data.test.js` covers ₹790 (₹752.38 / ₹18.81 / ₹18.81), ₹355, vendor-rate
+override, every payable from 1 to 500 paise for reconciliation, zero total failing closed, and
+templates without tax fields staying blank. `invoice-render.test.js` extracts text from a
+generated PDF and asserts the three amounts print. Full `npm test` 671/671; focused
+invoice/billing set 100/100; invoice-view E2E 4/4. Billing-template E2E still stops at its
+pre-existing editor assertion (spec line 458), unrelated.
+
+**Lesson.** Data only reaches the PDF if the mapped field is a reason to compute it. Tie the
+calculation to the template's mapped fields, not to a configuration flag nothing sets.

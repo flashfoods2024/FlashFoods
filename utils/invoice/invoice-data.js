@@ -69,10 +69,15 @@ function buildLines(order) {
   return { lines, foodSubtotalPaise };
 }
 
+// Product rule: the persisted order total is GST-inclusive at a fixed 5%
+// (CGST 2.5% + SGST 2.5%). Templates that map neither tax field show no tax.
+const GST_COMPONENT_BP = 250;
+
 function buildTax(payablePaise, mapping) {
-  if (mapping.taxMode !== "inclusive_breakdown") {
+  const fields = mapping.fields || {};
+  if (!fields.cgst && !fields.sgst) {
     return {
-      taxMode: mapping.taxMode === "inclusive_breakdown" ? "inclusive_breakdown" : "none",
+      taxMode: "none",
       taxableBasePaise: null,
       cgstPercent: null,
       cgstPaise: null,
@@ -84,19 +89,22 @@ function buildTax(payablePaise, mapping) {
     };
   }
 
-  const totalRateBp = mapping.cgstRateBp + mapping.sgstRateBp;
-  let taxableBasePaise = Math.round((payablePaise * 10000) / (10000 + totalRateBp));
-  const cgstPaise = Math.round((taxableBasePaise * mapping.cgstRateBp) / 10000);
-  const sgstPaise = Math.round((taxableBasePaise * mapping.sgstRateBp) / 10000);
-  // Single deterministic correction so the breakdown sums to the payable total.
-  taxableBasePaise += payablePaise - (taxableBasePaise + cgstPaise + sgstPaise);
+  // Integer paise only: taxable = total / 1.05, rounded half up to the paisa.
+  const taxableBasePaise = Number(
+    (BigInt(payablePaise) * 10000n + 5250n) / 10500n,
+  );
+  const totalTaxPaise = payablePaise - taxableBasePaise;
+  // Derive one component from the rounded total so the breakdown always sums
+  // to the payable total; the odd paisa is deterministic.
+  const cgstPaise = Math.round(totalTaxPaise / 2);
+  const sgstPaise = totalTaxPaise - cgstPaise;
 
   return {
     taxMode: "inclusive_breakdown",
     taxableBasePaise,
-    cgstPercent: mapping.cgstRateBp / 100,
+    cgstPercent: GST_COMPONENT_BP / 100,
     cgstPaise,
-    sgstPercent: mapping.sgstRateBp / 100,
+    sgstPercent: GST_COMPONENT_BP / 100,
     sgstPaise,
     cgstText: formatPaise(cgstPaise),
     sgstText: formatPaise(sgstPaise),
