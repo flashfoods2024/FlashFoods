@@ -712,7 +712,7 @@ test("student cart page lists bookable slots", async () => {
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(html.includes("Pickup Slot"));
-  assert.ok(html.includes("slotsFromServer = true"));
+  assert.ok(html.includes('"slotsFromServer":true'));
 });
 
 test("mock checkout books a slot and enforces capacity end to end", async () => {

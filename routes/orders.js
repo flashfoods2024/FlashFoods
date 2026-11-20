@@ -1268,7 +1268,10 @@ ordersRouter.get(
   requireAuth,
   requireStudent,
   async (req, res) => {
-    const orders = await Order.find({ customer: req.session.userId })
+    const orders = await Order.find({
+      customer: req.session.userId,
+      status: { $ne: "pending_payment" },
+    })
       .sort({ createdAt: -1 })
       .populate({
         path: "shop",

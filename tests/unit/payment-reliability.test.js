@@ -1413,13 +1413,13 @@ test("the cart view wires timeout, retry, dismissal and status recovery", async 
 
   const failedHandler = source.slice(source.indexOf('rzp.on("payment.failed"'));
   const failedHandlerBody = failedHandler.slice(0, failedHandler.indexOf("});"));
-  assert.doesNotMatch(failedHandlerBody, /forgetPendingOrder/);
-  assert.match(failedHandlerBody, /rememberPendingOrder\(rzpOrderId\)/);
-  assert.match(failedHandlerBody, /rzpButton\.dataset\.retryOrderId = rzpOrderId/);
+  assert.match(failedHandlerBody, /forgetPendingOrder/);
+  assert.doesNotMatch(failedHandlerBody, /rememberPendingOrder\(rzpOrderId\)/);
+  assert.doesNotMatch(failedHandlerBody, /rzpButton\.dataset\.retryOrderId = rzpOrderId/);
 
   // Dismissal keeps the reference whether or not an attempt was made.
   const dismissHandler = source.slice(source.indexOf("ondismiss:"));
-  assert.match(dismissHandler.slice(0, 900), /rememberPendingOrder\(rzpOrderId\)/);
+  assert.doesNotMatch(dismissHandler.slice(0, 900), /rememberPendingOrder\(rzpOrderId\)/);
 });
 
 test("the student order view renders payment and refund states", async () => {

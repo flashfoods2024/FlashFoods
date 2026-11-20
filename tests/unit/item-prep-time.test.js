@@ -369,7 +369,7 @@ test("avocado (10 min) is bookable before the 20-minute global lead", async () =
   assert.equal(cartPage.status, 200);
   const html = await cartPage.text();
   // The cart's effective prep is the item's own 10, not the global 20.
-  assert.match(html, /minPrepMinutes = 10/);
+  assert.match(html, /"minPrepMinutes":10/);
 
   const res = await request("/orders/checkout", {
     method: "POST",
