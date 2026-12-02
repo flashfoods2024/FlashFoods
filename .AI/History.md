@@ -572,3 +572,66 @@ pre-existing editor assertion (spec line 458), unrelated.
 
 **Lesson.** Data only reaches the PDF if the mapped field is a reason to compute it. Tie the
 calculation to the template's mapped fields, not to a configuration flag nothing sets.
+
+## 2026-12-02 — Persistent sessions: MongoDB store and a seven-day rolling window
+
+**Problem.** Production users were logged out after roughly five to ten minutes of inactivity.
+The investigation (`FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md`) found no time-based expiry at all:
+sessions lived in the default `express-session` MemoryStore (lost on any restart, deploy,
+crash or second instance) and `connect.sid` had no `Expires`, so the browser/PWA could discard
+it whenever its web process ended. Inactivity was the window in which one of those losses
+happened, not the cause.
+
+**Decision.** Sessions now live in the app database's `sessions` collection via
+`connect-mongo`, with an explicit seven-day `cookie.maxAge` and `rolling: true`. The store
+reuses the mongoose connection (`clientPromise` resolves on the connection's `connected`
+event, because `server.js` builds the middleware before `connectDb()` and
+`mongoose.connection.asPromise()` resolves immediately at that point). `autoRemove: "native"`
+creates the TTL index `expires_1` (`expireAfterSeconds: 0`); a rolling request touches the
+document, so cookie and server expiry move together. `touchAfter` was deliberately not set:
+it would skip store touches and let the TTL lapse during activity. A second `mongoUrl`
+connection was rejected in favour of the existing pool; a MemoryStore fallback was rejected
+because it would reproduce the bug silently.
+
+**Change.** `config/session.js` (new) exposes `SESSION_TTL_MS`, `createSessionStore()` and
+`sessionMiddleware()`; `server.js` uses it unchanged otherwise. `connect-mongo@^6.0.0` added.
+Login/regeneration, logout, role guards, CSRF, cart and payment flows were not modified.
+
+**Tests.** `tests/unit/session-persistence.test.js` (8 tests) covers the seven-day cookie and
+store expiry, restart survival, two-instance sharing (including cart state), rolling renewal,
+expired-session rejection, logout deletion, password login on role-protected routes, and
+`saveUninitialized: false` for anonymous requests. Full `npm test` 679/679. A
+production-shaped boot (`node server.js` against in-memory Mongo) served `/` and created the
+TTL index. Google login session establishment is unchanged and still covered by
+`google-auth.test.js` (stubbed provider, MemoryStore harness).
+
+**Lesson.** A session that only exists in one process is a session that disappears; the
+cookie's missing `Expires` was the second half of the same failure.
+
+## 2026-12-02 — Session tests stabilized; process restart proven
+
+**Problem.** The follow-up audit flagged two session-persistence tests that failed once under
+full-suite load, and noted that the "restart" test only recreated the Express app inside one
+Node.js process.
+
+**Diagnosis.** Two teardown defects were reproduced, both load-sensitive:
+- A `fetch` response whose body was never read kept its keep-alive socket open. Measured
+  `server.close()` waiting **3006 ms** in that state vs **0 ms** with `Connection: close` or
+  after draining the body, so every app teardown leaked a connection for ~3 s.
+- At file shutdown, `mongoose.disconnect()` raced connect-mongo's background TTL index
+  creation and threw `MongoClientClosedError: Operation interrupted because client was
+  closed`, crashing the test process.
+The two named failures themselves did not reproduce (10 consecutive focused runs and repeated
+full-suite runs); no assertion was weakened or skipped.
+
+**Change.** `tests/unit/session-persistence.test.js` now sends `Connection: close`, drains
+login bodies, uses `server.closeAllConnections()`, waits for every store's `collectionP`
+before disconnecting, and names the test database explicitly. The role test reuses one app
+instead of restarting three. The restart test now spawns
+`tests/fixtures/session-persistence-worker.mjs` twice: process A writes a real session (user
+plus cart), is terminated with SIGKILL, and process B authenticates the original
+`connect.sid` against the same in-memory MongoDB. Both workers use `config/session.js`.
+Production code was not changed.
+
+**Tests.** Three consecutive full `npm test` runs 679/679; the focused file passed 8/8 in 10
+consecutive runs; no worker processes leaked. Test file duration fell from ~14 s to ~2.5 s.

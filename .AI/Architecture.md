@@ -53,8 +53,8 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 5. **`webhooksRouter` mounted before `express.json()`** — the Razorpay route uses
    `express.raw()` and needs the unparsed body for signature verification.
 6. `express.urlencoded` → `express.json` → `csrfOriginProtection`.
-7. `express-session` (default MemoryStore; exits in production without `SESSION_SECRET`)
-   → `flash()` → `attachUser`.
+7. `express-session` (MongoDB store via `connect-mongo`, seven-day rolling cookie; exits in
+   production without `SESSION_SECRET`) → `flash()` → `attachUser`.
 8. `res.locals`: `currentPath`, `currentUser`, `vendorShop`, `cartCount`, `flash`,
    `env.RAZORPAY_KEY_ID`, `firebaseConfig`, `appVersion`, `assetVersion`, time helpers.
 9. Routers (table below) → global error handler (JSON for `/api/*`, else flash + redirect).

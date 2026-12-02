@@ -8,7 +8,7 @@
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (47 files, 671 tests in the latest run: 671 pass, 0 fail; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (48 files, 679 tests in the latest run: 679 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -73,6 +73,7 @@ its own fixtures. New E2E work must follow it.
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
 | Invoices | render, numbering, immutability, fallback, GST-inclusive breakdown (₹790, ₹355, 1–500 paise reconciliation, rendered PDF text), student read-only access, vendor generation, cross-shop/non-completed denial, concurrency, pickup auto-issuance (`billing-access.test.js`) |
 | Auth/authorization | role blocks + cross-owner access |
+| Session persistence | login issues a seven-day cookie; session survives a SIGKILLed Node.js process and a second instance; activity rolls cookie + store expiry forward; expired session redirects to login; logout deletes the document; `saveUninitialized: false` holds (`session-persistence.test.js`, worker `tests/fixtures/session-persistence-worker.mjs`) |
 | Google auth / registration OTP | token verification (audience, issuer, expiry, verified email, malformed token), login linking/conflict/vendor refusal, OTP hash/expiry/replay/attempts/cooldown/concurrency, session rotation, password + reset regression (`google-auth.test.js`) |
 | Views/CSS | desktop unchanged (min-width 768) when mobile UI changes; order search/filter hidden-state, 44px contact targets, 320px overflow and restored card/toolbar computed styles (`vendor-completed-orders.test.js`, `student-vendor-contact.test.js`) |
 | Student menu live ordering | availability-first + pre-partition alphabetical order after enable/disable/restock and refresh (`menu-availability-sort.test.js`) |
@@ -105,6 +106,7 @@ its own fixtures. New E2E work must follow it.
 | 2026-11-14 | Checkout recovery hardening: `npm test` 649/649 (`payment-reliability` 50/50, incl. same-order retry, reload recovery, duplicate submissions, display labels) |
 | 2026-11-16 | Vendor-controlled billing: `npm test` 664/664; focused billing/order set 94/94 (`billing-access` 12/12, `vendor-completed-orders` 20/20); invoice-view E2E 4/4. Billing-template E2E fails at its editor step 458 identically on clean `bd76d43` (pre-existing). |
 | 2026-11-16 | GST-inclusive invoices: `npm test` 671/671; focused invoice/billing set 100/100; invoice-view E2E 4/4. Billing-template E2E still stops at its pre-existing editor step 458. |
+| 2026-12-02 | Persistent sessions: `npm test` 679/679 (`session-persistence` 8/8); production-shaped boot against in-memory Mongo created the `expires_1` TTL index and served `/`. Stabilized: unread fetch bodies held sockets open (~3s `server.close`), and shutdown raced connect-mongo index creation (`MongoClientClosedError`); fixed with `Connection: close`, `closeAllConnections()` and awaited store readiness. Restart test now SIGKILLs process A and authenticates its cookie in process B. Three consecutive full runs 679/679. |
 
 ### Payment reliability suite (`tests/unit/payment-reliability.test.js`)
 
