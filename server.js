@@ -1,6 +1,6 @@
 import express from "express";
 import helmet from "helmet";
-import session from "express-session";
+import { sessionMiddleware } from "./config/session.js";
 import flash from "connect-flash";
 import path from "path";
 import { readFileSync } from "fs";
@@ -194,16 +194,9 @@ if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
 }
 
 app.use(
-  session({
+  sessionMiddleware({
     secret: process.env.SESSION_SECRET || "dev-secret",
-    resave: false,
-    saveUninitialized: false,
-
-    cookie: {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    },
+    isProduction: process.env.NODE_ENV === "production",
   }),
 );
 

@@ -63,8 +63,10 @@ Do not print, copy or commit any value.
 
 1. Provide a persistent, shared `BILLING_STORAGE_DIR` (local disk is not durable on
    ephemeral hosts) before enabling invoices.
-2. Use an external session store for anything beyond a single process (MemoryStore is
-   in-memory).
+2. Sessions persist in the app database's `sessions` collection (`connect-mongo`, seven-day
+   TTL with `expires_1` index, rolling cookie). Every instance must use the same durable
+   cluster; there is no MemoryStore fallback. Verify with `db.sessions.getIndexes()` and by
+   logging in once, restarting the service, and reusing the same `connect.sid` cookie.
 3. Set the webhook secret for every shop that takes Razorpay payments, otherwise webhook
    deliveries return 503.
 4. Do not enable the `testing` shop slug in production; mock checkout is gated to it.

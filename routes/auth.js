@@ -1135,11 +1135,10 @@ authRouter.post("/reset-password/:token", requireDb, async (req, res) => {
 
   // Password changed — user is redirected to login and must re-authenticate.
   //
-  // Targeted session invalidation (destroying all sessions for this user)
-  // is not implemented because the default MemoryStore does not support
-  // querying sessions by userId. To enable that, migrate to a store that
-  // supports filtering by session data (e.g. connect-mongo) and iterate
-  // over sessions to destroy those matching this user's ID.
+  // Targeted session invalidation (destroying all sessions for this user) is
+  // still not implemented: connect-mongo stores each session as one opaque
+  // document, so this requires scanning the `sessions` collection and parsing
+  // each payload for this user's ID.
 
   req.flash("success", "Password has been reset successfully. Please log in with your new password.");
   return res.redirect("/login");

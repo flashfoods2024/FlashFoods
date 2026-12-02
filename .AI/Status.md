@@ -7,7 +7,7 @@
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (47 files, 671 tests at the latest run: **671 pass, 0 fail**;
+- Unit suite: `npm test` (48 files, 679 tests at the latest run: **679 pass, 0 fail**;
   in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -185,23 +185,22 @@
 
 ## 5. Known issues (open)
 
-1. Session store is in-memory (MemoryStore) — lost on restart, not multi-instance safe.
-2. Easebuzz refunds unimplemented (recorded as pending, manual processing).
-3. `paytm` and `bharatpe` are selectable in the schema but unimplemented.
-4. No admin audit logging.
-5. Password reset does not invalidate existing sessions.
-6. Socket.IO has no authentication.
-7. Cart is session-only; lost on restart.
-8. Invoice PDFs depend on `BILLING_STORAGE_DIR` being persistent and shared.
-9. The Razorpay webhook is implemented and hardened but **not registered** in the production
+1. Easebuzz refunds unimplemented (recorded as pending, manual processing).
+2. `paytm` and `bharatpe` are selectable in the schema but unimplemented.
+3. No admin audit logging.
+4. Password reset does not invalidate existing sessions.
+5. Socket.IO has no authentication.
+6. Cart is session-only; lost after seven days idle, on logout, or when the cookie is cleared.
+7. Invoice PDFs depend on `BILLING_STORAGE_DIR` being persistent and shared.
+8. The Razorpay webhook is implemented and hardened but **not registered** in the production
    Razorpay Dashboard. Until it is, browser verification plus reconciliation are the only
    confirmation channels (and the reconciliation late-capture scan covers post-expiry
    captures). Registration steps are in the payment reliability report.
-10. Default Playwright config mutates a real database if `MONGO_URI` points at one.
-11. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
-12. The Inventory page's own "add item" form does not offer a food type; items created
+9. Default Playwright config mutates a real database if `MONGO_URI` points at one.
+10. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
+11. The Inventory page's own "add item" form does not offer a food type; items created
     there are `unknown` until edited from the vendor menu.
-13. Google sign-in on the live deployment: the localhost callback reported on 2026-11-10 is
+12. Google sign-in on the live deployment: the localhost callback reported on 2026-11-10 is
     **resolved**. A full live registration has since succeeded (authorization → consent → callback
     → phone → OTP → account), which proves the callback URI, client and consent screen are all
     accepted by Google. A `redirect_uri_mismatch` on a later **login** is therefore not a request
@@ -221,7 +220,7 @@
 1. Review and commit the food-type classification change together with the current tree.
 2. Keep billing safe: production template/activation and storage durability (F13).
 3. Decide F09 navigation scope before implementing Phases 2–6.
-4. Session store + Socket.IO auth before any multi-instance deployment.
+4. Socket.IO auth before any multi-instance deployment (sessions now persist in MongoDB).
 5. Register the production Razorpay webhook (URL `https://flashfoods.in/webhooks/razorpay`,
    events `payment.captured`, `payment.failed`, `order.paid`) with a dashboard-generated
    secret stored as `RAZORPAY_WEBHOOK_SECRET`, then send a test delivery and confirm 200.

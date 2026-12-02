@@ -7,8 +7,11 @@
 
 - Session-based (`express-session`), cookie `httpOnly`, `sameSite: "lax"`, `secure` in
   production, `trust proxy 1`.
-- **Default MemoryStore** — sessions are lost on restart and not shared across instances.
-  Not production-safe; a known limitation, not a silent fix.
+- **Persistent sessions** — `connect-mongo` stores them in the `sessions` collection of the
+  app database, with a seven-day rolling inactivity window: every valid request re-issues
+  the cookie `Expires` and advances the stored `expires` timestamp. Logout destroys the
+  document. No MemoryStore fallback exists, so an unreachable database fails loudly.
+  All users log in once after the first deployment with this store.
 - Startup **exits** when `NODE_ENV=production` and `SESSION_SECRET` is unset.
 - Passwords: `bcryptjs`, 10 rounds, stored in `User.passwordHash`; never returned to views.
 - `attachUser` loads `req.user` on every request and clears the session when the user is
@@ -143,15 +146,17 @@
 
 - `helmet` is enabled with CSP disabled (inline scripts and the PDF.js worker require it).
 - Cookies are `httpOnly` + `sameSite: "lax"`; `secure` only in production (local HTTP).
-- Sessions are in-memory: a multi-instance deployment requires an external store before
-  scaling — a deployment blocker, not a code bug.
+- Sessions persist in MongoDB (`sessions` collection, `connect-mongo`) with a TTL index on
+  `expires` (seven days). `rolling: true` refreshes cookie and store expiry together, so an
+  idle session lapses after seven days and any restart/deploy/second instance keeps it alive.
+  There is no in-memory fallback: store errors surface as 500s, and `connectDb()` refuses to
+  start when MongoDB is unreachable.
 
 ## 8. Known gaps (documented, not fixed)
 
 | Gap | Impact | Status |
 |---|---|---|
 | Socket.IO has no auth | any client can join a shop room and read pending counts | open |
-| MemoryStore sessions | loss on restart, no horizontal scale | open |
 | No admin audit log | actions are unattributable | open |
 | Password reset keeps sessions | compromised account stays logged in | open |
 | No email verification for legacy/password accounts | pre-existing password accounts stay unverified | resolved for new students (Google or email/password + email OTP); legacy accounts unchanged |
