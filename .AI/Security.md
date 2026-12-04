@@ -1,7 +1,8 @@
 # Security
 
 > Verified against `server.js`, `middleware/*`, `utils/*` and the payment routes on
-> 2026-11-03 (`7ce7d00`). This file describes protections that exist, not aspirations.
+> 2026-12-04 (`00dd9d3` plus the uncommitted order-fulfilment change). This file describes
+> protections that exist, not aspirations.
 
 ## 1. Authentication
 
@@ -63,6 +64,11 @@
   - invoice download: `Invoice.customer`/`Order.customer` must equal the session user
   - vendor invoice generation: order must be found with `{ _id, shop: req.vendorShopId }`;
     the resolver then enforces completed eligibility and the shop's active template
+  - manual completion: `completeOrderWithInventory` filters `{ _id, shop, status:
+    "ready_for_pickup" }`, so another shop's order, a non-ready order or a replay changes
+    nothing
+  - order automation setting: saved on `req.vendorShopId` only; the form can send only the
+    exact string `"true"` or nothing
 - Invoice generation is vendor-only. `GET /orders/:id/invoice` is read-only
   (`ensureInvoiceForOrder(..., { allowCreate: false })`) and can never create an `Invoice`;
   hiding the vendor button is presentation only, not the control.
@@ -138,7 +144,9 @@
   (`req.body` spread into `find`/`update` is forbidden).
 - Validate `:id` with `mongoose.isValidObjectId` before querying.
 - Validate enums and numbers (quantity 1–99, discount 0–100, slot capacity, prices > 0)
-  server-side; never rely on HTML `min`/`max`.
+  server-side; never rely on HTML `min`/`max`. The order-automation checkbox accepts only
+  the exact string `"true"`; any other submitted value is rejected and leaves the stored
+  setting unchanged.
 - File paths from requests are never used to build storage paths; keys are derived from
   ids (`utils/invoice/storage.js`).
 
@@ -165,6 +173,7 @@
 | No rate limiting | brute force possible by policy decision | accepted |
 | Paytm/BharatPe selectable but unimplemented | checkout errors | open |
 | Easebuzz refunds unimplemented | manual refunds | open |
+| Order-ready FCM is one dispatch attempt per successful transition | a crash between the atomic write and the push loses that notification; the order state is still correct | accepted limit |
 
 Do not "fix" the accepted policy items (rate limiting) or the documented product
 limitations without an explicit request.

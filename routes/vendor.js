@@ -23,7 +23,7 @@ import {
   emitShopStatus,
   shopStatusPayload,
 } from "../socket/index.js";
-import { dispatchOrderReadyNotification } from "../utils/notification-dispatch.js";
+import { markOrderReady } from "../utils/order-readiness.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { toPaise, fromPaise } from "../utils/money.js";
 import { computeParcelTotals } from "../utils/order-math.js";
@@ -380,6 +380,39 @@ vendorRouter.post(
     } catch (error) {
       console.error(error);
       req.flash("error", "Failed to save pickup slots.");
+      return res.redirect("/vendor/menu");
+    }
+  },
+);
+
+vendorRouter.post(
+  "/vendor/shop/order-automation",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      const raw = req.body?.autoReadyAtPickupTime;
+      if (raw !== undefined && raw !== "true") {
+        req.flash("error", "Invalid order automation setting.");
+        return res.redirect("/vendor/menu");
+      }
+
+      const shop = await Shop.findById(req.vendorShopId);
+      if (!shop) {
+        req.flash("error", "Shop not found.");
+        return res.redirect("/vendor/menu");
+      }
+
+      const enabled = raw === "true";
+      shop.set("orderAutomation.autoReadyAtPickupTime", enabled);
+      await shop.save();
+      req.flash("success", enabled ? "Automatic readiness enabled." : "Automatic readiness disabled.");
+      return res.redirect("/vendor/menu");
+    } catch (error) {
+      console.error("Failed to save order automation:", error);
+      req.flash("error", "Failed to save order automation.");
       return res.redirect("/vendor/menu");
     }
   },
@@ -806,18 +839,7 @@ vendorRouter.post(
       return res.redirect("/vendor/orders/pending");
     }
 
-    // Atomic transition: only an `accepted` order can become ready, so a
-    // double-click can never mark it ready twice.
-    const updated = await Order.findOneAndUpdate(
-      { _id: id, shop: req.vendorShopId, status: "accepted" },
-      {
-        $set: {
-          status: "ready_for_pickup",
-          readyAt: new Date(),
-        },
-      },
-      { new: true },
-    );
+    const updated = await markOrderReady({ orderId: id, shopId: req.vendorShopId });
 
     if (!updated) {
       const existing = await Order.findOne({
@@ -832,14 +854,6 @@ vendorRouter.post(
       );
       return res.redirect("/vendor/orders/pending");
     }
-
-    emitPendingCount(updated.shop);
-
-    // F06.5 — notify the ordering student. Fire-and-forget (never throws,
-    // never blocks the redirect). Runs only here, after the atomic
-    // accepted → ready_for_pickup transition succeeded, so duplicate or
-    // failed transitions never produce a notification. Vendor flow unchanged.
-    dispatchOrderReadyNotification(updated);
 
     req.flash(
       "success",
@@ -862,11 +876,13 @@ vendorRouter.post(
       return res.redirect("/vendor/orders/pending");
     }
 
-    // Atomic transition: only a `paid` order can be accepted, so concurrent
-    // accepts fire the pending-count side effect exactly once.
+    const shop = await Shop.findById(req.vendorShopId).select("orderAutomation").lean();
+    const autoReadyAtPickupTime = shop?.orderAutomation?.autoReadyAtPickupTime === true;
+
+    // Snapshot with acceptance so later shop-setting changes never rewrite it.
     const updated = await Order.findOneAndUpdate(
       { _id: id, shop: req.vendorShopId, status: "paid" },
-      { $set: { status: "accepted" } },
+      { $set: { status: "accepted", "orderAutomation.autoReadyAtPickupTime": autoReadyAtPickupTime } },
       { new: true },
     );
 
@@ -886,7 +902,13 @@ vendorRouter.post(
 
     emitPendingCount(updated.shop);
 
-    req.flash("success", "Order accepted. Mark it ready when prepared.");
+    const hasPickupTime = updated.pickupTime instanceof Date && !Number.isNaN(updated.pickupTime.getTime());
+    req.flash(
+      "success",
+      autoReadyAtPickupTime && hasPickupTime
+        ? "Order accepted. It will be marked ready at the scheduled pickup time."
+        : "Order accepted. Mark it ready when prepared.",
+    );
     return res.redirect("/vendor/orders/pending");
   },
 );
@@ -983,6 +1005,81 @@ vendorRouter.post(
     } catch (error) {
       console.error("CANCEL ERROR:", error);
       req.flash("error", "Could not cancel this order. Please try again.");
+      return res.redirect("/vendor/orders/pending");
+    }
+  },
+);
+
+vendorRouter.post(
+  "/vendor/orders/:id/complete",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    const wantsJson = req.accepts(["json", "html"]) === "json";
+    const { id } = req.params;
+    try {
+      if (!mongoose.isValidObjectId(id)) {
+        if (wantsJson) return res.status(400).json({ error: "Invalid order ID." });
+        req.flash("error", "Invalid order.");
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      const order = await completeOrderWithInventory({
+        orderId: id,
+        shopId: req.vendorShopId,
+        completion: {
+          status: "completed",
+          collectedAt: new Date(),
+          pickupMethod: "manual",
+        },
+      });
+
+      if (!order) {
+        const existing = await Order.findOne({ _id: id, shop: req.vendorShopId }).select("status").lean();
+        const message = existing
+          ? "This order was already collected or is not ready for pickup."
+          : "Order not found.";
+        if (wantsJson) return res.status(existing ? 409 : 404).json({ error: message });
+        req.flash("error", message);
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      await order.populate("customer", "name phone");
+      await issueInvoiceBestEffort(order._id);
+
+      const message = `Order completed for ${order.customer?.name || "customer"}.`;
+      if (wantsJson) {
+        return res.json({
+          success: true,
+          message,
+          order: {
+            id: String(order._id),
+            status: order.status,
+            collectedAt: order.collectedAt,
+            pickupMethod: order.pickupMethod,
+          },
+          handover: {
+            orderNumber: String(order._id).slice(-6).toUpperCase(),
+            studentName: order.customer?.name || "Customer",
+            phone: order.customer?.phone || "",
+            items: (order.items || []).map((item) => ({ name: item.name, quantity: item.quantity })),
+            total: order.total,
+            pickupTime: order.pickupTime || null,
+            collectedAt: order.collectedAt || null,
+            method: "manual",
+          },
+        });
+      }
+
+      req.flash("success", message);
+      return res.redirect("/vendor/orders/pending");
+    } catch (error) {
+      console.error("Failed to complete order manually:", error);
+      const message = "Could not complete this order. Please try again.";
+      if (wantsJson) return res.status(500).json({ error: message });
+      req.flash("error", message);
       return res.redirect("/vendor/orders/pending");
     }
   },

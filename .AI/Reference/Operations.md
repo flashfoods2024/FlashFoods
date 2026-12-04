@@ -1,6 +1,6 @@
 # Reference — Operations
 
-> Commands verified against `package.json` and `build-scripts/` on 2026-11-03; OAuth
+> Commands verified against `package.json` and `build-scripts/` on 2026-12-04; OAuth
 > deployment notes re-verified against source on 2026-11-10.
 > **Only variable names appear here — never values.**
 
@@ -69,10 +69,14 @@ Do not print, copy or commit any value.
    logging in once, restarting the service, and reusing the same `connect.sid` cookie.
 3. Set the webhook secret for every shop that takes Razorpay payments, otherwise webhook
    deliveries return 503.
-4. Do not enable the `testing` shop slug in production; mock checkout is gated to it.
-5. Remove the temporary payment debug logging in `routes/orders.js` before shipping.
-6. No rate limiting is enabled by product decision — do not add one silently.
-7. Google sign-in needs a build that contains it, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and a
+4. Automatic order readiness needs no external scheduler: each instance sweeps at boot and
+   every 30 seconds (`utils/order-readiness.js`), using persisted `pickupTime` and an atomic
+   transition. Multiple instances are safe. An order without a valid `pickupTime` stays
+   manual, and the sweep only catches up while the app is running.
+5. Do not enable the `testing` shop slug in production; mock checkout is gated to it.
+6. Remove the temporary payment debug logging in `routes/orders.js` before shipping.
+7. No rate limiting is enabled by product decision — do not add one silently.
+8. Google sign-in needs a build that contains it, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and a
    callback the Google Cloud OAuth client authorizes. The callback must be the public HTTPS origin
    (`APP_URL`); production refuses any other origin (`googleRedirectUriProblem`). Pages, OAuth and
    the session must be served by the same origin — a localhost page cannot hold this app's session

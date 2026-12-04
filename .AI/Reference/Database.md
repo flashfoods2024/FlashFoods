@@ -32,7 +32,8 @@ challenge is consumed atomically.
 `openingTime`/`closingTime`, `paymentGateway: razorpay|easebuzz|phonepe|paytm|bharatpe`,
 `paymentConfigured`, `paymentSettings.{razorpay,easebuzz,phonepe}` (embedded secrets),
 `pickupSlots { enabled, startTime, endTime, durationMinutes, capacity, daysAhead }`,
-`discount { enabled, percent }`, `parcelChargeEnabled`, `parcelCharge`.
+`discount { enabled, percent }`, `parcelChargeEnabled`, `parcelCharge`,
+`orderAutomation { autoReadyAtPickupTime }` (default `false`; existing documents read false).
 `pickupSlots.durationMinutes` is both the slot width and the fallback preparation time;
 `MenuItem.prepTimeMinutes` overrides it per item.
 
@@ -46,7 +47,9 @@ challenge is consumed atomically.
 `customer` → `User`, `shop` → `Shop`, embedded `items[]` snapshot
 (`name`, `price`, `quantity`, `variantId/Name/Price`, `prepTimeMinutes`, `status`, `lineTotal`), `total`,
 `orderType`, `parcelCharge`, `status: pending_payment|paid|accepted|ready_for_pickup|completed|cancelled`,
-`pickupOtp`, `pickupTime`, `pickupMethod: qr|otp`, `collectedAt`,
+`pickupOtp`, `pickupTime`, `pickupMethod: qr|otp|manual`, `collectedAt`,
+`orderAutomation { autoReadyAtPickupTime }` (acceptance-time snapshot; the order's own
+`pickupTime` is the only schedule),
 `razorpayOrderId`, `razorpayPaymentId`, `gatewayTxnId`, `webhookEventId` (idempotency),
 `amountChargedPaise`, `paymentNote`, `transactionId`, `refundStatus`, `refundId`,
 `refundAmountPaise`, adjustment fields (`adjustedAt`, `originalTotal`,
@@ -90,6 +93,9 @@ Shop ──► InvoiceTemplate
 - Orders store **snapshots**; menu edits never rewrite history.
 - Money fields are integers in paise (`total`, `amountChargedPaise`, `refundAmountPaise`).
 - State transitions and counters are atomic conditional updates — never read-then-write.
+- The automatic-readiness sweep uses `Order` index
+  `{ status: 1, "orderAutomation.autoReadyAtPickupTime": 1, pickupTime: 1 }`; the atomic
+  `accepted → ready_for_pickup` update is the claim.
 - Deleting a shop deletes its menu items; orders survive with snapshots.
 - Issued invoices are immutable; never renumber or overwrite.
 - Secrets (`paymentSettings`) are plaintext in the document; never expose or log them.

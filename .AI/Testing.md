@@ -1,14 +1,14 @@
 # Testing
 
-> Verified 2026-11-16 (`bd76d43` plus the uncommitted vendor-controlled billing and GST-inclusive
-> invoice changes). Commands below are the literal `package.json` scripts.
+> Verified 2026-12-04 (`00dd9d3` plus the uncommitted order-fulfilment change). Commands
+> below are the literal `package.json` scripts.
 > Never claim a suite passed without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (48 files, 679 tests in the latest run: 679 pass, 0 fail; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (51 files, 730 tests in the latest run: 730 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -36,7 +36,8 @@ node scripts/diagnose-production-billing.mjs <24-hex-order-id>   # read-only
 - In-memory MongoDB only; no configured database is touched.
 - Groups: inventory, money/order math, discounts, parcel charges, cancel/adjust,
   pickup slots, item prep precedence + menu descriptions (`item-prep-time.test.js`),
-  QR/OTP, Google authentication + registration OTP (`google-auth.test.js`),
+  QR/OTP, order automation + manual completion (`order-automation.test.js`,
+  `vendor-manual-complete.test.js`), Google authentication + registration OTP (`google-auth.test.js`),
   signatures, webhook verification, payment verification,
   FCM dispatch/targeting, invoice pipeline (data, mapping, numbering, immutability,
   reset, field fitting, header measurement), billing access control (student read-only,
@@ -71,6 +72,7 @@ its own fixtures. New E2E work must follow it.
 | Admin menu import | Import Ready unchanged; Import All includes flagged/unpriced rows, unpriced rows stay unorderable, missing food type stays unclassified, duplicates import separately, same-session resubmit and retry cannot duplicate, non-admin and cross-shop denial, Playwright confirm/cancel (`menu-import-all.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
+| Order automation + manual completion | setting default OFF and persistence, exact-true validation, acceptance snapshot, due/overdue/missing pickup dates, early manual ready, one atomic transition and one notification under repeated/concurrent sweeps including two fresh processes, durable restart catch-up, batch bound and failure recovery (`order-automation.test.js`); manual completion success JSON/HTML, every illegal status, replay, cross-shop/anonymous denial, manual↔QR/OTP races, unchanged stock and invoice issuance (`vendor-manual-complete.test.js`, `billing-access.test.js`) |
 | Invoices | render, numbering, immutability, fallback, GST-inclusive breakdown (₹790, ₹355, 1–500 paise reconciliation, rendered PDF text), student read-only access, vendor generation, cross-shop/non-completed denial, concurrency, pickup auto-issuance (`billing-access.test.js`) |
 | Auth/authorization | role blocks + cross-owner access |
 | Session persistence | login issues a seven-day cookie; session survives a SIGKILLed Node.js process and a second instance; activity rolls cookie + store expiry forward; expired session redirects to login; logout deletes the document; `saveUninitialized: false` holds (`session-persistence.test.js`, worker `tests/fixtures/session-persistence-worker.mjs`) |
@@ -107,6 +109,7 @@ its own fixtures. New E2E work must follow it.
 | 2026-11-16 | Vendor-controlled billing: `npm test` 664/664; focused billing/order set 94/94 (`billing-access` 12/12, `vendor-completed-orders` 20/20); invoice-view E2E 4/4. Billing-template E2E fails at its editor step 458 identically on clean `bd76d43` (pre-existing). |
 | 2026-11-16 | GST-inclusive invoices: `npm test` 671/671; focused invoice/billing set 100/100; invoice-view E2E 4/4. Billing-template E2E still stops at its pre-existing editor step 458. |
 | 2026-12-02 | Persistent sessions: `npm test` 679/679 (`session-persistence` 8/8); production-shaped boot against in-memory Mongo created the `expires_1` TTL index and served `/`. Stabilized: unread fetch bodies held sockets open (~3s `server.close`), and shutdown raced connect-mongo index creation (`MongoClientClosedError`); fixed with `Connection: close`, `closeAllConnections()` and awaited store readiness. Restart test now SIGKILLs process A and authenticates its cookie in process B. Three consecutive full runs 679/679. |
+| 2026-12-04 | Order fulfilment: `npm test` **730/730** (`order-automation` 19/19 incl. SIGKILL restart catch-up and a two-fresh-process winner race; `vendor-manual-complete` 19/19; `billing-access` 13/13 with real manual invoice issuance/reuse; `discount` updated for the third settings card; `f07-pickup` updated for the primary Complete Order action while retaining OTP/QR assertions). Isolated Chromium checks 71/71 across 320/375/390/768/1280/1440: no overflow, primary/secondary action styles, default-OFF toggle, completion handover and persisted setting. No live FCM, payment or production database was touched. |
 
 ### Payment reliability suite (`tests/unit/payment-reliability.test.js`)
 

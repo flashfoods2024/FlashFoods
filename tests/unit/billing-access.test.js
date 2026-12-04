@@ -430,6 +430,31 @@ test("pickup completion still issues one invoice and later requests reuse it", a
   );
 });
 
+test("manual completion issues one invoice and records the manual method", async () => {
+  const order = await makeOrder({
+    status: "ready_for_pickup",
+    collectedAt: null,
+    pickupMethod: null,
+    pickupOtp: "123456",
+  });
+
+  const completion = await postAs(`/vendor/orders/${order._id}/complete`, "va", {});
+  const completionText = await completion.text();
+  assert.equal(completion.status, 200, completionText);
+  const body = JSON.parse(completionText);
+  assert.equal(body.handover.method, "manual");
+
+  const invoice = await Invoice.findOne({ order: order._id }).lean();
+  assert.ok(invoice);
+  assert.equal(invoice.snapshot.order.pickupMethod, "manual");
+  assert.equal(await invoiceCount(order._id), 1);
+
+  const download = await fetchAs(`/vendor/orders/${order._id}/invoice`, "va");
+  assert.equal(download.status, 200);
+  assert.equal(await invoiceCount(order._id), 1);
+  assert.equal((await Invoice.findOne({ order: order._id }).lean()).number, invoice.number);
+});
+
 test("unauthenticated requests are redirected before any invoice work", async () => {
   const order = await makeOrder();
 

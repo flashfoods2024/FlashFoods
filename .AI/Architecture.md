@@ -1,7 +1,8 @@
 # Architecture
 
-> Verified against source on **2026-11-04** at revision `7ce7d00`. If this file and the
-> source disagree, the source wins — correct this file in the same task.
+> Verified against source on **2026-12-04** at revision `00dd9d3` plus the uncommitted
+> order-fulfilment change. If this file and the source disagree, the source wins — correct
+> this file in the same task.
 
 ## 1. Shape
 
@@ -59,7 +60,8 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
    `env.RAZORPAY_KEY_ID`, `firebaseConfig`, `appVersion`, `assetVersion`, time helpers.
 9. Routers (table below) → global error handler (JSON for `/api/*`, else flash + redirect).
 10. `connectDb()` (exit on failure) → `listen` → `initSocket(server)` →
-    `pruneStaleTokens()` at boot and every 24 h (timer `unref`ed).
+    `sweepDueAutomaticReadyOrders()` at boot and every 30 s, `pruneStaleTokens()` at boot
+    and every 24 h. All timers are `unref`ed.
 
 ## 4. Route mounts
 
@@ -90,7 +92,7 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 | `routes/` | controllers (auth, catalog, cart, orders, vendor, billing, admin, webhooks, api) |
 | `models/` | `User`, `OtpChallenge`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
 | `middleware/` | `auth.js`, `requireDb.js`, `csrfOriginProtection.js`, `csrfConfig.js`, `upload.js`, `billingUpload.js` |
-| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, shared payment confirmation (`payment-confirmation.js`), payment reconciliation (`payment-reconciliation.js`), Razorpay gateway seam (`razorpay-gateway.js`), structured payment logging (`payment-log.js`), notifications, analytics, menu reset |
+| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, order readiness (manual/automatic accepted → ready), Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, shared payment confirmation (`payment-confirmation.js`), payment reconciliation (`payment-reconciliation.js`), Razorpay gateway seam (`razorpay-gateway.js`), structured payment logging (`payment-log.js`), notifications, analytics, menu reset |
 | `utils/invoice/` | template service, mapping, data/snapshot, numbering, renderer, storage, header measurement |
 | `views/` | `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | `js/`, `styles.css`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored pdf.js/liquid-gl |
@@ -141,7 +143,8 @@ not by a generic policy layer.
 - Emit sites: `routes/orders.js` (4), `routes/vendor.js` (3), `routes/webhooks.js` (1),
   and direct inventory deductions/restores through `utils/inventory.js`.
 - FCM: vendor "new order" per order id; student "order ready" only after the atomic
-  `accepted → ready_for_pickup` transition; stale tokens pruned.
+  `accepted → ready_for_pickup` transition, whether the vendor marks it ready or the durable
+  automatic sweep does; stale tokens pruned.
 - Service worker: generated from `public/sw.template.js` by
   `build-scripts/generate-version.js`; asset caching; navigation network-first;
   background FCM `showNotification`/`notificationclick`.
@@ -151,7 +154,8 @@ not by a generic policy layer.
 1. Large route files: `routes/admin.js` (~2.3k lines), `routes/vendor.js` (~1.6k),
    `routes/orders.js` (~1.3k) mix validation, business logic and rendering.
 2. Single-process assumptions: in-memory session store; `utils/menu-reset.js` uses an
-   in-process lock Map.
+   in-process lock Map. Automatic order readiness is not one of them: the schedule is
+   persisted on the order and the transition is atomic, so every instance may sweep safely.
 3. Inventory correctness depends on deployment topology: transactions only on replica
    sets (`supportsMongoTransactions`), otherwise atomic conditional updates + compensation.
 4. Socket.IO has no authentication; any client can join a menu room. Student menu

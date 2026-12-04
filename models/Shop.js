@@ -77,6 +77,9 @@ const shopSchema = new mongoose.Schema(
       capacity: { type: Number, default: 10, min: 1, max: 500 },
       daysAhead: { type: Number, default: 1, min: 0, max: 7 },
     },
+    orderAutomation: {
+      autoReadyAtPickupTime: { type: Boolean, default: false },
+    },
     // Percentage discount applied to the food subtotal (never the parcel
     // charge). The authoritative calculation lives in utils/discount.js.
     discount: {

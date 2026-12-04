@@ -237,8 +237,8 @@ test("F07: HTML QR form fallback redirects to Pending Orders", async () => {
   assert.equal(after.pickupMethod, "qr");
 });
 
-test("F07: pending orders page is the primary pickup surface (QR + OTP UI)", async () => {
-  await makeOrder();
+test("F07: pending orders page is the primary pickup surface (manual + QR + OTP UI)", async () => {
+  const order = await makeOrder();
   const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
@@ -254,7 +254,9 @@ test("F07: pending orders page is the primary pickup surface (QR + OTP UI)", asy
   assert.ok(panel.includes("Scan QR"));
   assert.ok(panel.includes("Verify OTP"));
   assert.doesNotMatch(panel, /Pickup code|Verify QR|global-qr-form|global-qr-input/);
-  assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));
+  assert.ok(html.includes(`action="/vendor/orders/${order._id}/complete"`));
+  assert.ok(html.includes("Complete Order"));
+  assert.ok(html.includes('class="form verify-form verify-form--inline"'));
   assert.ok(!html.includes('href="/vendor/verify"'));
 });
 
@@ -313,11 +315,21 @@ test("F07: concurrent OTP verifications single-close", async () => {
   assert.equal(after.pickupMethod, "otp");
 });
 
-test("F07: pending orders verification UI has no pickup-confirmation button", async () => {
+test("F07: Complete Order is ready-only and preserves OTP and QR alternatives", async () => {
+  const ready = await makeOrder();
+  await makeOrder({ status: "accepted", pickupOtp: "111111" });
   const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.ok(!/pickup-confirm|confirm pickup|confirm order/i.test(html));
+  const regionStart = html.indexOf('<div id="pending-orders-region">');
+  const ssrRegion = html.slice(regionStart, html.indexOf("<script>", regionStart));
+  assert.equal((ssrRegion.match(/data-complete-order-form/g) || []).length, 1);
+  assert.ok(ssrRegion.includes(`action="/vendor/orders/${ready._id}/complete"`));
+  assert.ok(html.includes("Complete Order"));
+  assert.ok(html.includes("Verify OTP"));
+  assert.ok(html.includes("Scan QR"));
+  assert.ok(html.includes('action="/vendor/verify"'));
+  assert.ok(!html.includes('href="/vendor/verify"'));
 });
 
 test("F07: vendor tapping Ready twice dispatches order-ready exactly once", async () => {

@@ -1,7 +1,8 @@
 # Reference — HTTP API
 
-> Verified 2026-11-04 against `server.js` and `routes/*.js`. Mounts and guard chains matter:
-> a route listed here without its guard is not a statement that it is public.
+> Verified 2026-12-04 against `server.js` and `routes/*.js` (`00dd9d3` plus the uncommitted
+> order-fulfilment change). Mounts and guard chains matter: a route listed here without its
+> guard is not a statement that it is public.
 
 ## 1. Conventions
 
@@ -100,8 +101,13 @@ Shop settings: `POST /vendor/shop/toggle`, `/hours`, `/pickup-slots`, `/discount
 
 Orders: `GET /vendor/orders/pending` (+ `.json` for 5 s polling),
 `POST /vendor/orders/:id/{accept,ready,cancel,adjust,toggle-parcel,mark-reminder-sent}`,
+`POST /vendor/orders/:id/complete` (manual handover; JSON for the card script, HTML fallback),
 `GET /vendor/{order-details,completed,adjust}`, `POST /vendor/verify` (OTP),
 `POST /vendor/verify-qr` (QR). Verification UI is on `GET /vendor/orders/pending`.
+
+Settings: `POST /vendor/shop/{toggle,hours,pickup-slots,discount,order-automation}`,
+`POST /vendor/menu/parcel-charge`. `order-automation` accepts only the exact string `"true"`
+(or no field for off).
 
 Payments: `GET|POST /vendor/payment/settings`.
 

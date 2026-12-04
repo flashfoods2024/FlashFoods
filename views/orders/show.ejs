@@ -81,7 +81,11 @@
       </div>
     <% } %>
   <% } else if (order.status === "completed") { %>
-    <p class="muted">This order was picked up. Code used: <strong class="mono"><%= order.pickupOtp %></strong>.</p>
+    <% if (order.pickupMethod === "manual") { %>
+      <p class="muted">This order was picked up and the vendor confirmed collection.</p>
+    <% } else { %>
+      <p class="muted">This order was picked up. Code used: <strong class="mono"><%= order.pickupOtp %></strong>.</p>
+    <% } %>
   <% } else if (order.status === "cancelled") { %>
     <p class="muted">Order Cancelled</p>
     <% if (typeof paymentState !== "undefined" && paymentState === "refunded") { %>

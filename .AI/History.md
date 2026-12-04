@@ -635,3 +635,48 @@ Production code was not changed.
 
 **Tests.** Three consecutive full `npm test` runs 679/679; the focused file passed 8/8 in 10
 consecutive runs; no worker processes leaked. Test file duration fell from ~14 s to ~2.5 s.
+
+## 2026-12-04 — Semi-automated fulfilment: automatic readiness + manual completion
+
+**Problem.** Every order needed two vendor clicks (`accept`, then `ready`) plus a QR/OTP scan
+at handover. A vendor whose counter was busy could leave a prepared order in `accepted`, so
+students waited for a ready push that never came, and a handover without a working phone or
+QR was impossible to close.
+
+**Decision.** Keep the vendor in control of acceptance and cancellation, and add two small
+capabilities instead of a workflow engine:
+- a per-shop **Auto Mark Ready at Pickup Time** setting, default OFF, snapshotted onto each
+  order at acceptance;
+- an explicit **Complete Order** action for a `ready_for_pickup` order.
+
+The existing `Order.pickupTime` is the only schedule. No `autoReadyAt`, queue, lease,
+outbox, migration or processed flag was added: `accepted` is the unprocessed state and the
+atomic `accepted → ready_for_pickup` update is the claim. This keeps multi-instance safety
+and restart catch-up without new infrastructure.
+
+**Change.** `models/Shop.js` and `models/Order.js` gain
+`orderAutomation.autoReadyAtPickupTime` (Boolean, false), with an
+`Order {status, opt-in, pickupTime}` index. `utils/order-readiness.js` owns the shared
+transition (`markOrderReady`), the bounded sweep (`runDueAutomaticReadyOrders`) and its
+single-flight wrapper; only the atomic winner emits the pending count and dispatches the
+student ready push. `server.js` sweeps at boot and every 30 s (`unref`ed).
+`routes/vendor.js` adds the validated setting route, snapshots the setting in the same
+`paid → accepted` update, routes vendor readiness through the shared service, and adds
+`POST /vendor/orders/:id/complete` — atomic, owning-shop only, server-stamped
+`collectedAt`/`pickupMethod: "manual"`, reusing `completeOrderWithInventory` and
+`issueInvoiceBestEffort`. The pending-orders cards render Complete Order as the primary
+action with OTP/QR as secondary controls; the student order page no longer claims a code was
+used for manual handovers. `pickupMethod` gains `"manual"`.
+
+**Tests.** New `order-automation.test.js` (19) and `vendor-manual-complete.test.js` (19);
+`billing-access` grew to 13 with real manual invoice issuance/reuse; `f07-pickup` and
+`discount` were updated because the product requirement supersedes the old
+"no vendor pickup-confirm button" rule, while every OTP/QR assertion was retained.
+Full `npm test` **730/730**. Two tests spawn real Node.js workers against the in-memory
+database: one SIGKILLs a worker mid-catch-up and proves a fresh process finishes the sweep
+without duplicate notifications; the other races two fresh processes for the same order and
+proves exactly one winner. Isolated Chromium checks 71/71 at 320/375/390/768/1280/1440.
+
+**Lesson.** Persisting the schedule on the order and letting the state transition itself be
+the claim is enough for correctness. The guaranteed delivery of the push is one attempt per
+successful transition, not crash-durable exactly-once FCM — documented rather than pretended.

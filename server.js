@@ -18,6 +18,7 @@ import {
   reconcilePendingRazorpayPayments,
 } from "./utils/payment-reconciliation.js";
 import { sweepDueInventoryResets } from "./utils/inventory-reset.js";
+import { sweepDueAutomaticReadyOrders } from "./utils/order-readiness.js";
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
@@ -438,6 +439,22 @@ function sweepDailyInventoryResets() {
 }
 sweepDailyInventoryResets();
 setInterval(sweepDailyInventoryResets, 60 * 1000).unref();
+
+// Automatic readiness is derived from persisted acceptance snapshots and pickup
+// dates, so boot and every later sweep catch up after downtime. The atomic
+// accepted→ready transition prevents duplicate work across application instances.
+const AUTO_READY_SWEEP_MS = 30 * 1000;
+function sweepAutomaticReadyOrders() {
+  sweepDueAutomaticReadyOrders()
+    .then((summary) => {
+      if (summary.ready || summary.failed) {
+        console.log("[orders] automatic ready sweep:", JSON.stringify(summary));
+      }
+    })
+    .catch((err) => console.error("[orders] automatic ready sweep failed:", err.message));
+}
+sweepAutomaticReadyOrders();
+setInterval(sweepAutomaticReadyOrders, AUTO_READY_SWEEP_MS).unref();
 
 // FCM hygiene: drop tokens that are both long-unseen and repeatedly failed.
 // Live bindings re-register on every app open (lastSeenAt stays fresh), so

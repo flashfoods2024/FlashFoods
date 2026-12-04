@@ -1,7 +1,8 @@
 # Reference — Notifications (Socket.IO + FCM + PWA)
 
-> Verified 2026-11-04 against `socket/index.js`, `utils/notification-dispatch.js`,
-> `routes/api/fcm.js`, `public/js/{notification-manager,firebase-client,update-manager}.js`,
+> Verified 2026-12-04 against `socket/index.js`, `utils/notification-dispatch.js`,
+> `utils/order-readiness.js`, `routes/api/fcm.js`,
+> `public/js/{notification-manager,firebase-client,update-manager}.js`,
 > `public/sw.template.js`.
 
 ## 1. Two channels
@@ -49,7 +50,11 @@ re-renders the availability badge, sellable count and Add-to-Cart control on
 | Notification | Trigger | Target |
 |---|---|---|
 | New order | order becomes `paid` (`dispatchNewOrderNotification`) | vendor tokens for that shop |
-| Order ready | atomic `accepted → ready_for_pickup` (`dispatchOrderReadyNotification`) | the order's student tokens |
+| Order ready | atomic `accepted → ready_for_pickup` (vendor manual or automatic sweep; `dispatchOrderReadyNotification`) | the order's student tokens |
+
+The ready push is dispatched by whichever request/sweep won the atomic transition, exactly
+once per successful transition. It is not replayed after a process crash between the write
+and the dispatch (known limit); the order state itself is always correct.
 
 - Payloads are data+notification, tagged per order id, deep-link to the order page.
 - Never broadcast to all tokens; always scope by vendor/shop or student.

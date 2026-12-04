@@ -418,13 +418,16 @@ test("vendor menu page renders the discount settings form", async () => {
   assert.ok(html.includes('name="percent"'));
 });
 
-test("vendor menu page renders both compact settings cards", async () => {
+test("vendor menu page renders all compact settings cards", async () => {
   const res = await request("/vendor/menu", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.equal((html.match(/class="shop-settings-card"/g) || []).length, 2);
+  assert.equal((html.match(/class="shop-settings-card"/g) || []).length, 3);
   assert.ok(html.includes("<h2>Discount</h2>"));
   assert.ok(html.includes("<h2>Parcel Packaging</h2>"));
+  assert.ok(html.includes("<h2>Order Automation</h2>"));
+  assert.ok(html.includes('action="/vendor/shop/order-automation"'));
+  assert.ok(html.includes('name="autoReadyAtPickupTime"'));
   assert.ok(html.includes("Discount (%)"));
   assert.ok(html.includes("Parcel Charge (&#8377;)"));
   assert.ok(html.includes("Enter a value between 0 and 100"));

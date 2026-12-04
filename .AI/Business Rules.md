@@ -1,8 +1,9 @@
 # Business Rules
 
-> Behaviour the application actually implements, verified against source on 2026-11-04
-> (revision `7ce7d00`). Planned work is marked **Planned**; unimplemented gateway options
-> are marked **Not implemented** and must never be described as working.
+> Behaviour the application actually implements, verified against source on 2026-12-04
+> (revision `00dd9d3` plus the uncommitted order-fulfilment change). Planned work is marked
+> **Planned**; unimplemented gateway options are marked **Not implemented** and must never be
+> described as working.
 
 ## 1. Roles
 
@@ -62,6 +63,9 @@ existing sessions are cleared by `attachUser`.
 - Discount: food-only percentage (`discount.enabled/percent`), server-applied, single
   rounding to paise.
 - Parcel charge: optional flat charge (`parcelChargeEnabled`, `parcelCharge`).
+- Order automation is a per-shop, owner-editable setting
+  (`orderAutomation.autoReadyAtPickupTime`), **OFF by default** for every existing and new
+  shop. Accepted orders snapshot the setting; later changes never rewrite that order. See §9.
 - Deleting a shop unlinks its vendor and deletes menu items; orders are preserved with
   embedded item snapshots.
 
@@ -142,13 +146,23 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
       │ failure/timeout                   │ vendor cancel          │ vendor ready
       ▼                                   ▼                        ▼
   cancelled                            cancelled            ready_for_pickup
-                                                                   │ QR / OTP
+                                                                   │ QR / OTP / vendor manual
                                                                    ▼
                                                                completed
 ```
 
 - Transitions are **atomic conditional updates** on the previous status.
-- `completed` is terminal and is reached only through pickup verification.
+- `completed` is terminal. QR/OTP verification and the vendor's **Complete Order** action are
+  the three ways to reach it; manual completion requires `ready_for_pickup` and the owning
+  shop, stamps `collectedAt` on the server and records `pickupMethod: "manual"`. It is
+  replay-safe and reuses the same inventory completion and invoice issuance as verified
+  pickup; the OTP/QR credential stays stored but is no longer usable.
+- Automatic readiness never accepts an order: only an already-`accepted` order whose snapshot
+  opted in and whose persisted `pickupTime` is a real date at or before now becomes
+  `ready_for_pickup`. A missing/invalid pickup time stays manual, and the vendor can always
+  mark an accepted order ready early. The durable sweep runs at boot and every 30 seconds, so
+  overdue orders catch up after downtime; the atomic transition is the claim, so concurrent
+  instances produce exactly one transition and one ready dispatch.
 - Orders store an item snapshot (name, price, quantity, variant, per-line status), so
   later menu edits never rewrite history.
 
@@ -205,16 +219,21 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
   `POST /vendor/verify-qr`); replay returns 409.
 - Backup: 6-digit OTP (`utils/otp.js`, `POST /vendor/verify`), scoped to the vendor's shop
   and `ready_for_pickup`.
+- The vendor can also press **Complete Order** on a `ready_for_pickup` card. It is the primary
+  action; OTP and QR remain available as secondary verification. Manual completion is scoped
+  to the owning shop, atomic and server-stamped (`pickupMethod: "manual"`), and never bypasses
+  the `ready_for_pickup` precondition or a cancellation.
 - Verification UI lives on **Pending Orders** (OTP bar, per-order OTP, QR scanner). There is
   no dedicated Verify Pickup page; `GET /vendor/verify` returns 404.
-- Neither expires by time; credential validity is the order status. Completion invalidates
-  both.
-- Forbidden: vendor pickup-confirm buttons, extra pickup states, student-scans-vendor.
+- Neither QR nor OTP expires by time; credential validity is the order status. Completion
+  invalidates both.
+- Forbidden: extra pickup states, student-scans-vendor, bypassing `ready_for_pickup`.
 
 ## 10. Notifications
 
 - Socket.IO `pending-count` to the vendor's shop room; count = orders with `status: "paid"`.
-- Vendor FCM on new paid order; student FCM on `ready_for_pickup` only.
+- Vendor FCM on new paid order; student FCM on `ready_for_pickup` only, from the one atomic
+  transition that reached it (manual vendor action or automatic sweep).
 - Service-worker notification click focuses/opens the order.
 - Email is used for password reset and registration verification codes.
 
@@ -226,7 +245,8 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
   existing invoice. Students have no generation control.
 - Issuance also happens automatically on pickup completion (best effort, after the completion
   write): eligibility → template → atomic shop-scoped number → PDF render → private storage →
-  `Invoice` document. Automatic issuance is still vendor-triggered (the vendor performs pickup).
+  `Invoice` document. This covers QR, OTP and vendor manual completion alike. Automatic
+  issuance is still vendor-triggered (the vendor performs pickup or confirms collection).
 - Eligibility for generation is not merely `completed`: `collectedAt` must exist, payment
   evidence must exist (`amountChargedPaise > 0` or `paymentNote === "mock"`), the persisted
   total must be positive, and the shop's template must be active and usable.

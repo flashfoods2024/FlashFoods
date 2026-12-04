@@ -102,6 +102,13 @@
 .order-type-badge:hover {
   opacity: 0.8;
 }
+.complete-order-form {
+  width: 100%;
+  margin: 0 0 8px;
+}
+.complete-order-form .btn {
+  width: 100%;
+}
 .verify-form--inline {
   display: flex;
   align-items: center;
@@ -307,7 +314,7 @@
       </div>
     </form>
     <video id="global-qr-video" playsinline style="display:none;max-width:100%;border-radius:8px;margin-top:8px;"></video>
-    <div id="global-verify-status" class="global-verify-bar__status"></div>
+    <div id="global-verify-status" class="global-verify-bar__status" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="global-handover"></div>
   </div>
 </div>
@@ -381,12 +388,15 @@
               <button class="btn btn--wide" type="submit">Mark ready</button>
             </form>
           <% } else if (order.status === "ready_for_pickup") { %>
+            <form method="post" action="/vendor/orders/<%= order._id %>/complete" class="complete-order-form" data-complete-order-form data-order-id="<%= order._id %>">
+              <button class="btn btn--wide" type="submit">Complete Order</button>
+            </form>
             <form method="post" action="/vendor/verify" class="form verify-form verify-form--inline">
               <label>
                 <span>Pickup code</span>
                 <input name="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="one-time-code" placeholder="000000" required />
               </label>
-              <button class="btn" type="submit">Verify</button>
+              <button class="btn btn--outline" type="submit">Verify OTP</button>
             </form>
           <% } %>
           <% if (["paid", "accepted"].includes(order.status)) { %>
@@ -418,6 +428,7 @@
     var lastSignature = null;
     var inFlight = false;
     var currentOrders = [];
+    var completingOrderId = null;
     var remindedOrders = {};
 
     // Request notification permission early so the browser prompt does not
@@ -482,11 +493,13 @@
           '/ready"><button class="btn btn--wide" type="submit">Mark ready</button></form>';
       } else if (st === "ready_for_pickup") {
         actionHtml =
+          '<form method="post" action="/vendor/orders/' + id + '/complete" class="complete-order-form" data-complete-order-form data-order-id="' + id + '">' +
+          '<button class="btn btn--wide" type="submit">Complete Order</button></form>' +
           '<form method="post" action="/vendor/verify" class="form verify-form verify-form--inline">' +
           '<label><span>Pickup code</span>' +
           '<input name="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="one-time-code" placeholder="000000" required />' +
           '</label>' +
-          '<button class="btn" type="submit">Verify</button>' +
+          '<button class="btn btn--outline" type="submit">Verify OTP</button>' +
           '</form>';
       } else {
         actionHtml = "";
@@ -546,6 +559,18 @@
       );
     }
 
+    function syncCompletionControls() {
+      region.querySelectorAll("[data-complete-order-form]").forEach(function (form) {
+        var button = form.querySelector("button[type=submit]");
+        if (!button) return;
+        var isCompleting = completingOrderId && form.getAttribute("data-order-id") === completingOrderId;
+        button.disabled = Boolean(completingOrderId);
+        button.textContent = isCompleting ? "Completing…" : "Complete Order";
+        if (isCompleting) button.setAttribute("aria-busy", "true");
+        else button.removeAttribute("aria-busy");
+      });
+    }
+
     function render(orders) {
       currentOrders = orders;
       var readyCount = orders.filter(function (o) { return o.status === "ready_for_pickup"; }).length;
@@ -560,6 +585,7 @@
         '<div class="vendor-order-grid">' +
         orders.map(cardHtml).join("") +
         "</div>";
+      syncCompletionControls();
     }
 
     // ----- Pickup Reminder Logic -----
@@ -617,6 +643,69 @@
         credentials: "same-origin",
       }).catch(function () {});
     }
+
+    function removeCompletedOrder(orderId) {
+      var remaining = currentOrders.filter(function (order) { return order.id !== orderId; });
+      if (remaining.length !== currentOrders.length) {
+        render(remaining);
+        return;
+      }
+
+      // Before the first poll, currentOrders is empty; remove the SSR card too.
+      var forms = region.querySelectorAll("[data-complete-order-form]");
+      for (var i = 0; i < forms.length; i++) {
+        if (forms[i].getAttribute("data-order-id") !== orderId) continue;
+        var card = forms[i].closest(".vendor-order-card");
+        if (card) card.remove();
+        break;
+      }
+      if (!region.querySelector(".vendor-order-card")) {
+        region.innerHTML = '<div class="card empty-state"><p class="muted">No pending orders.</p></div>';
+      }
+    }
+
+    region.addEventListener("submit", async function (e) {
+      var form = e.target;
+      if (!form.hasAttribute("data-complete-order-form")) return;
+      e.preventDefault();
+
+      var orderId = form.getAttribute("data-order-id");
+      if (completingOrderId || !orderId) return;
+      completingOrderId = orderId;
+      if (globalStatus) {
+        globalStatus.textContent = "";
+        globalStatus.className = "global-verify-bar__status";
+      }
+      syncCompletionControls();
+
+      try {
+        var res = await fetch(form.action, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || data.message || "Could not complete this order.");
+        }
+
+        removeCompletedOrder(orderId);
+        if (data.handover) showHandover(data.handover);
+        if (globalStatus) {
+          globalStatus.textContent = data.message || "Order completed.";
+          globalStatus.className = "global-verify-bar__status global-verify-bar__status--success";
+        }
+        poll();
+      } catch (err) {
+        if (globalStatus) {
+          globalStatus.textContent = err && err.message ? err.message : "Could not complete this order.";
+          globalStatus.className = "global-verify-bar__status global-verify-bar__status--error";
+        }
+      } finally {
+        completingOrderId = null;
+        syncCompletionControls();
+      }
+    });
 
     // Handle OTP verification via AJAX so the vendor stays on the pending
     // orders page. Falls back to regular form POST if JS is unavailable.

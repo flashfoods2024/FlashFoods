@@ -94,6 +94,11 @@ const orderSchema = new mongoose.Schema(
       index: true,
     },
 
+    // Acceptance-time snapshot; pickupTime remains the durable schedule.
+    orderAutomation: {
+      autoReadyAtPickupTime: { type: Boolean, default: false },
+    },
+
     pickupReminderSent: { type: Boolean, default: false },
 
     collectedAt: {
@@ -104,7 +109,7 @@ const orderSchema = new mongoose.Schema(
     // F07: which credential closed the pickup. Null until collection.
     pickupMethod: {
       type: String,
-      enum: ["qr", "otp"],
+      enum: ["qr", "otp", "manual"],
       default: null,
     },
 
@@ -252,6 +257,8 @@ orderSchema.index({ shop: 1, createdAt: 1 });
 
 // New index for priority ordering
 orderSchema.index({ shop: 1, pickupTime: 1, createdAt: 1 });
+// Due automatic-readiness sweeps: equality on status/opt-in, range on pickupTime.
+orderSchema.index({ status: 1, "orderAutomation.autoReadyAtPickupTime": 1, pickupTime: 1 });
 
 // Fast, unique lookup by Razorpay order id for webhook + verify flows.
 // Sparse so existing/mock orders without a razorpayOrderId are unaffected.
