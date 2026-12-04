@@ -269,12 +269,25 @@
   .pickup-banner { font-size: 14px; padding: 6px 10px; }
   .pickup-banner__time { font-size: 15px; }
 }
+.pending-orders-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.pending-orders-hero__copy { min-width: 0; }
+@media (max-width: 768px) {
+  .pending-orders-hero { align-items: stretch; flex-direction: column; }
+}
 </style>
 
-<section class="hero hero--compact">
-  <p class="eyebrow">Rush hour control</p>
-  <h1>Pending orders</h1>
-  <p class="muted">Accept new orders, mark them ready, and verify pickup codes when students arrive.</p>
+<section class="hero hero--compact pending-orders-hero">
+  <div class="pending-orders-hero__copy">
+    <p class="eyebrow">Rush hour control</p>
+    <h1>Pending orders</h1>
+    <p class="muted">Accept new orders, mark them ready, and verify pickup codes when students arrive.</p>
+  </div>
+  <%- include("../partials/shop-status-toggle", { shop, shopToggleAction: "/vendor/shop/toggle" }) %>
 </section>
 
 <div class="global-verify-bar">

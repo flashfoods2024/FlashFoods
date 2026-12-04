@@ -1,13 +1,13 @@
 # Status — Current State
 
-> Snapshot: **2026-11-16**. Revision `bd76d43` plus the uncommitted vendor-controlled billing
-> and GST-inclusive invoice changes described in §3. Status answers "what is true now". History
-> answers "what happened and why".
+> Snapshot: **2026-12-04**. Revision `abdf794` plus the uncommitted one-click shop-status
+> control described in §3. Status answers "what is true now". History answers "what happened
+> and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (48 files, 679 tests at the latest run: **679 pass, 0 fail**;
+- Unit suite: `npm test` (49 files, 691 tests at the latest run: **691 pass, 0 fail**;
   in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -40,10 +40,20 @@
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working; vendor-only generation from expanded Completed Orders + completed order details; student download is read-only; pickup auto-issuance retained | `tests/unit/billing-access.test.js`, `vendor-completed-orders`, invoice-view E2E |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
-| Graphify knowledge graph | updated 2026-11-13 after the regression remediation (1,702 nodes, 4,400 edges, 104 communities; EJS remains AST-less) | `graphify-out/graph.json` |
+| Graphify knowledge graph | refreshed 2026-12-04 at revision `abdf794` after the shop-status change; EJS remains AST-less | `graphify-out/graph.json` |
 
 ## 3. Working tree
 
+- **Uncommitted (2026-12-04): one-click shop availability.** Pending Orders and vendor
+  Manage Menu share `views/partials/shop-status-toggle.ejs` + `public/js/shop-status.js`:
+  status-based colours (green SHOP IS OPEN, red SHOP IS CLOSED), optimistic desired-state writes,
+  single-flight/loading, confirmed-state rollback and accessible errors. The existing
+  `POST /vendor/shop/toggle` retains its form fallback and returns JSON for the control;
+  Socket.IO vendor-room snapshots/broadcasts keep both views synchronized. No schema,
+  dependency, order, payment or student-facing change. `tests/unit/shop-status-toggle.test.js`
+  (10/10), `tests/unit/shop-hours.test.js` (32/32), full `npm test` 691/691 and `npm run build`
+  pass; Chromium verifies no reload, keyboard use, two-way realtime, failure rollback and
+  1280/390 layouts.
 - **Uncommitted (2026-11-16): vendor-controlled bill generation.** `GET /orders/:id/invoice`
   now calls `ensureInvoiceForOrder(..., { allowCreate: false })` and can never create an
   invoice; `invoice_not_issued` is the friendly pre-issuance response. Vendors get a

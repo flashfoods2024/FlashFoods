@@ -1,0 +1,146 @@
+<%
+  var shopStatusActive = shop.isActive !== false;
+  var shopStatusOpen = shopStatusActive && shop.isOpen !== false;
+%>
+<style>
+  .shop-status {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .shop-status__form { margin: 0; }
+  .shop-status__button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-width: 286px;
+    min-height: 82px;
+    padding: 13px 17px;
+    border: 2px solid;
+    border-radius: 20px;
+    box-shadow: 0 8px 22px rgba(80, 48, 20, 0.13);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .shop-status__button--open {
+    border-color: #22c55e;
+    background: #f0fdf4;
+    color: #15803d;
+  }
+  .shop-status__button--closed {
+    border-color: #f87171;
+    background: #fef2f2;
+    color: #b91c1c;
+  }
+  .shop-status__button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(80, 48, 20, 0.18);
+  }
+  .shop-status__button:focus-visible {
+    outline: 3px solid rgba(255, 122, 0, 0.5);
+    outline-offset: 3px;
+  }
+  .shop-status__button:disabled { cursor: wait; opacity: 0.82; }
+  .shop-status__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 43px;
+    width: 43px;
+    height: 43px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.82);
+  }
+  .shop-status__icon svg { width: 25px; height: 25px; }
+  .shop-status__copy { flex: 1 1 auto; min-width: 0; }
+  .shop-status__action {
+    display: block;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.025em;
+  }
+  .shop-status__current {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .shop-status__track {
+    position: relative;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    background: #f87171;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+  .shop-status__track::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease;
+  }
+  .shop-status__button--open .shop-status__track { background: #16a34a; }
+  .shop-status__button--open .shop-status__track::after { transform: translateX(20px); }
+  .shop-status__feedback {
+    max-width: 320px;
+    margin: 6px 0 0 !important;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    text-align: right;
+  }
+  .shop-status__feedback:empty { display: none; }
+  .shop-status__feedback--error { color: #991b1b !important; }
+  @media (max-width: 640px) {
+    .shop-status { width: 100%; margin-left: 0; }
+    .shop-status__button { width: 100%; min-width: 0; }
+    .shop-status__feedback { max-width: none; text-align: left; }
+  }
+</style>
+<div
+  class="shop-status"
+  data-shop-status
+  data-shop-id="<%= shop._id %>"
+  data-shop-open="<%= shopStatusOpen %>"
+  data-shop-active="<%= shopStatusActive %>"
+>
+  <form class="shop-status__form" method="post" action="<%= shopToggleAction %>" data-shop-status-form>
+    <button
+      class="shop-status__button shop-status__button--<%= shopStatusOpen ? "open" : "closed" %>"
+      type="submit"
+      data-shop-status-toggle
+      aria-pressed="<%= shopStatusOpen %>"
+      aria-label="<%= shopStatusOpen ? "Close shop. Currently open" : "Open shop. Currently closed" %>"
+      <% if (!shopStatusActive) { %>disabled title="This shop is disabled by an admin."<% } %>
+    >
+      <span class="shop-status__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l2-5h14l2 5"></path>
+          <path d="M5 13v8h14v-8"></path>
+          <path d="M9 21v-6h6v6"></path>
+          <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path>
+        </svg>
+      </span>
+      <span class="shop-status__copy">
+        <strong class="shop-status__action" data-shop-status-action><%= shopStatusOpen ? "SHOP IS OPEN" : "SHOP IS CLOSED" %></strong>
+        <span class="shop-status__current" data-shop-status-current><%= shopStatusOpen ? "Currently accepting orders" : "Not accepting new orders" %></span>
+      </span>
+      <span class="shop-status__track" data-shop-status-track aria-hidden="true"></span>
+    </button>
+  </form>
+  <p class="shop-status__feedback" data-shop-status-feedback role="status" aria-live="polite"></p>
+</div>
+<script src="/js/shop-status.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>

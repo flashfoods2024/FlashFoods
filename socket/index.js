@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import mongoose from "mongoose";
 import { Order } from "../models/Order.js";
 import { MenuItem } from "../models/MenuItem.js";
+import { Shop } from "../models/Shop.js";
 import { decorateMenuItem } from "../utils/inventory.js";
 
 let _io;
@@ -11,6 +12,11 @@ let _io;
 // definition of "pending" lives in exactly one place.
 export function countPendingOrders(shopId) {
   return Order.countDocuments({ shop: shopId, status: "paid" });
+}
+
+export function shopStatusPayload(shop) {
+  if (!shop) return { isOpen: false, isActive: false };
+  return { isOpen: shop.isOpen !== false, isActive: shop.isActive !== false };
 }
 
 // One item's live menu state. Accepts a MenuItem document/lean object or an
@@ -37,11 +43,14 @@ export function initSocket(server) {
 
   _io.on("connection", (socket) => {
     socket.on("vendor:join", async (shopId) => {
+      if (!mongoose.isValidObjectId(shopId)) return;
       socket.join(`shop:${shopId}`);
       try {
+        const shop = await Shop.findById(shopId).select("isOpen isActive").lean();
         socket.emit("pending-count", await countPendingOrders(shopId));
+        socket.emit("shop-status", shopStatusPayload(shop));
       } catch (err) {
-        console.error("vendor:join count error:", err);
+        console.error("vendor:join snapshot error:", err);
       }
     });
 
@@ -70,6 +79,11 @@ export async function emitPendingCount(shopId) {
   } catch (err) {
     console.error("emitPendingCount error:", err);
   }
+}
+
+export function emitShopStatus(shop) {
+  if (!_io || !shop?._id) return;
+  _io.to(`shop:${shop._id}`).emit("shop-status", shopStatusPayload(shop));
 }
 
 export function emitMenuAvailability(shopId, items) {

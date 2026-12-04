@@ -51,7 +51,8 @@ existing sessions are cleared by `attachUser`.
 
 - `Shop.slug` is unique, generated from the name.
 - Two independent flags: `isActive` (admin) and `isOpen` (vendor). A disabled shop cannot
-  be opened by its vendor and is not browsable.
+  be opened by its vendor and is not browsable. Pending Orders and Manage Menu share the
+  same one-click `isOpen` control; closing never changes existing orders.
 - Operating hours (`openingTime`/`closingTime`, `utils/shop-hours.js`) determine
   availability; overnight windows are supported.
 - Pickup slots (`pickupSlots`: enabled, start/end, duration, capacity, legacy `daysAhead`):

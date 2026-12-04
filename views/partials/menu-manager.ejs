@@ -242,7 +242,9 @@
     <span class="tag <%= shopAvailability.available ? "tag--ok" : "tag--warn" %>">
       <%= shopAvailability.available ? "Shop Open" : "Shop Closed" %>
     </span>
-    <% if (locals.showShopToggle) { %>
+    <% if (locals.showShopToggle && locals.shopToggleRealtime) { %>
+      <%- include("./shop-status-toggle", { shop, shopToggleAction }) %>
+    <% } else if (locals.showShopToggle) { %>
       <form method="post" action="<%= shopToggleAction %>">
         <button class="btn" type="submit">
           <%= shop.isOpen ? "Close Shop" : "Open Shop" %><%# note: manual master switch %>

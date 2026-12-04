@@ -132,7 +132,9 @@ not by a generic policy layer.
 ## 8. Realtime, push, PWA
 
 - `initSocket(server)`; client emits `vendor:join(shopId)` → room `shop:<id>`;
-  server emits `pending-count` = count of `status: "paid"` orders.
+  server emits `pending-count` = count of `status: "paid"` orders and a `shop-status`
+  snapshot. Successful vendor shop toggles broadcast `{ isOpen, isActive }` to that room;
+  `public/js/shop-status.js` reconciles Pending Orders and Manage Menu controls.
 - Student menu pages emit `menu:join(shopId)` → room `menu:<id>`; the server sends a
   snapshot on join/reconnect and broadcasts `menu:availability` after vendor inventory or
   manual availability changes and after confirmed-order direct stock deductions/restores.

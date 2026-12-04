@@ -7,6 +7,7 @@ import express from "express";
 import session from "express-session";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { chromium } from "@playwright/test";
 import { Shop } from "../../models/Shop.js";
 import { User } from "../../models/User.js";
 import { MenuItem } from "../../models/MenuItem.js";
@@ -15,6 +16,7 @@ import { cartRouter } from "../../routes/cart.js";
 import { vendorRouter } from "../../routes/vendor.js";
 import { ordersRouter } from "../../routes/orders.js";
 import { adminRouter } from "../../routes/admin.js";
+import { initSocket } from "../../socket/index.js";
 import {
   parseTimeToMinutes,
   normalizeTime,
@@ -41,6 +43,7 @@ const NOW = new Date("2026-09-20T07:30:00.000Z");
 let mongo;
 let server;
 let baseUrl;
+let browser;
 
 let vendorA;
 let vendorB;
@@ -245,6 +248,7 @@ before(async () => {
   app.set("views", VIEWS_DIR);
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
+  app.use(express.static(path.join(__dirname, "..", "..", "public")));
   app.use(session({ secret: "test-secret", resave: false, saveUninitialized: false }));
 
   app.use((req, _res, next) => {
@@ -272,7 +276,7 @@ before(async () => {
       : null;
     res.locals.vendorShop =
       activeUser && activeUser.role === "vendor" && activeUser.shop
-        ? { name: "nav shop", slug: "nav-shop" }
+        ? { _id: activeUser.shop, name: "nav shop", slug: "nav-shop" }
         : null;
     res.locals.cartCount = 0;
     res.locals.flash = { success: [], error: [] };
@@ -295,10 +299,13 @@ before(async () => {
 
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
+  initSocket(server);
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ headless: true });
 });
 
 after(async () => {
+  if (browser) await browser.close();
   if (server) await new Promise((resolve) => server.close(resolve));
   await mongoose.disconnect();
   if (mongo) await mongo.stop();
@@ -746,4 +753,141 @@ test("students cannot reach the admin shop form", async () => {
   });
   assert.equal(res.status, 302);
   assert.equal(res.headers.get("location"), "/");
+});
+
+// --- One-click shop status -------------------------------------------------
+
+test("one-click status stays synchronized without reload on desktop and mobile", async () => {
+  await Shop.updateOne({ _id: shopClosedHours._id }, { $set: { isOpen: false } });
+  activeUser = vendorA;
+  currentUserId = vendorA._id;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const pendingPage = await context.newPage();
+  pendingPage.setDefaultTimeout(10000);
+  let pendingNavigations = 0;
+  pendingPage.on("framenavigated", (frame) => {
+    if (frame === pendingPage.mainFrame()) pendingNavigations += 1;
+  });
+
+  async function submitToggle(page) {
+    const responsePromise = page.waitForResponse(
+      (response) => response.url().endsWith("/vendor/shop/toggle") && response.request().method() === "POST",
+    );
+    await page.locator("[data-shop-status-toggle]").click();
+    const response = await responsePromise;
+    assert.equal(response.status(), 200, response.headers()["location"] || "toggle response");
+  }
+
+  try {
+    await pendingPage.goto(`${baseUrl}/vendor/orders/pending`, { waitUntil: "domcontentloaded" });
+    await pendingPage.waitForLoadState("load");
+    const pendingToggle = pendingPage.locator("[data-shop-status-toggle]");
+    assert.equal(await pendingToggle.count(), 1);
+    assert.equal((await pendingPage.locator("[data-shop-status-action]").innerText()).trim(), "SHOP IS CLOSED");
+    assert.equal((await pendingPage.locator("[data-shop-status-current]").innerText()).trim(), "Not accepting new orders");
+    assert.equal(await pendingToggle.getAttribute("aria-pressed"), "false");
+    assert.match(await pendingToggle.getAttribute("class"), /shop-status__button--closed/);
+    assert.equal(await pendingToggle.evaluate((el) => getComputedStyle(el).borderTopColor), "rgb(248, 113, 113)");
+    assert.equal(await pendingToggle.evaluate((el) => getComputedStyle(el.querySelector("[data-shop-status-track]")).backgroundColor), "rgb(248, 113, 113)");
+    const desktopBox = await pendingToggle.boundingBox();
+    assert.ok(desktopBox.x > 640, "desktop control is in the right side of the header");
+    assert.equal(await pendingPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+    await submitToggle(pendingPage);
+    await pendingPage.waitForFunction(() => document.querySelector("[data-shop-status-action]").textContent === "SHOP IS OPEN");
+    assert.equal((await pendingPage.locator("[data-shop-status-current]").innerText()).trim(), "Currently accepting orders");
+    assert.equal(await pendingToggle.getAttribute("aria-pressed"), "true");
+    assert.match(await pendingToggle.getAttribute("class"), /shop-status__button--open/);
+    assert.equal(await pendingToggle.evaluate((el) => getComputedStyle(el).borderTopColor), "rgb(34, 197, 94)");
+    await pendingPage.waitForFunction(() => getComputedStyle(document.querySelector("[data-shop-status-track]"), "::after").transform === "matrix(1, 0, 0, 1, 20, 0)");
+    assert.equal(await pendingToggle.evaluate((el) => getComputedStyle(el.querySelector("[data-shop-status-track]")).backgroundColor), "rgb(22, 163, 74)");
+    assert.equal((await Shop.findById(shopClosedHours._id).lean()).isOpen, true);
+
+    await submitToggle(pendingPage);
+    await pendingPage.waitForFunction(() => document.querySelector("[data-shop-status-action]").textContent === "SHOP IS CLOSED");
+    assert.equal((await Shop.findById(shopClosedHours._id).lean()).isOpen, false);
+    assert.equal(pendingNavigations, 1, "toggling never reloads Pending Orders");
+
+    const menuPage = await context.newPage();
+    menuPage.setDefaultTimeout(10000);
+    await menuPage.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    await menuPage.waitForLoadState("load");
+    const menuToggle = menuPage.locator("[data-shop-status-toggle]");
+    assert.equal(await menuToggle.count(), 1);
+    assert.equal((await menuPage.locator("[data-shop-status-action]").innerText()).trim(), "SHOP IS CLOSED");
+
+    const menuResponse = menuPage.waitForResponse(
+      (response) => response.url().endsWith("/vendor/shop/toggle") && response.request().method() === "POST",
+    );
+    await menuToggle.focus();
+    await menuToggle.press("Enter");
+    assert.equal((await menuResponse).status(), 200);
+    await pendingPage.waitForFunction(() => document.querySelector("[data-shop-status-action]").textContent === "SHOP IS OPEN");
+    await menuPage.waitForFunction(() => document.querySelector("[data-shop-status-action]").textContent === "SHOP IS OPEN");
+    assert.equal((await Shop.findById(shopClosedHours._id).lean()).isOpen, true);
+
+    await submitToggle(pendingPage);
+    await menuPage.waitForFunction(() => document.querySelector("[data-shop-status-action]").textContent === "SHOP IS CLOSED");
+    assert.equal((await Shop.findById(shopClosedHours._id).lean()).isOpen, false);
+    assert.equal(pendingNavigations, 1);
+
+    for (const page of [pendingPage, menuPage]) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      const mobileBox = await page.locator("[data-shop-status-toggle]").boundingBox();
+      const mobileRootBox = await page.locator("[data-shop-status]").boundingBox();
+      assert.ok(mobileBox.width >= mobileRootBox.width - 1, "mobile control spans the available width");
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("shop toggle is single-flight and rolls back with an error when persistence fails", async () => {
+  await Shop.updateOne({ _id: shopClosedHours._id }, { $set: { isOpen: false } });
+  activeUser = vendorA;
+  currentUserId = vendorA._id;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  let requests = 0;
+  let releaseRoute;
+  let markRouteStarted;
+  const routeStarted = new Promise((resolve) => { markRouteStarted = resolve; });
+  const routeGate = new Promise((resolve) => { releaseRoute = resolve; });
+
+  try {
+    await page.goto(`${baseUrl}/vendor/orders/pending`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("load");
+    await page.route("**/vendor/shop/toggle", async (route) => {
+      requests += 1;
+      markRouteStarted();
+      await routeGate;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Could not save shop status." }),
+      });
+    });
+
+    const toggle = page.locator("[data-shop-status-toggle]");
+    await toggle.evaluate((button) => { button.click(); button.click(); });
+    await routeStarted;
+    assert.equal(requests, 1);
+    assert.equal(await toggle.isDisabled(), true);
+    assert.equal(await toggle.getAttribute("aria-busy"), "true");
+    assert.equal((await page.locator("[data-shop-status-action]").innerText()).trim(), "SHOP IS OPEN");
+
+    releaseRoute();
+    await page.waitForFunction(() => document.querySelector("[data-shop-status-feedback]").textContent.includes("Could not save"));
+    assert.equal((await page.locator("[data-shop-status-action]").innerText()).trim(), "SHOP IS CLOSED");
+    assert.equal((await page.locator("[data-shop-status-current]").innerText()).trim(), "Not accepting new orders");
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    assert.equal(await toggle.isDisabled(), false);
+    assert.equal(await page.locator("[data-shop-status-feedback]").getAttribute("role"), "alert");
+    assert.equal((await Shop.findById(shopClosedHours._id).lean()).isOpen, false);
+  } finally {
+    releaseRoute();
+    await context.close();
+  }
 });

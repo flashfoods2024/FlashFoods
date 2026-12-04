@@ -17,7 +17,12 @@ import {
   refundPayment,
 } from "../config/phonepe.js";
 import { formatPickupTime, getPickupUrgency } from "../utils/time.js";
-import { emitPendingCount, emitMenuAvailability } from "../socket/index.js";
+import {
+  emitPendingCount,
+  emitMenuAvailability,
+  emitShopStatus,
+  shopStatusPayload,
+} from "../socket/index.js";
 import { dispatchOrderReadyNotification } from "../utils/notification-dispatch.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { toPaise, fromPaise } from "../utils/money.js";
@@ -230,22 +235,51 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    // The shared control posts JSON with the desired state; the non-JavaScript
+    // form fallback posts no body and keeps its flip + redirect.
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
 
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
       }
 
       if (shop.isActive === false) {
+        if (wantsJson) {
+          return res.status(403).json({ error: "This shop is disabled by an admin." });
+        }
         req.flash("error", "This shop is disabled by an admin.");
         return res.redirect("/vendor/menu");
       }
 
-      shop.isOpen = !shop.isOpen;
+      let nextIsOpen;
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "isOpen")) {
+        const raw = req.body.isOpen;
+        if (raw === true || raw === "true") nextIsOpen = true;
+        else if (raw === false || raw === "false") nextIsOpen = false;
+        else {
+          if (wantsJson) {
+            return res.status(400).json({ error: "Invalid shop status." });
+          }
+          req.flash("error", "Invalid shop status.");
+          return res.redirect("/vendor/menu");
+        }
+      } else {
+        nextIsOpen = !shop.isOpen;
+      }
 
-      await shop.save();
+      if (shop.isOpen !== nextIsOpen) {
+        shop.isOpen = nextIsOpen;
+        await shop.save();
+        emitShopStatus(shop);
+      }
+
+      if (wantsJson) {
+        return res.json({ success: true, ...shopStatusPayload(shop) });
+      }
 
       req.flash(
         "success",
@@ -256,6 +290,9 @@ vendorRouter.post(
     } catch (error) {
       console.error(error);
 
+      if (wantsJson) {
+        return res.status(500).json({ error: "Failed to update shop status." });
+      }
       req.flash("error", "Failed to update shop status.");
 
       return res.redirect("/vendor/menu");
@@ -668,10 +705,18 @@ vendorRouter.get(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
-    const orders = await getPendingOrders(req.vendorShopId);
+    const [orders, shop] = await Promise.all([
+      getPendingOrders(req.vendorShopId),
+      Shop.findById(req.vendorShopId).select("isOpen isActive").lean(),
+    ]);
+    if (!shop) {
+      req.flash("error", "Shop not found.");
+      return res.redirect("/");
+    }
     return res.render("vendor/pending-orders", {
       pageTitle: "Pending Orders",
       orders,
+      shop,
     });
   },
 );
