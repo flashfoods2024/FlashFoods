@@ -1,7 +1,7 @@
 # Security
 
 > Verified against `server.js`, `middleware/*`, `utils/*` and the payment routes on
-> 2026-12-04 (`00dd9d3` plus the uncommitted order-fulfilment change). This file describes
+> 2026-12-08 (`e681f46` plus the master reliability work). This file describes
 > protections that exist, not aspirations.
 
 ## 1. Authentication
@@ -69,6 +69,9 @@
     nothing
   - order automation setting: saved on `req.vendorShopId` only; the form can send only the
     exact string `"true"` or nothing
+  - public shop availability sockets expose only the allowlisted `isOpen`/`isActive`,
+    effective availability and operating-hour labels. They use a separate room from vendor
+    pending counts; no student client joins `shop:<id>`.
 - Invoice generation is vendor-only. `GET /orders/:id/invoice` is read-only
   (`ensureInvoiceForOrder(..., { allowCreate: false })`) and can never create an `Invoice`;
   hiding the vendor button is presentation only, not the control.
@@ -130,6 +133,8 @@
 
 - EJS escapes by default (`<%= %>`); `<%- %>` is used only for trusted partials/content.
   Never interpolate user input with `<%- %>`.
+- `GET /vendor/orders/pending.json` exposes the accepted-order automation snapshot but not
+  pickup OTPs; vendor OTP verification remains an authenticated, shop-scoped server lookup.
 - Error responses to clients must not include stack traces, connection strings or secrets.
   The global error handler flashes a message for HTML and JSON for `/api/*`.
 - Logs must not contain passwords, tokens, full payment payloads or personal data.

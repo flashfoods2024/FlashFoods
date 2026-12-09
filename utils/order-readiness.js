@@ -7,6 +7,25 @@ export const AUTO_READY_BATCH_SIZE = 50;
 
 let sweepRunning = false;
 
+export function automaticReadySweepLogRecord(summary, startedAt, completedAt = new Date()) {
+  return {
+    at: completedAt.toISOString(),
+    pid: process.pid,
+    durationMs: Math.max(0, completedAt.getTime() - startedAt.getTime()),
+    ...summary,
+  };
+}
+
+export function shouldLogAutomaticReadySweep(summary = {}) {
+  return Boolean(
+    summary.ok === false ||
+    summary.ready > 0 ||
+    summary.conflicts > 0 ||
+    summary.failed > 0 ||
+    summary.skipped === true,
+  );
+}
+
 function notifyStudent(notify, order) {
   try {
     const result = notify(order);

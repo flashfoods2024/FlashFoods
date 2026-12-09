@@ -1,8 +1,8 @@
 # FlashFoods — AI Context
 
 > Persistent architectural context for AI coding sessions.
-> **Generated:** 2026-11-03 · **Revision:** `7ce7d00a284ec5834e2d158561c9bc6201b4c967` (main)
-> **Companion graph:** `graphify-out/graph.json` (1551 nodes, 3899 links, 102 communities) · **Index:** [`AI_CONTEXT_INDEX.md`](AI_CONTEXT_INDEX.md)
+> **Updated:** 2026-12-08 · **Base revision:** `e681f46bc1d1881df267f017ddd5ce8a12400b19` plus current reliability work.
+> **Companion graph:** `graphify-out/graph.json` · **Index:** [`AI_CONTEXT_INDEX.md`](AI_CONTEXT_INDEX.md)
 >
 > Every claim below was checked against source at the revision above. Documentation drift is confined to
 > `.AI/Reports/Archive/` (historical evidence) — prefer the code (see §15).
@@ -29,7 +29,7 @@ FlashFoods (`package.json` name `smart-college-canteen`) is a college-canteen pr
 | Email | Resend (`utils/email.js`) |
 | AI | Google Gemini vision for menu import (`menu-import/vision.js`) |
 | PDF | `pdf-lib` + `pdfjs-dist` invoice engine (`utils/invoice/`) |
-| Tests | `node --test` (unit) + Playwright (e2e) |
+| Tests | `npm test` (Node test runner, file concurrency capped at four) + Playwright (e2e) |
 
 ## 3. Architecture overview
 
@@ -46,7 +46,9 @@ Monolith with **no controllers layer**: route modules under `routes/` act as con
 7. Session (fatal exit if `SESSION_SECRET` unset in production) → `flash()` → `attachUser`.
 8. `res.locals` middleware: `currentPath`, `currentUser`, `vendorShop`, `cartCount`, `flash`, `env.RAZORPAY_KEY_ID`, `firebaseConfig`, `appVersion`, `assetVersion`, time helpers.
 9. Routers (§7) → global error handler (JSON for `/api/*`, else flash + redirect).
-10. `connectDb()` (exits on failure) → `app.listen` → `initSocket(server)` → `pruneStaleTokens()` at boot and every 24 h (`unref`).
+10. `connectDb()` (exits on failure) → `app.listen` → `initSocket(server)` →
+    derived shop availability + automatic order readiness at boot/every 30 s, and
+    `pruneStaleTokens()` at boot/every 24 h (`unref`).
 
 ## 4. Directory map
 
@@ -56,14 +58,14 @@ Monolith with **no controllers layer**: route modules under `routes/` act as con
 | `routes/` | Express routers (controllers). `routes/api/*` = JSON endpoints |
 | `models/` | Mongoose schemas (9 models) |
 | `middleware/` | `middleware/auth.js` (guards), `middleware/requireDb.js`, `middleware/csrfOriginProtection.js`, `middleware/csrfConfig.js`, `middleware/upload.js`, `middleware/billingUpload.js` |
-| `utils/` | Business services: money, inventory, orders, slots, QR/OTP, payments, notifications, analytics |
+| `utils/` | Business services: money, inventory, orders, slots, QR/OTP, payments, effective shop availability, automatic order readiness, notifications, analytics |
 | `utils/invoice/` | Invoice template engine + PDF rendering/storage (14 modules) |
 | `views/` | EJS: `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | Served statically: `js/`, `css/`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored libs |
 | `menu-import/` | Gemini menu-import pipeline (upload → split → vision → preview → store) |
 | `config/` | `db`, `razorpay`, `phonepe`, `easebuzz`, `cloudinary`, `firebase-admin` |
 | `socket/` | `socket/index.js` — Socket.IO init + pending-count helpers |
-| `tests/` | `unit/` (node:test, 35 files), `e2e/`, `mobile/`, `instrumentation/` |
+| `tests/` | `unit/` (node:test, 52 files), `e2e/`, `mobile/`, `instrumentation/` |
 | `build-scripts/` | `build-scripts/generate-version.js` (writes `public/version.json` + `public/sw.js` from template), vendoring scripts |
 | `seed.js` | Demo data seeding |
 
@@ -82,9 +84,9 @@ Monolith with **no controllers layer**: route modules under `routes/` act as con
 | Model / file | Key fields & refs |
 |---|---|
 | `User` (`models/User.js`) | `role: student\|vendor\|admin`, `shop → Shop`, `isActive`, `disabledAt`, `resetPasswordToken/Expires`, unique `email` |
-| `Shop` (`models/Shop.js`) | `slug` unique, `vendor → User`, `paymentGateway: razorpay\|easebuzz\|phonepe\|paytm\|bharatpe`, `paymentConfigured`, embedded `paymentSettings` (razorpay/easebuzz/phonepe), `isOpen`, `openingTime`/`closingTime`, `pickupSlots{enabled,startTime,endTime,durationMinutes,capacity,daysAhead}`, `discount{enabled,percent}`, `parcelChargeEnabled`/`parcelCharge`, `isActive` |
+| `Shop` (`models/Shop.js`) | `slug` unique, `vendor → User`, `paymentGateway: razorpay\|easebuzz\|phonepe\|paytm\|bharatpe`, `paymentConfigured`, embedded `paymentSettings` (razorpay/easebuzz/phonepe), manual `isOpen`, `openingTime`/`closingTime`, `pickupSlots{enabled,startTime,endTime,durationMinutes,capacity,daysAhead}`, `orderAutomation.autoReadyAtPickupTime` (default OFF), `discount{enabled,percent}`, `parcelChargeEnabled`/`parcelCharge`, `isActive`; effective availability is derived, not persisted |
 | `MenuItem` (`models/MenuItem.js`) | `shop → Shop`, `price`, `available` (effective) vs `manualAvailable` (vendor intent), `inventoryEnabled`/`inventoryStock` (direct remaining quantity), deprecated `inventoryReserved`, embedded `variants[{label,price}]`, `foodType` |
-| `Order` (`models/Order.js`) | `customer → User`, `shop → Shop`, embedded `items[]` (snapshot `name/price/quantity/status/variant*`), `status` enum, `pickupOtp`, `pickupTime`, `pickupMethod: qr\|otp`, `razorpayOrderId`/`razorpayPaymentId`/`gatewayTxnId`, `webhookEventId` (idempotency), `amountChargedPaise`, `refundStatus`/`refundId`, adjustment fields, active `inventoryDeduction{status,items[],deductedAt,restoredAt}`, deprecated `inventoryReservation` |
+| `Order` (`models/Order.js`) | `customer → User`, `shop → Shop`, embedded `items[]` (snapshot `name/price/quantity/status/variant*`), `status` enum, `pickupOtp`, `pickupTime`, acceptance snapshot `orderAutomation.autoReadyAtPickupTime`, `pickupMethod: qr\|otp\|manual`, `collectedAt`, `razorpayOrderId`/`razorpayPaymentId`/`gatewayTxnId`, `webhookEventId` (idempotency), `amountChargedPaise`, `refundStatus`/`refundId`, adjustment fields, active `inventoryDeduction{status,items[],deductedAt,restoredAt}`, deprecated `inventoryReservation` |
 | `PickupSlotBooking` (`models/PickupSlotBooking.js`) | `shop` + `slotStart` unique; `booked` counter (atomic capacity) |
 | `FcmToken` (`models/FcmToken.js`) | `vendorId` **xor** `customerId`, unique `token`, `lastSeenAt`, `failCount`; 90-day TTL index |
 | `Invoice` (`models/Invoice.js`) | `order` unique, `shop`, `customer`, `number` unique, `snapshot`, `storageKey`, `outputSha256`, `events[]`; pre-save/update hooks make issued invoices immutable |
@@ -121,8 +123,8 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 | D | Cart → order | `routes/cart.js` (session cart, one shop per cart, qty 1–99, direct-stock pre-check) → `routes/orders.js#buildOrderItemsFromCart` (server-authoritative paise total) → `utils/pickup-slots.js#reservePickupSlot` → `utils/inventory.js#createOrderWithInventory` → `models/Order` (`pending_payment`, no stock mutation) |
 | E | Payment initiation/verification | `routes/orders.js`: Razorpay order create → `config/razorpay.js#createRazorpayFromShop`; `/verify-payment` verifies signature + `utils/payment-verification.js#verifyRazorpayCapturedPayment` (amount in paise, fail-closed); Easebuzz initiate/callback (`config/easebuzz.js` hash); PhonePe initiate/callback + `verifyPhonePeCompletedPayment` |
 | F | Webhook | `routes/webhooks.js`: raw body → `config/razorpay.js#resolveWebhookSecret` (fail-closed 503) → `utils/webhook-signature.js#verifyRazorpayWebhook` → `payment.captured` ⇒ `confirmOrderWithInventory` (direct stock + deduction ledger) + `emitPendingCount` + `dispatchNewOrderNotification`; `payment.failed` ⇒ failed attempt appended to `Order.paymentAttempts` (order stays `pending_payment`, slot held, still payable) |
-| G | Vendor order mgmt | `routes/vendor.js`: `getPendingOrders` aggregation (pickup-time priority) for HTML + JSON polling (5 s client poll); accept/ready atomic `findOneAndUpdate` guarded by prior status |
-| H | Status transitions | `pending_payment → paid` (verify/webhook/mock) → `accepted` (vendor accept) → `ready_for_pickup` (vendor ready + student FCM) → `completed` (pickup) ; `paid → cancelled` (refund) ; `pending_payment → cancelled` (failure/timeout) |
+| G | Vendor order mgmt | `routes/vendor.js`: `getPendingOrders` aggregation (pickup-time priority) for HTML + JSON polling (5 s); accepted cards show persisted automation eligibility; Complete Order stays on ready cards; one always-visible global OTP/QR panel sits above the cards; polling JSON omits OTP |
+| H | Status transitions | `pending_payment → paid` (verify/webhook/mock) → `accepted` (vendor accept + setting/valid-pickup snapshot) → `ready_for_pickup` (manual or atomic 30 s sweep + student FCM) → `completed` (manual/OTP/QR); shop closure does not stop existing-order fulfilment |
 | I | Cancel/refund | `utils/order-cancel.js#cancelOrderPaid` (single-flight `refundStatus: none→pending` claim, no auto-retry) and `utils/order-adjust.js#adjustOrderPaid` (partial refund, `adjustedAt` claim) → gateway refunds in `routes/vendor.js` (`refundViaRazorpay`, `refundViaPhonePe`, partial variants) → `releaseSlot` + idempotent direct-stock restore |
 | J | Menu import/edit/availability | Admin: `routes/admin.js` `/vendors/:vendorId/menu/import` → `menu-import/upload.js` → `importer.js#stageImport` → `vision.js#extractMenu` (Gemini) → preview → `POST /menu/import/confirm` (`menuMutationLock`, `MenuItem.insertMany`); edits/toggles via `routes/vendor.js` + `routes/menu.js`; reset via `utils/menu-reset.js#resetVendorMenu`; shared UI `views/partials/menu-manager.ejs` |
 | K | Inventory | `utils/inventory.js`: `createOrderWithInventory` (pending only), `confirmOrderWithInventory` (atomic direct deduction), `restoreInventoryForOrder`, `releaseRemovedInventoryForOrder`, `completeOrderWithInventory` (pickup state only), `updateMenuItemInventory`, `validateInventoryUpdate`; quantity = `inventoryStock`; effective `available` never overrides `manualAvailable` |
@@ -133,7 +135,7 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 
 ## 9. Authentication & security architecture
 
-- **Session**: `express-session` with the default in-memory store, cookie `httpOnly`, `sameSite: "lax"`, `secure` in production, `trust proxy 1`. Startup **exits** if `NODE_ENV=production` without `SESSION_SECRET`.
+- **Session**: `express-session` with a MongoDB-backed `connect-mongo` store, seven-day rolling cookie, `httpOnly`, `sameSite: "lax"`, `secure` in production, `trust proxy 1`. Startup exits in production without `SESSION_SECRET`.
 - **Guards** (`middleware/auth.js`): `attachUser` (loads `req.user`, inactive/missing user clears session), `requireAuth`, `requireVendor`, `requireStudent`, `requireAdmin`, `requireVendorShop` (sets `req.vendorShopId`, `req.vendorShopIdStr`), `resolveAdminVendorShop` (admin acting on a vendor's shop). `requireDb` (`middleware/requireDb.js`) redirects when Mongo is down.
 - **Authorization is role-middleware based, not object-level**: ownership is enforced inline (e.g. `String(order.shop) !== req.vendorShopIdStr`, `order.customer !== session.userId`).
 - **CSRF**: `csrfOriginProtection` — Origin/Referer allowlist for POST/PUT/PATCH/DELETE, configured in `middleware/csrfConfig.js`; payment-gateway postbacks are exempt and authenticity-gated by their own hashes.
@@ -158,7 +160,7 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 
 ## 12. Real-time & notification architecture
 
-- **Socket.IO** (`socket/index.js`): `initSocket(server)`; event `vendor:join(shopId)` joins room `shop:<shopId>` and emits `pending-count`; `emitPendingCount(shopId)` broadcasts to that room; `countPendingOrders` = orders with `status: "paid"`. Student menu pages join `menu:<shopId>`, receive a reconnect snapshot and receive `menu:availability` after vendor inventory/manual availability changes and confirmed-order direct stock deductions/restores. Emit sites: `routes/orders.js` (4), `routes/vendor.js` (3), `routes/webhooks.js` (1), `utils/inventory.js` (dynamic broadcast).
+- **Socket.IO** (`socket/index.js`): `vendor:join(shopId)` joins `shop:<shopId>` for pending counts plus effective `shop-status`; students use `shop-availability:join(shopId)` in a separate public room, never the vendor count room. Student menu pages also join `menu:<shopId>` for item availability. A 30-second per-instance sweep publishes effective IST-hour boundary changes; reconnect/PWA resume receives a fresh snapshot. The derived status is never persisted and scheduled closures never mutate manual `Shop.isOpen`.
 - **Client** (`public/js/notification-manager.js`): connects, emits `vendor:join`, listens `pending-count` → updates tab title and rings `/audio/ringing_sound.mp3` while count > 0.
 - **FCM**: vendor tokens get "New Order" (tag per order id, targeted per vendor, never broadcast); student tokens get "Order Ready" (only after the atomic `accepted → ready_for_pickup` transition). Stale tokens are pruned after 3 consecutive permanent failures and 60 days unseen; 90-day TTL index.
 - **Service worker** handles background FCM messages (`showNotification`, `notificationclick` focus/navigate) and static-asset caching (navigation and `.css` network-first).
@@ -170,7 +172,8 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 | `utils/inventory.js` | `createOrderWithInventory`, `confirmOrderWithInventory`, `restoreInventoryForOrder`, `completeOrderWithInventory`, `releaseRemovedInventoryForOrder`, `updateMenuItemInventory`, `validateInventoryUpdate`, `decorateMenuItem`, `isMenuItemOrderable`, `serializeMenuItem`, `InventoryError` |
 | `utils/money.js` / `utils/order-math.js` / `utils/pricing.js` / `utils/discount.js` | `toPaise`/`fromPaise`, `computeParcelTotals`/`computeAdjustedTotals`/`normalizeKeepIndices`, `computeParcelCharge`, `getShopDiscount`/`computeDiscountPaise` |
 | `utils/pickup-slots.js` | `reservePickupSlot`, `releaseSlot`, `getSlotAvailability`, `generateSlotInstants`, `validatePickupSlotSettings` |
-| `utils/shop-hours.js` | `getShopAvailability`, `isShopAvailable`, `validateOperatingHours` |
+| `utils/shop-hours.js` / `utils/shop-availability.js` | `getShopAvailability`, `isShopAvailable`, `validateOperatingHours`; public status payload and changed-only availability synchronization |
+| `utils/order-readiness.js` | `markOrderReady`, due-order sweep, structured non-idle summary helpers; the existing atomic accepted→ready transition remains the claim |
 | `utils/menu-reset.js` | `resetVendorMenu`, `menuMutationLock`, `withMenuMutationLock`, `supportsMongoTransactions` |
 | `utils/order-cancel.js` / `utils/order-adjust.js` | `cancelOrderPaid`, `adjustOrderPaid` |
 | `utils/qr-pickup.js` / `utils/otp.js` / `utils/signature.js` | `createPickupQr`, `verifyPickupQr`, `generateOtp`, `signaturesMatch` |
@@ -180,20 +183,23 @@ Graph edges: `Order → User/Shop`, `MenuItem → Shop`, `Shop → User`, `Invoi
 
 ## 14. Testing
 
-- **Unit:** `npm test` → `node --test "tests/unit/**/*.test.js"` — 37 files covering direct inventory, money, discounts, order math/cancel/adjust, pickup slots, QR/OTP, signatures, webhook verification, payment verification, FCM dispatch/targeting, invoice pipeline, menu reset, shop hours, permissions, vendor analytics (440 tests in the latest run).
+- **Unit:** `npm test` → `node --test --test-concurrency=4 "tests/unit/**/*.test.js"` — 52 files.
+  Latest full run: 762/762; covers direct
+  inventory, money, discounts, order math/cancel/adjust, pickup slots, QR/OTP, order automation,
+  effective availability, invoices, menu reset, permissions, and analytics.
 - **E2E:** Playwright — `playwright.config.js` (`npm run test:e2e`) plus `playwright.billing.config.js`, `playwright.invoice-view.config.js`, `playwright.vendor-profile.config.js`; specs in `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/`.
 - `tests/global-setup.mjs` / `tests/global-teardown.mjs` manage the test Mongo instance; `tests/instrumentation/*` cover FCM/notification lifecycle.
 
 ## 15. Known technical constraints
 
-1. **No controller layer** — `routes/admin.js` (2325 lines), `routes/vendor.js` (1601), `routes/orders.js` (1335) mix validation, business logic and rendering. Extract to services before adding large features.
-2. **Single-process assumptions** — default in-memory session store; `utils/menu-reset.js` lock is an in-process `Map` (a multi-instance deployment needs a distributed lock).
+1. **No controller layer** — route modules mix validation, business logic and rendering; extract to services before adding large features.
+2. `utils/menu-reset.js` uses an in-process `Map`. Availability change tracking is process-local, but every app instance performs a read-only sweep and emits to its local clients; fresh snapshots handle reconnect. Order readiness remains multi-process safe through its persisted schedule and atomic transition.
 3. **Inventory depends on deployment topology** — transactions only on replica sets (`supportsMongoTransactions`), otherwise atomic conditional updates + compensation.
-4. **Socket.IO has no authentication** — any client can join `shop:<id>` or `menu:<id>`; student menu availability is realtime through Socket.IO, while FCM remains limited to order-ready pushes.
+4. **Socket.IO has no authentication** — public shop availability and menu data are public; students must not join `shop:<id>` because that room also carries vendor pending counts. The separate public availability room contains only status fields.
 5. **Local-disk invoice PDFs** — `BILLING_STORAGE_DIR` must be persistent and shared; `server.js` only warns when unset.
 6. **Gateway coverage is uneven** — `paymentGateway` enum lists `paytm`/`bharatpe`, but only Razorpay/Easebuzz/PhonePe are implemented, and only Razorpay/PhonePe support refunds.
 7. **Mock checkout** is restricted to the `testing` shop slug.
-8. **Temporary debug logging** in `routes/orders.js` prints Razorpay key id and partial secret fragments — remove before production.
+8. **No durable FCM outbox** — a crash after the atomic ready transition but before FCM dispatch can lose the push; the order state remains correct.
 9. **No rate limiting** by explicit product policy (comment in `server.js`) — do not reintroduce silently.
 10. **Historic documents are archived, not current** — `.AI/Reports/Archive/` preserves the pre-2026-11-03 `docs/`, `md/` and report material; some of it predates `inventory*`, `pickupSlots`, `discount`, `parcelCharge` and the billing module. Treat it as evidence only, never as current state.
 11. **Generated artifacts are gitignored** — `public/sw.js`, `public/version.json`, `storage/`, `graphify-out/`. `npm test` covers unit tests only.

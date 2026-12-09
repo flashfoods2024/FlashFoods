@@ -1,14 +1,14 @@
 # Testing
 
-> Verified 2026-12-04 (`00dd9d3` plus the uncommitted order-fulfilment change). Commands
-> below are the literal `package.json` scripts.
+> Verified 2026-12-08 (`e681f46` plus master reliability work). Commands
+> below are the literal `package.json` scripts unless explicitly marked serialized.
 > Never claim a suite passed without running it.
 
 ## 1. Frameworks
 
 | Layer | Tool | Location |
 |---|---|---|
-| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (51 files, 730 tests in the latest run: 730 pass, 0 fail; browser checks run inside these files on Chromium) |
+| Unit / integration | `node --test` + `mongodb-memory-server-core` | `tests/unit/**/*.test.js` (52 files, 762 tests: latest `npm test` 762 pass, 0 fail; browser checks run inside these files on Chromium) |
 | Browser E2E | Playwright | `tests/e2e/`, `tests/mobile/`, `tests/instrumentation/` |
 | Isolated HTTP harnesses | Node scripts, in-memory Mongo | `scripts/qa-*.mjs` |
 | Diagnostics | read-only Node scripts | `scripts/diagnose-*.mjs` |
@@ -16,7 +16,8 @@
 ## 2. Commands
 
 ```bash
-npm test                      # node --test "tests/unit/**/*.test.js"
+npm test                      # node --test --test-concurrency=4 "tests/unit/**/*.test.js"
+node --test --test-concurrency=1 "tests/unit/**/*.test.js" # serialize on resource-constrained hosts
 npm run test:e2e              # default Playwright config — DESTRUCTIVE, see §6
 npm run test:e2e:vendor-profile
 npm run test:e2e:billing
@@ -72,7 +73,9 @@ its own fixtures. New E2E work must follow it.
 | Admin menu import | Import Ready unchanged; Import All includes flagged/unpriced rows, unpriced rows stay unorderable, missing food type stays unclassified, duplicates import separately, same-session resubmit and retry cannot duplicate, non-admin and cross-shop denial, Playwright confirm/cancel (`menu-import-all.test.js`) |
 | Payments/webhooks | signature + amount verification, idempotency |
 | Pickup (QR/OTP) | success, replay 409, wrong shop/vendor/order |
-| Order automation + manual completion | setting default OFF and persistence, exact-true validation, acceptance snapshot, due/overdue/missing pickup dates, early manual ready, one atomic transition and one notification under repeated/concurrent sweeps including two fresh processes, durable restart catch-up, batch bound and failure recovery (`order-automation.test.js`); manual completion success JSON/HTML, every illegal status, replay, cross-shop/anonymous denial, manual↔QR/OTP races, unchanged stock and invoice issuance (`vendor-manual-complete.test.js`, `billing-access.test.js`) |
+| Order automation + manual completion | setting default OFF and persistence, dirty/saved state, exact-true validation, acceptance snapshot (setting + valid pickup Date), per-order eligibility, due/overdue dates, early manual ready, one atomic transition and one notification under repeated/concurrent sweeps including two processes, restart catch-up, batch/failure handling, structured log records (`order-automation.test.js`); manual completion success JSON/HTML, every illegal status, replay, cross-shop/anonymous denial, manual↔QR/OTP races, unchanged stock and invoice issuance (`vendor-manual-complete.test.js`, `billing-access.test.js`) |
+| Shop availability synchronization | effective availability = active + manual preference + existing IST-hours helper; open-inclusive/close-exclusive, overnight, invalid/legacy behavior, no mutation of `Shop.isOpen`, changed-only callbacks, callback retry, stale observation protection, two independent processes and real server boot/30s/restart, vendor/admin writes, separate public Socket.IO room, versioned snapshots/tombstones, shop listing/menu refresh + item deletion/reset/shop deletion (including reconnect), PWA pageshow, order initiation guards, existing-order fulfilment after close (`shop-availability.test.js`, `shop-hours.test.js`, `shop-status-toggle.test.js`, `order-automation.test.js`) |
+| Vendor pickup UI | Complete Order primary at all supported widths; one always-visible global OTP/QR panel above cards; desktop side-by-side/mobile adaptive actions; no OTP in polling JSON or client matching; poll preserves global OTP value/focus and defers during verification; camera close/reopen/track cleanup + Complete Order browser flows; no-JS OTP/manual forms; details-page parity and zero console/page errors (`shop-hours.test.js`, `f07-pickup.test.js`, `f07-qr-guard.test.js`) |
 | Invoices | render, numbering, immutability, fallback, GST-inclusive breakdown (₹790, ₹355, 1–500 paise reconciliation, rendered PDF text), student read-only access, vendor generation, cross-shop/non-completed denial, concurrency, pickup auto-issuance (`billing-access.test.js`) |
 | Auth/authorization | role blocks + cross-owner access |
 | Session persistence | login issues a seven-day cookie; session survives a SIGKILLed Node.js process and a second instance; activity rolls cookie + store expiry forward; expired session redirects to login; logout deletes the document; `saveUninitialized: false` holds (`session-persistence.test.js`, worker `tests/fixtures/session-persistence-worker.mjs`) |
@@ -110,6 +113,9 @@ its own fixtures. New E2E work must follow it.
 | 2026-11-16 | GST-inclusive invoices: `npm test` 671/671; focused invoice/billing set 100/100; invoice-view E2E 4/4. Billing-template E2E still stops at its pre-existing editor step 458. |
 | 2026-12-02 | Persistent sessions: `npm test` 679/679 (`session-persistence` 8/8); production-shaped boot against in-memory Mongo created the `expires_1` TTL index and served `/`. Stabilized: unread fetch bodies held sockets open (~3s `server.close`), and shutdown raced connect-mongo index creation (`MongoClientClosedError`); fixed with `Connection: close`, `closeAllConnections()` and awaited store readiness. Restart test now SIGKILLs process A and authenticates its cookie in process B. Three consecutive full runs 679/679. |
 | 2026-12-04 | Order fulfilment: `npm test` **730/730** (`order-automation` 19/19 incl. SIGKILL restart catch-up and a two-fresh-process winner race; `vendor-manual-complete` 19/19; `billing-access` 13/13 with real manual invoice issuance/reuse; `discount` updated for the third settings card; `f07-pickup` updated for the primary Complete Order action while retaining OTP/QR assertions). Isolated Chromium checks 71/71 across 320/375/390/768/1280/1440: no overflow, primary/secondary action styles, default-OFF toggle, completion handover and persisted setting. No live FCM, payment or production database was touched. |
+| 2026-12-08 | Master reliability: `npm test` **752/752** (runner concurrency capped at 4). Added eligibility-without-pickup, closed-shop acceptance/auto-ready, structured sweep logs, shop availability process/IST boundary + real server boot/30 s/restart tests, settings dirty-state browser test, Complete Order/OTP/QR responsive polling checks, versioned public status socket + PWA resume, menu item deletion/admin reset/shop deletion sync, all order initiation guards, and no-JS OTP/manual completion. `npm run build` passed. An earlier uncapped parallel run exceeded this host's MongoMemoryServer/Chromium startup capacity; capping concurrency to 4 stabilized the full suite. No production DB, payment, deployment or environment setting was changed. |
+| 2026-12-08 | Pickup UI recovery: focused F07/QR guard **36/36**, related pickup/inventory/billing/automation/availability set **190/190**, full `npm test` **760/760** on clean rerun. Chromium covers 320/375/390/768/1280/1440, global panel ordering and visible OTP, responsive actions, polling during typing and verification, QR close/reopen/track cleanup, OTP/manual no-JS fallback, and zero console/page errors. The first full run had three unrelated browser timeouts; those files passed **52/52** sequentially before the clean full rerun. Screenshots: `QA/Pickup-Verification-Recovery/`. |
+| 2026-12-09 | Toggle effective-state sync + midnight override expiry: vendor toggle paint and `aria-pressed` follow effective availability only (manual preference kept for toggle intent); `Shop.manualOverrideAt` stamps each toggle and the availability calculation ignores overrides from a previous IST day. Focused shop suites **62/62**, full `npm test` **762/762** (adds midnight-expiry, override-stamp and `aria-pressed` Chromium assertions at 320/375/390/768/1280). |
 
 ### Payment reliability suite (`tests/unit/payment-reliability.test.js`)
 

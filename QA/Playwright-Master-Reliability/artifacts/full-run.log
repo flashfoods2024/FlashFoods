@@ -1,0 +1,67 @@
+(node:169189) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[2m[WebServer] [22m[qa-master] fixture at QA/Playwright-Master-Reliability/artifacts/fixture.json
+[2m[WebServer] [22m[qa-master] starting app on http://127.0.0.1:3135
+[2m[WebServer] [22m[firebase-admin] FIREBASE_SERVICE_ACCOUNT_KEY not set — FCM disabled
+[2m[WebServer] [22mGEMINI_API_KEY: MISSING
+[2m[WebServer] [22mRESEND_API_KEY: MISSING
+[2m[WebServer] [22mMongoDB URI source: MONGODB_URI
+[2m[WebServer] [22mMongoDB connected: 127.0.0.1 - test
+[2m[WebServer] [22mServer running on http://localhost:3135
+[2m[WebServer] [22m[shop] availability sync: {"at":"2026-12-08T10:44:06.344Z","pid":169208,"durationMs":38,"scanned":8,"emitted":8,"failed":0}
+[2m[WebServer] [22m[FCM] order-ready dispatch skipped — Firebase not configured
+[2m[WebServer] [22m[orders] automatic ready sweep: {"at":"2026-12-08T10:44:06.385Z","pid":169208,"durationMs":39,"ok":true,"scanned":1,"ready":1,"conflicts":0,"failed":0}
+[2m[WebServer] [22m[Inventory] daily reset sweep: {"shopsChecked":1,"resetsRun":1,"skipped":0,"failed":[]}
+
+Running 17 tests using 1 worker
+
+(node:169317) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[2m[WebServer] [22m(node:169208) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+[2m[WebServer] [22m(Use `node --trace-deprecation ...` to show where the warning was created)
+  ✓   1 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:114:1 › A1 automation setting shows persisted / unsaved / saved / reloaded state (3.4s)
+  ✓   2 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:166:1 › A2 eligibility badge reflects the saved snapshot, not the shop setting (2.2s)
+[2m[WebServer] [22m[FCM] order-ready dispatch skipped — Firebase not configured
+[2m[WebServer] [22m[orders] automatic ready sweep: {"at":"2026-12-08T10:44:36.349Z","pid":169208,"durationMs":3,"ok":true,"scanned":1,"ready":1,"conflicts":0,"failed":0}
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+  ✓   3 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:218:1 › A3 enabled automation marks a due order ready once and completes (55.8s)
+  ✓   4 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:303:1 › B1 pending cards keep Complete Order primary and verification collapsed (1.8s)
+[2m[WebServer] [22mCompleting order via OTP: {
+[2m[WebServer] [22m  orderId: [32m'6b17df75d36aad19d931c269'[39m,
+[2m[WebServer] [22m  statusBefore: [32m'ready_for_pickup'[39m,
+[2m[WebServer] [22m  collectedAtBefore: [1mnull[22m
+[2m[WebServer] [22m}
+[2m[WebServer] [22mOrder completed via OTP: {
+[2m[WebServer] [22m  orderId: [32m'6b17df75d36aad19d931c269'[39m,
+[2m[WebServer] [22m  statusAfter: [32m'completed'[39m,
+[2m[WebServer] [22m  collectedAtAfter: [35m2026-12-08T10:45:13.445Z[39m
+[2m[WebServer] [22m}
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+  ✓   5 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:338:1 › B2 OTP verification is server-authoritative, shop-scoped and replayed safely (2.6s)
+[2m[WebServer] [22m[QR] verify format: v1 { ok: [33mfalse[39m, reason: [32m'wrong_shop'[39m }
+[2m[WebServer] [22m[QR] verify format: v1 { ok: [33mtrue[39m, reason: [90mundefined[39m }
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+[2m[WebServer] [22m[QR] verify format: v1 { ok: [33mfalse[39m, reason: [32m'malformed'[39m }
+[2m[WebServer] [22m[QR] rejected pickup QR: { reason: [32m'malformed'[39m, shop: [32m'6b17df75d36aad19d931c211'[39m }
+[2m[WebServer] [22m[QR] verify format: v1 { ok: [33mtrue[39m, reason: [90mundefined[39m }
+  ✓   6 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:389:1 › B3 QR scanner is collapsed, handles denial and verifies through a mocked camera (3.5s)
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+  ✓   7 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:485:1 › B4 manual Complete Order closes once and leaves inventory untouched (1.0s)
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+  ✓   8 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:515:1 › B5 details page completes on mobile and without JavaScript (1.9s)
+  ✓   9 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:553:1 › B6 polling preserves open verification, typed OTP, focus and scanner (7.8s)
+  ✓  10 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:625:1 › V1 six viewports have no horizontal overflow on key screens (12.8s)
+  ✓  11 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:678:1 › C1 vendor status shows effective availability for every shop state (4.6s)
+[2m[WebServer] [22m[shop] availability sync: {"at":"2026-12-08T10:46:06.345Z","pid":169208,"durationMs":3,"scanned":8,"emitted":1,"failed":0}
+[2m[WebServer] [22m[shop] availability sync: {"at":"2026-12-08T10:47:06.346Z","pid":169208,"durationMs":1,"scanned":8,"emitted":1,"failed":0}
+  ✓  12 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:708:1 › C2 scheduled closing updates vendor and student pages and keeps isOpen (1.4m)
+  ✓  13 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:757:1 › C3 manual toggle changes the stored preference without bypassing hours (2.8s)
+[2m[WebServer] [22m[billing] invoice not issued: no_active_template
+  ✓  14 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:794:1 › C4 closed shops block new orders but do not stop existing fulfilment (3.9s)
+  ✓  15 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:853:1 › C5 vendor changes reach students, public rooms leak no vendor data, reconnect resyncs (4.4s)
+[2m[WebServer] [22m[admin] menu reset admin=6b17df75d36aad19d931c24d vendor=6b17df75d36aad19d931c20e shop=6b17df75d36aad19d931c211 removed=2 stagedImports=0
+  ✓  16 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:935:1 › C6 menu deletion, reset and shop deletion update open student menus (4.1s)
+  ✓  17 [chromium] › QA/Playwright-Master-Reliability/master-reliability.spec.js:1006:1 › R1 regression evidence: scheduler/notifications, invoice path, roles, lifecycle (1.1s)
+
+  17 passed (3.3m)

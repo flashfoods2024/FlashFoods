@@ -38,6 +38,31 @@ export function istMinutesOfDay(now = new Date()) {
   return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }
 
+// IST calendar day ("YYYY-MM-DD") for an instant. The manual open/close
+// override expires when this day differs from the toggle day.
+export function istDateString(now = new Date()) {
+  const shifted = new Date(now.getTime() + IST_OFFSET_MINUTES * 60 * 1000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+// True when a stored manual preference was set on a previous IST day and must
+// be ignored so the schedule takes over at midnight. Documents without a
+// timestamp keep the historical always-persist behaviour.
+export function isManualOverrideExpired(shop, now = new Date()) {
+  if (!shop || shop.manualOverrideAt == null) return false;
+  const stamped = new Date(shop.manualOverrideAt);
+  if (Number.isNaN(stamped.getTime())) return false;
+  return istDateString(stamped) !== istDateString(now);
+}
+
+// Effective manual state after midnight expiry. An expired override (or a
+// stored `true`) means "no manual block" so operating hours govern.
+export function effectiveManualOpen(shop, now = new Date()) {
+  if (!shop) return false;
+  if (shop.isOpen === false && !isManualOverrideExpired(shop, now)) return false;
+  return true;
+}
+
 // Validate an opening/closing pair coming from a form.
 //
 // Both blank => hours intentionally not configured (allowed).
@@ -98,12 +123,12 @@ export function isWithinOperatingHours(shop, now = new Date()) {
   return minutes >= open || minutes < close;
 }
 
-// Effective student-facing availability: active AND manually open AND within
-// configured hours.
+// Effective student-facing availability: active AND (manual open, unless the
+// manual override expired at midnight IST) AND within configured hours.
 export function isShopAvailable(shop, now = new Date()) {
   if (!shop) return false;
   if (shop.isActive === false) return false;
-  if (shop.isOpen === false) return false;
+  if (!effectiveManualOpen(shop, now)) return false;
   return isWithinOperatingHours(shop, now);
 }
 
@@ -126,10 +151,11 @@ export function getShopAvailability(shop, now = new Date()) {
   const closingTime = configured ? normalizeTime(shop.closingTime) : null;
   const withinHours = isWithinOperatingHours(shop, now);
   const available = isShopAvailable(shop, now);
+  const manualClosed = !effectiveManualOpen(shop, now);
 
   let label;
   if (!shop || shop.isActive === false) label = "Unavailable";
-  else if (shop.isOpen === false) label = "Closed";
+  else if (manualClosed) label = "Closed";
   else if (!withinHours) label = "Closed";
   else label = "Open";
 

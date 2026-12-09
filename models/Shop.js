@@ -54,6 +54,14 @@ const shopSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // IST calendar day of the last manual open/close toggle. A manual value
+    // stamped on a previous IST day is ignored by the availability calculation
+    // so the scheduled operating hours take over at midnight. Null/legacy
+    // documents keep the historical always-persist behaviour.
+    manualOverrideAt: {
+      type: Date,
+      default: null,
+    },
     // Operating hours as 24-hour "HH:MM" strings in IST. Empty string means
     // "no hours configured" and availability falls back to the isOpen flag.
     openingTime: {

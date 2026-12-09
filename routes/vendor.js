@@ -20,6 +20,7 @@ import { formatPickupTime, getPickupUrgency } from "../utils/time.js";
 import {
   emitPendingCount,
   emitMenuAvailability,
+  emitMenuItemDeleted,
   emitShopStatus,
   shopStatusPayload,
 } from "../socket/index.js";
@@ -31,6 +32,7 @@ import {
   getShopAvailability,
   validateOperatingHours,
 } from "../utils/shop-hours.js";
+import { recordShopAvailability } from "../utils/shop-availability.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
@@ -273,8 +275,11 @@ vendorRouter.post(
 
       if (shop.isOpen !== nextIsOpen) {
         shop.isOpen = nextIsOpen;
+        // Stamp the IST day of this manual override; the availability
+        // calculation ignores it once the IST calendar day changes.
+        shop.manualOverrideAt = new Date();
         await shop.save();
-        emitShopStatus(shop);
+        if (recordShopAvailability(shop)) emitShopStatus(shop);
       }
 
       if (wantsJson) {
@@ -330,6 +335,7 @@ vendorRouter.post(
       shop.openingTime = result.openingTime;
       shop.closingTime = result.closingTime;
       await shop.save();
+      if (recordShopAvailability(shop)) emitShopStatus(shop);
 
       req.flash(
         "success",
@@ -644,6 +650,7 @@ vendorRouter.delete(
       return res.status(404).json({ error: "Menu item not found." });
     }
 
+    emitMenuItemDeleted(req.vendorShopId, id);
     return res.json({ success: true, message: "Menu item deleted." });
   },
 );
@@ -740,7 +747,9 @@ vendorRouter.get(
   async (req, res) => {
     const [orders, shop] = await Promise.all([
       getPendingOrders(req.vendorShopId),
-      Shop.findById(req.vendorShopId).select("isOpen isActive").lean(),
+      Shop.findById(req.vendorShopId)
+        .select("isOpen isActive openingTime closingTime")
+        .lean(),
     ]);
     if (!shop) {
       req.flash("error", "Shop not found.");
@@ -750,6 +759,7 @@ vendorRouter.get(
       pageTitle: "Pending Orders",
       orders,
       shop,
+      availability: getShopAvailability(shop),
     });
   },
 );
@@ -774,9 +784,9 @@ vendorRouter.get(
         customerPhone: order.customerPhone || null,
         orderType: order.orderType || "dinein",
         status: order.status,
+        autoReadyAtPickupTime: order.orderAutomation?.autoReadyAtPickupTime === true,
         total: Number(order.total),
         parcelCharge: Number(order.parcelCharge) || 0,
-        pickupOtp: order.status === "ready_for_pickup" ? order.pickupOtp : null,
         pickupTime: order.pickupTime ? order.pickupTime.toISOString() : null,
         pickupReminderSent: !!order.pickupReminderSent,
         pickupUrgency: getPickupUrgency(order.pickupTime),
@@ -876,8 +886,17 @@ vendorRouter.post(
       return res.redirect("/vendor/orders/pending");
     }
 
-    const shop = await Shop.findById(req.vendorShopId).select("orderAutomation").lean();
-    const autoReadyAtPickupTime = shop?.orderAutomation?.autoReadyAtPickupTime === true;
+    const [shop, paidOrder] = await Promise.all([
+      Shop.findById(req.vendorShopId).select("orderAutomation").lean(),
+      Order.findOne({ _id: id, shop: req.vendorShopId, status: "paid" })
+        .select("pickupTime")
+        .lean(),
+    ]);
+    const hasPickupTime =
+      paidOrder?.pickupTime instanceof Date &&
+      !Number.isNaN(paidOrder.pickupTime.getTime());
+    const autoReadyAtPickupTime =
+      shop?.orderAutomation?.autoReadyAtPickupTime === true && hasPickupTime;
 
     // Snapshot with acceptance so later shop-setting changes never rewrite it.
     const updated = await Order.findOneAndUpdate(
@@ -902,7 +921,6 @@ vendorRouter.post(
 
     emitPendingCount(updated.shop);
 
-    const hasPickupTime = updated.pickupTime instanceof Date && !Number.isNaN(updated.pickupTime.getTime());
     req.flash(
       "success",
       autoReadyAtPickupTime && hasPickupTime

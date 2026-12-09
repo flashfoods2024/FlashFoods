@@ -7,11 +7,11 @@
   <span><%= shop.name %></span>
 </div>
 
-<section class="hero hero--compact">
+<section class="hero hero--compact" data-shop-availability data-shop-id="<%= shop._id %>" data-shop-available="<%= availability.available %>">
   <h1 class="portal-ink"><%= shop.name %></h1>
   <% var availability = locals.availability || { available: shop.isOpen && shop.isActive !== false, label: shop.isOpen && shop.isActive !== false ? "Open" : "Closed", configured: false, hoursLabel: "Hours not set" }; %>
   <p>
-    <span class="tag <%= availability.available ? "tag--ok" : "tag--warn" %> portal-pill<%= availability.available ? " portal-pill--ok" : "" %>">
+    <span data-shop-availability-label class="tag <%= availability.available ? "tag--ok" : "tag--warn" %> portal-pill<%= availability.available ? " portal-pill--ok" : "" %>">
       <%= availability.label %>
     </span>
     <% if (availability.configured) { %>
@@ -112,6 +112,27 @@
     else cell.appendChild(addToCartForm(update.id));
   }
 
+  var shopAvailabilityRoot = document.querySelector("[data-shop-availability]");
+  if (shopAvailabilityRoot) {
+    shopAvailabilityRoot.addEventListener("shopavailabilitychange", function (event) {
+      var status = event.detail;
+      if (!status || typeof status.available !== "boolean") return;
+      orderingOpen = status.available;
+      document.querySelectorAll("tr[data-item-id]").forEach(function (row) {
+        var cell = row.querySelector("[data-availability-action]");
+        if (!cell) return;
+        var badge = row.querySelector("[data-availability-badge]");
+        var itemAvailable = row.getAttribute("data-available") === "true";
+        var badgeText = badge ? badge.textContent.trim() : "";
+        cell.textContent = "";
+        if (!orderingOpen) cell.appendChild(ghost("Closed"));
+        else if (badgeText === "Out of Stock") cell.appendChild(ghost("Out of Stock"));
+        else if (!itemAvailable) cell.appendChild(ghost("Unavailable"));
+        else cell.appendChild(addToCartForm(row.getAttribute("data-item-id")));
+      });
+    });
+  }
+
   var socket = io();
   window.__menuSocket = socket;
   socket.on("connect", function () {
@@ -125,10 +146,37 @@
       window.__menuTable.sortByAvailability();
     }
   });
+  socket.on("menu:snapshot", function (snapshot) {
+    var currentIds = new Set((snapshot || []).map(function (item) { return item.id; }));
+    document.querySelectorAll("tr[data-item-id]").forEach(function (row) {
+      if (!currentIds.has(row.getAttribute("data-item-id"))) row.remove();
+    });
+    if (window.__menuTable && window.__menuTable.applyFilters) {
+      window.__menuTable.applyFilters();
+    }
+    if (window.__menuTable && window.__menuTable.sortByAvailability) {
+      window.__menuTable.sortByAvailability();
+    }
+  });
+  socket.on("menu:item-deleted", function (item) {
+    if (!item || !item.id) return;
+    var row = document.querySelector('tr[data-item-id="' + item.id + '"]');
+    if (row) row.remove();
+    if (window.__menuTable && window.__menuTable.applyFilters) {
+      window.__menuTable.applyFilters();
+    }
+  });
+  socket.on("menu:reset", function () {
+    document.querySelectorAll("tr[data-item-id]").forEach(function (row) { row.remove(); });
+    if (window.__menuTable && window.__menuTable.applyFilters) {
+      window.__menuTable.applyFilters();
+    }
+  });
 })();
 </script>
 <% } %>
 
+<script src="/js/shop-availability.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <%- include("../partials/student-bottomnav") %>
 </div>
 

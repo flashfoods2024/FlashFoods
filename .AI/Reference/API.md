@@ -1,7 +1,7 @@
 # Reference — HTTP API
 
-> Verified 2026-12-04 against `server.js` and `routes/*.js` (`00dd9d3` plus the uncommitted
-> order-fulfilment change). Mounts and guard chains matter: a route listed here without its
+> Verified 2026-12-08 against `server.js` and `routes/*.js` (`e681f46` plus the master
+> reliability work). Mounts and guard chains matter: a route listed here without its
 > guard is not a statement that it is public.
 
 ## 1. Conventions
@@ -97,13 +97,18 @@ Inventory (`routes/vendor-inventory.js`): `GET /vendor/inventory`,
 itemsUnchanged, businessDate }` or redirect), `POST /vendor/inventory/reset-time`
 (`{ resetTime: "HH:MM" }`).
 
-Shop settings: `POST /vendor/shop/toggle`, `/hours`, `/pickup-slots`, `/discount`.
+Shop settings: `POST /vendor/shop/toggle`, `/hours`, `/pickup-slots`, `/discount`,
+`/order-automation` (exact `"true"` or absent for OFF).
 
 Orders: `GET /vendor/orders/pending` (+ `.json` for 5 s polling),
 `POST /vendor/orders/:id/{accept,ready,cancel,adjust,toggle-parcel,mark-reminder-sent}`,
 `POST /vendor/orders/:id/complete` (manual handover; JSON for the card script, HTML fallback),
 `GET /vendor/{order-details,completed,adjust}`, `POST /vendor/verify` (OTP),
 `POST /vendor/verify-qr` (QR). Verification UI is on `GET /vendor/orders/pending`.
+
+`GET /vendor/orders/pending.json` includes the persisted
+`autoReadyAtPickupTime` order snapshot for accepted-card eligibility. It does not expose
+`pickupOtp`; OTP verification stays server-side through `POST /vendor/verify`.
 
 Settings: `POST /vendor/shop/{toggle,hours,pickup-slots,discount,order-automation}`,
 `POST /vendor/menu/parcel-charge`. `order-automation` accepts only the exact string `"true"`
@@ -143,6 +148,19 @@ signature verified with the shop secret (503 if missing), idempotent on `webhook
 
 `GET /sw.js`, `GET /firebase-messaging-sw.js`, `GET /version.json` — served by `server.js`
 with injected config and `no-cache` headers.
+
+## 11. Socket.IO shop status
+
+- Vendor clients emit `vendor:join(shopId)` and receive `shop-status` with the manual
+  `isOpen` preference plus effective `available`, label, reason and hours fields; this room
+  also carries the vendor-only pending count.
+- Student shop listing/menu clients emit `shop-availability:join(shopId)` and receive the
+  same public status fields in `shop-availability`. This separate room never includes
+  `pending-count`. Payload includes `updatedAt` and `evaluatedAt` so clients discard older
+  snapshots that arrive after a newer write; shop deletion sends a `deleted` tombstone.
+- The server publishes changed effective status after vendor/admin settings writes and from
+  the per-instance 30-second availability sweep. Both joins return a current snapshot.
+- `menu:item-deleted` is broadcast to a shop's student menu room with the deleted public item id.
 
 ## 11. Adding an endpoint
 

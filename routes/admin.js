@@ -27,7 +27,13 @@ import { computeParcelTotals } from "../utils/order-math.js";
 import { validateOperatingHours } from "../utils/shop-hours.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
-import { emitMenuAvailability } from "../socket/index.js";
+import {
+  emitMenuAvailability,
+  emitMenuItemDeleted,
+  emitMenuReset,
+  emitShopStatus,
+} from "../socket/index.js";
+import { recordShopAvailability } from "../utils/shop-availability.js";
 import { menuMutationLock, resetVendorMenu, withMenuMutationLock } from "../utils/menu-reset.js";
 import {
   applyEffectiveAvailability,
@@ -512,6 +518,7 @@ adminRouter.post(
         discount: discount.settings,
         isActive: true,
       });
+      if (recordShopAvailability(shop)) emitShopStatus(shop);
 
       if (assignedVendorId) {
         await syncVendorShopLink({
@@ -705,6 +712,7 @@ adminRouter.post(
         shop.vendor = null;
         await shop.save();
       }
+      if (recordShopAvailability(shop)) emitShopStatus(shop);
 
       req.flash("success", "Shop updated.");
       return res.redirect("/admin/shops");
@@ -735,6 +743,7 @@ adminRouter.post("/shops/:id/toggle", async (req, res) => {
     shop.isOpen = false;
   }
   await shop.save();
+  if (recordShopAvailability(shop)) emitShopStatus(shop);
 
   req.flash("success", shop.isActive ? "Shop enabled." : "Shop disabled.");
   return res.redirect("/admin/shops");
@@ -764,6 +773,14 @@ adminRouter.post("/shops/:id/delete", async (req, res) => {
 
     await MenuItem.deleteMany({ shop: shop._id });
     await Shop.deleteOne({ _id: shop._id });
+    emitMenuReset(shop._id);
+    emitShopStatus({
+      _id: shop._id,
+      isOpen: false,
+      isActive: false,
+      updatedAt: new Date(),
+      deleted: true,
+    });
     return true;
   });
 
@@ -1471,6 +1488,7 @@ adminRouter.post(
         });
       }
 
+      if (result.deletedMenuItems) emitMenuReset(req.vendorShopId);
       if (result.importCleanupErrors.length) {
         console.warn(
           `[admin] menu reset temporary-file cleanup incomplete shop=${req.vendorShopIdStr} codes=${result.importCleanupErrors.join(",")}`,
@@ -1671,6 +1689,7 @@ adminRouter.delete(
       return res.status(404).json({ error: "Menu item not found." });
     }
 
+    emitMenuItemDeleted(req.vendorShopId, id);
     return res.json({ success: true, message: "Menu item deleted." });
   },
 );
@@ -1718,7 +1737,9 @@ adminRouter.post(
         return res.redirect(`/admin/vendors/${req.params.vendorId}/menu`);
       }
       shop.isOpen = !shop.isOpen;
+      shop.manualOverrideAt = new Date();
       await shop.save();
+      if (recordShopAvailability(shop)) emitShopStatus(shop);
       req.flash(
         "success",
         shop.isOpen ? "Shop opened successfully." : "Shop closed successfully.",

@@ -7,6 +7,10 @@ package-lock.json
 # Temporary task workspace (never indexed):
 Build/
 
+# Generated QA evidence (not current architecture):
+QA/Order-Fulfilment-Diagnosis/
+QA/Pickup-Verification-Recovery/
+
 # Archived historical documents (evidence, not current architecture):
 .AI/Reports/Archive/
 

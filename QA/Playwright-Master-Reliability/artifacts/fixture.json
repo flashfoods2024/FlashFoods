@@ -1,0 +1,63 @@
+{
+  "port": 3135,
+  "baseUrl": "http://127.0.0.1:3135",
+  "mongoUri": "mongodb://127.0.0.1:36983/",
+  "password": "QaPass123!",
+  "emails": {
+    "vendorA": "qa.master.vendor-a@flashfoods.test",
+    "vendorB": "qa.master.vendor-b@flashfoods.test",
+    "vendorD": "qa.master.vendor-d@flashfoods.test",
+    "vendorE": "qa.master.vendor-e@flashfoods.test",
+    "vendorF": "qa.master.vendor-f@flashfoods.test",
+    "vendorS": "qa.master.vendor-s@flashfoods.test",
+    "vendorH": "qa.master.vendor-h@flashfoods.test",
+    "vendorL": "qa.master.vendor-l@flashfoods.test",
+    "admin": "qa.master.admin@flashfoods.test",
+    "student": "qa.master.student@flashfoods.test",
+    "otherStudent": "qa.master.student-2@flashfoods.test"
+  },
+  "ids": {
+    "vendorA": "6b1969cd7f318bb38b8a510b",
+    "shopA": "6b1969cd7f318bb38b8a5116",
+    "shopB": "6b1969cd7f318bb38b8a511e",
+    "shopD": "6b1969cd7f318bb38b8a5125",
+    "shopE": "6b1969cd7f318bb38b8a512c",
+    "shopF": "6b1969cd7f318bb38b8a5133",
+    "shopS": "6b1969cd7f318bb38b8a513a",
+    "shopH": "6b1969cd7f318bb38b8a5141",
+    "legacyShop": "6b1969cd7f318bb38b8a5145",
+    "burger": "6b1969cd7f318bb38b8a5150",
+    "coffee": "6b1969cd7f318bb38b8a5152",
+    "closedItem": "6b1969cd7f318bb38b8a5154",
+    "deleteItem": "6b1969cd7f318bb38b8a5156",
+    "deleteItemKeep": "6b1969cd7f318bb38b8a5158",
+    "noHoursItem": "6b1969cd7f318bb38b8a515a",
+    "eligibleDue": "6b1969cd7f318bb38b8a515c",
+    "ineligibleSnapshot": "6b1969cd7f318bb38b8a515e",
+    "futurePickup": "6b1969cd7f318bb38b8a5160",
+    "paidAuto": "6b1969cd7f318bb38b8a5162",
+    "paidNoPickup": "6b1969cd7f318bb38b8a5164",
+    "readyOtp": "6b1969cd7f318bb38b8a5166",
+    "readyQr": "6b1969cd7f318bb38b8a5168",
+    "readyCamera": "6b1969cd7f318bb38b8a516a",
+    "readyDetails": "6b1969cd7f318bb38b8a516c",
+    "readyManual": "6b1969cd7f318bb38b8a516e",
+    "readyNoJs": "6b1969cd7f318bb38b8a5170",
+    "readyPoll": "6b1969cd7f318bb38b8a5172",
+    "readyClosedShop": "6b1969cd7f318bb38b8a5174"
+  },
+  "slugs": {
+    "shopA": "qa-master",
+    "shopB": "qa-hours",
+    "shopD": "qa-nohours",
+    "shopE": "qa-inactive",
+    "shopH": "qa-delete",
+    "legacyShop": "qa-legacy"
+  },
+  "qr": {
+    "camera": "v1.6b1969cd7f318bb38b8a516a.6b1969cd7f318bb38b8a5116.Ql8TyC3MkN8rIV_hEFqunOLyR3P1hEn9",
+    "qr": "v1.6b1969cd7f318bb38b8a5168.6b1969cd7f318bb38b8a5116.aPOZ8Mjvj8HVmzUiQHjkKS18Mvdm0m84"
+  },
+  "serverLog": "/home/shubham/startup/main folder/k6 loadtesting/flashfoods/QA/Playwright-Master-Reliability/artifacts/server.log",
+  "seededAt": "2026-12-09T14:46:37.747Z"
+}

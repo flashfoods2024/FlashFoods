@@ -1,13 +1,14 @@
 # Status — Current State
 
-> Snapshot: **2026-12-04**. Revision `00dd9d3` plus the uncommitted order-fulfilment change.
+> Snapshot: **2026-12-08**. Revision `e681f46` plus the uncommitted master reliability fix.
 > Status answers "what is true now". History answers "what happened and why".
 
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (51 files, 730 tests at the latest run: **730 pass, 0 fail**;
-  in-memory Mongo plus Chromium checks inside the unit files). E2E: four Playwright configs.
+- Unit suite: `npm test` (Node test-runner concurrency capped at four; 52 files, 762 tests:
+  **762 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
+  configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
 
@@ -18,17 +19,17 @@
 | Auth — email/password login, logout, password reset | working, unchanged | `routes/auth.js`, `tests/unit/auth-redirect.test.js` |
 | Auth — Google sign-in (students) + Google-only registration with emailed OTP | implemented and unit-tested; live Google/Resend round-trip **not** verified. Deployed (`ea01b19`); both OAuth start routes now send `redirect_uri=https://flashfoods.in/auth/google/callback` and Google's own validator **accepts** that exact request (§5.13, §7) | `routes/auth.js`, `utils/google-auth.js`, `models/OtpChallenge.js`, `tests/unit/google-auth.test.js` |
 | Student profile, vendor profile + analytics | working | vendor-profile unit + E2E |
-| Shop hours, pickup slots, discounts, parcel | working | unit suites (hours, slots, discount, pricing) |
+| Shop hours, pickup slots, discounts, parcel | working; effective availability is now synchronized at IST hour boundaries without mutating manual `isOpen`; vendor toggle paint and `aria-pressed` follow effective availability only; manual overrides expire at midnight IST (`Shop.manualOverrideAt`) and fall back to schedule | `utils/shop-hours.js`, `utils/shop-availability.js`, `socket/index.js`, `views/partials/shop-status-toggle.ejs`, `public/js/shop-status.js`, `tests/unit/shop-hours.test.js` |
 | Cart → checkout → order lifecycle | working | `stage1-comprehensive`, order-math suites |
 | Cart quantity stepper + autosave | working; isolated browser checks | `views/cart/index.ejs`, `routes/cart.js`, `tests/unit/cart-line.test.js` |
 | Razorpay, Easebuzz, PhonePe payment paths | working | verify/callback/webhook unit tests |
 | Razorpay webhook (signature, idempotency) | hardened 2026-11-14: `payment.captured`, `order.paid` (captured only), `payment.failed`; payload amount/currency verified; shared confirmation service; no dashboard registration yet (operator step) | `routes/webhooks.js`, `tests/unit/payment-reliability.test.js` |
 | Razorpay payment recovery | implemented 2026-11-14: browser retry/timeout/recovery UI, independent reconciliation sweep, expiry guard (no cancellation on unverified payment), late-capture recovery or refund, tracked `paymentRecovery`/`paymentReconciliation` ledger, structured `[payment]` logs | `utils/payment-confirmation.js`, `utils/payment-reconciliation.js`, `server.js`, `views/cart/index.ejs`, `tests/unit/payment-reliability.test.js` |
 | Cancel / partial adjustment / refunds | working for Razorpay + PhonePe | cancel/adjust suites |
-| QR + OTP pickup verification | working; both remain available on Pending Orders alongside the primary Complete Order action; legacy `GET /vendor/verify` page removed (404) | QR/OTP guard suites, replay tests |
-| Vendor manual completion | working; primary Complete Order action on ready cards, atomic and owning-shop only, records `pickupMethod: "manual"`, reuses inventory completion + invoice issuance | `tests/unit/vendor-manual-complete.test.js` (19/19), `billing-access` (13/13), `f07-pickup` |
-| Automatic order readiness | working; per-shop setting default OFF, acceptance snapshot, durable boot/30 s sweep using persisted `pickupTime`, atomic one-winner transition, restart catch-up | `utils/order-readiness.js`, `tests/unit/order-automation.test.js` (19/19 incl. two-process race + SIGKILL restart) |
-| Vendor order console, pending counts | working | vendor E2E, socket emit sites |
+| QR + OTP pickup verification | working; Complete Order retained on ready cards, one always-visible global OTP/QR panel above cards; OTP server-only and absent from pending JSON; legacy `GET /vendor/verify` remains 404 | `tests/unit/f07-pickup.test.js`, `f07-qr-guard.test.js`, browser checks in `shop-hours.test.js` |
+| Vendor manual completion | working; primary on ready cards and details, atomic/owning-shop-only, records `pickupMethod: "manual"`, reuses inventory + invoice issuance | `tests/unit/vendor-manual-complete.test.js`, `billing-access.test.js`, browser checks |
+| Automatic order readiness | working; visible saved state and per-order eligibility; acceptance snapshot true only when enabled + valid pickup Date; unchanged atomic boot/30 s sweep; structured non-idle logs | `utils/order-readiness.js`, `server.js`, `tests/unit/order-automation.test.js` |
+| Vendor order console, pending counts | working; polling preserves typed global OTP and defers during verification/scans; status uses derived availability | `views/vendor/pending-orders.ejs`, `public/js/shop-status.js`, `socket/index.js` |
 | FCM vendor/student notifications | working | dispatch/targeting unit tests |
 | Menu import (Gemini), menu edit, reset | working | unit + admin flows |
 | Vendor/admin menu item card (availability pill, inventory stepper, food type) | working; isolated browser interaction checks | `views/partials/menu-manager.ejs`, `tests/unit/menu-food-type.test.js` |
@@ -36,38 +37,36 @@
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
 | Item prep priority + student descriptions | working; effective prep = item ?? shop global, order lead = MAX across DB lines, enforced for slot and free-form checkout; menu renders stored descriptions and omits blanks | `utils/prep-time.js`, `utils/pickup-slots.js`, `routes/orders.js`, `routes/cart.js`, `views/partials/menu-table.ejs`, `tests/unit/item-prep-time.test.js` |
-| Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280, save behaviour unchanged. An Order Automation card now shares the same layout | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js` |
+| Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280. Order Automation shows persisted/unsaved state and warns before leaving dirty | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js`, browser check |
 | Student Home layout | working; the approved mobile presentation is the only presentation at every width **and now fills the viewport** — no fixed 766px canvas. Scoped to `body.student-mobile-shell` (set in `header.ejs` for student routes `/`, `/shops`, `/shops/*`, `/orders`, `/orders/*`, `/cart`, `/profile`). Above 766px: full-width shell with `clamp(16px, 4vw, 40px)` gutters, fluid card grids (dish 3→5 columns, canteen/order/menu card grids), scaled headings, profile cards paired from 1025px, and a bottom nav that spans the portal width with equal 220px-max items. Other roles' pages never receive the class | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working; vendor-only generation from expanded Completed Orders + completed order details; student download is read-only; pickup auto-issuance covers QR, OTP and manual completion | `tests/unit/billing-access.test.js`, `vendor-completed-orders`, invoice-view E2E |
 | PWA (SW, version, update banner) | working | `public/sw.template.js`, update-manager |
-| Graphify knowledge graph | refreshed 2026-12-04 at revision `abdf794` after the shop-status change; EJS remains AST-less | `graphify-out/graph.json` |
+| Graphify knowledge graph | refreshed once after the 2026-12-08 code/documentation changes; code-only update omits EJS nodes | `graphify-out/graph.json` |
 
 ## 3. Working tree
 
-- **Uncommitted (2026-12-04): order fulfilment.** Adds `Shop/Order.orderAutomation
-  .autoReadyAtPickupTime` (default OFF, acceptance-time snapshot), `Order` index
-  `{status, opt-in, pickupTime}`, `utils/order-readiness.js` (shared manual/automatic
-  `accepted → ready_for_pickup` transition plus boot/30 s sweep), `POST
-  /vendor/shop/order-automation`, and `POST /vendor/orders/:id/complete` (atomic manual
-  handover, `pickupMethod: "manual"`, existing inventory completion and invoice hook). Views:
-  Order Automation settings card, primary Complete Order action with secondary OTP/QR,
-  truthful manual pickup copy. New `order-automation` (19) and `vendor-manual-complete` (19)
-  tests; `f07-pickup`, `discount` and `billing-access` updated. Full `npm test` 730/730;
-  isolated Chromium 71/71 at 320/375/390/768/1280/1440. No payment, checkout, pickup-slot,
-  inventory-deduction or QR/OTP semantics changed. The `accepted` + `paid` cancellation
-  limitation is pre-existing and untouched.
+- **Uncommitted (2026-12-08): master order-fulfilment + availability reliability + pickup UI recovery.** The
+  existing atomic auto-ready scheduler and order lifecycle remain unchanged. The settings card
+  distinguishes persisted/dirty state; acceptance only snapshots eligibility when a real pickup
+  Date exists; order cards show the persisted snapshot; non-idle scheduler logs include time,
+  PID, duration and outcome counts. Complete Order remains on ready cards. One always-visible
+  global Pickup Verification panel above the cards now contains the ready count, six-digit OTP
+  input and Scan QR/Verify OTP actions; the duplicate per-card disclosure is removed. OTP uses
+  only the authenticated shop-scoped server endpoint and pending JSON never contains it. The
+  shared scanner retains signed server verification, in-flight/deferred polling safeguards and
+  camera cleanup, with explicit close/reopen. Details support Complete Order and secondary OTP.
+  Effective shop availability derives from the existing IST helper, never writes the manual
+  `isOpen` field, publishes on settings writes and each instance's 30-second sweep, and is
+  delivered to vendor controls plus the separate public student status room. Menu deletes,
+  admin resets and shop deletion update connected student menus. New order-initiation guards
+  are unchanged; existing paid/accepted orders remain manageable and auto-ready.
+  Full `npm test`: **762/762**; browser coverage includes 320/375/390/768/1280/1440,
+  polling and in-flight verification preservation, OTP no-JS fallback, fake-camera QR
+  close/reopen/scan, zero console/page errors, public status socket/PWA resume, shop boundary
+  rules, and two process-local availability sweeps. No production database, migration, payment,
+  deployment or environment setting was changed.
 
-- **Uncommitted (2026-12-04): one-click shop availability.** Pending Orders and vendor
-  Manage Menu share `views/partials/shop-status-toggle.ejs` + `public/js/shop-status.js`:
-  status-based colours (green SHOP IS OPEN, red SHOP IS CLOSED), optimistic desired-state writes,
-  single-flight/loading, confirmed-state rollback and accessible errors. The existing
-  `POST /vendor/shop/toggle` retains its form fallback and returns JSON for the control;
-  Socket.IO vendor-room snapshots/broadcasts keep both views synchronized. No schema,
-  dependency, order, payment or student-facing change. `tests/unit/shop-status-toggle.test.js`
-  (10/10), `tests/unit/shop-hours.test.js` (32/32), full `npm test` 691/691 and `npm run build`
-  pass; Chromium verifies no reload, keyboard use, two-way realtime, failure rollback and
-  1280/390 layouts.
 - **Uncommitted (2026-11-16): vendor-controlled bill generation.** `GET /orders/:id/invoice`
   now calls `ensureInvoiceForOrder(..., { allowCreate: false })` and can never create an
   invoice; `invoice_not_issued` is the friendly pre-issuance response. Vendors get a
@@ -251,6 +250,15 @@
 
 ## 7. Verification status
 
+- **Pickup UI recovery (2026-12-08):** focused F07/QR guard **36/36**, related regression set
+  **190/190**, and clean full `npm test` **760/760**. Toggle effective-state sync and midnight
+  override expiry added two tests after that run; latest full `npm test` is **762/762**. Isolated Chromium checks cover
+  320/375/390/768/1280/1440, global panel hierarchy and visibility, responsive action layout,
+  polling while typing and during verification, QR close/reopen/track cleanup, native OTP/manual
+  fallback, and zero console/page errors. Screenshots: `QA/Pickup-Verification-Recovery/`.
+  The first full run had three unrelated browser timeouts; those files passed **52/52**
+  sequentially before the clean rerun. `git diff --check` clean. No live service or production
+  database was touched.
 - **Order fulfilment (2026-12-04):** `npm test` → **730/730 pass** (51 files).
   Focused: `order-automation` 19/19 (defaults, exact-true validation, snapshots, due/missing
   dates, early ready, repeated/concurrent sweeps, two fresh processes with one winner, SIGKILL

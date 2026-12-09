@@ -4,6 +4,7 @@ import { Order } from "../models/Order.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Shop } from "../models/Shop.js";
 import { decorateMenuItem } from "../utils/inventory.js";
+import { shopAvailabilityPayload } from "../utils/shop-availability.js";
 
 let _io;
 
@@ -14,9 +15,20 @@ export function countPendingOrders(shopId) {
   return Order.countDocuments({ shop: shopId, status: "paid" });
 }
 
-export function shopStatusPayload(shop) {
-  if (!shop) return { isOpen: false, isActive: false };
-  return { isOpen: shop.isOpen !== false, isActive: shop.isActive !== false };
+function isoDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export function shopStatusPayload(shop, shopId = shop?._id, now = new Date()) {
+  return {
+    shopId: shopId ? String(shopId) : null,
+    updatedAt: isoDate(shop?.updatedAt),
+    evaluatedAt: new Date(now).toISOString(),
+    deleted: !shop,
+    ...shopAvailabilityPayload(shop),
+  };
 }
 
 // One item's live menu state. Accepts a MenuItem document/lean object or an
@@ -46,11 +58,28 @@ export function initSocket(server) {
       if (!mongoose.isValidObjectId(shopId)) return;
       socket.join(`shop:${shopId}`);
       try {
-        const shop = await Shop.findById(shopId).select("isOpen isActive").lean();
+        const shop = await Shop.findById(shopId)
+          .select("isOpen isActive openingTime closingTime updatedAt")
+          .lean();
         socket.emit("pending-count", await countPendingOrders(shopId));
-        socket.emit("shop-status", shopStatusPayload(shop));
+        socket.emit("shop-status", shopStatusPayload(shop, shopId));
       } catch (err) {
         console.error("vendor:join snapshot error:", err);
+      }
+    });
+
+    // Public availability has its own room; students must never join the
+    // vendor room that also carries pending-order counts.
+    socket.on("shop-availability:join", async (shopId) => {
+      if (!mongoose.isValidObjectId(shopId)) return;
+      socket.join(`shop-availability:${shopId}`);
+      try {
+        const shop = await Shop.findById(shopId)
+          .select("isOpen isActive openingTime closingTime updatedAt")
+          .lean();
+        socket.emit("shop-availability", shopStatusPayload(shop, shopId));
+      } catch (err) {
+        console.error("shop-availability:join snapshot error:", err);
       }
     });
 
@@ -60,7 +89,9 @@ export function initSocket(server) {
       if (!mongoose.isValidObjectId(shopId)) return;
       socket.join(`menu:${shopId}`);
       try {
-        socket.emit("menu:availability", await menuSnapshot(shopId));
+        const snapshot = await menuSnapshot(shopId);
+        socket.emit("menu:availability", snapshot);
+        socket.emit("menu:snapshot", snapshot);
       } catch (err) {
         console.error("menu:join snapshot error:", err);
       }
@@ -81,14 +112,32 @@ export async function emitPendingCount(shopId) {
   }
 }
 
-export function emitShopStatus(shop) {
+export function emitShopStatus(shop, payload = shopStatusPayload(shop), evaluatedAt = new Date()) {
   if (!_io || !shop?._id) return;
-  _io.to(`shop:${shop._id}`).emit("shop-status", shopStatusPayload(shop));
+  const status = {
+    ...payload,
+    shopId: String(shop._id),
+    updatedAt: isoDate(shop.updatedAt),
+    evaluatedAt: payload.evaluatedAt || new Date(evaluatedAt).toISOString(),
+    deleted: payload.deleted === true || shop.deleted === true,
+  };
+  _io.to(`shop:${shop._id}`).emit("shop-status", status);
+  _io.to(`shop-availability:${shop._id}`).emit("shop-availability", status);
 }
 
 export function emitMenuAvailability(shopId, items) {
   if (!_io || !shopId || !Array.isArray(items) || !items.length) return;
   _io.to(`menu:${shopId}`).emit("menu:availability", items.map(menuAvailabilityPayload));
+}
+
+export function emitMenuItemDeleted(shopId, itemId) {
+  if (!_io || !shopId || !itemId) return;
+  _io.to(`menu:${shopId}`).emit("menu:item-deleted", { id: String(itemId) });
+}
+
+export function emitMenuReset(shopId) {
+  if (!_io || !shopId) return;
+  _io.to(`menu:${shopId}`).emit("menu:reset");
 }
 
 /** Broadcast a shop's whole menu (used after a background stock change). */

@@ -1,0 +1,17 @@
+[qa-master] fixture at QA/Playwright-Master-Reliability/artifacts/fixture.json
+[qa-master] starting app on http://127.0.0.1:3135
+[firebase-admin] FIREBASE_SERVICE_ACCOUNT_KEY not set — FCM disabled
+GEMINI_API_KEY: MISSING
+RESEND_API_KEY: MISSING
+MongoDB URI source: MONGODB_URI
+MongoDB connected: 127.0.0.1 - test
+Server running on http://localhost:3135
+[shop] availability sync: {"at":"2026-12-09T14:46:38.244Z","pid":59944,"durationMs":40,"scanned":8,"emitted":8,"failed":0}
+[FCM] order-ready dispatch skipped — Firebase not configured
+[orders] automatic ready sweep: {"at":"2026-12-09T14:46:38.304Z","pid":59944,"durationMs":59,"ok":true,"scanned":1,"ready":1,"conflicts":0,"failed":0}
+[Inventory] daily reset sweep: {"shopsChecked":1,"resetsRun":1,"skipped":0,"failed":[]}
+(node:59944) [DEP0044] DeprecationWarning: The `util.isArray` API is deprecated. Please use `Array.isArray()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[FCM] order-ready dispatch skipped — Firebase not configured
+[orders] automatic ready sweep: {"at":"2026-12-09T14:47:08.250Z","pid":59944,"durationMs":4,"ok":true,"scanned":1,"ready":1,"conflicts":0,"failed":0}
+[billing] invoice not issued: no_active_template

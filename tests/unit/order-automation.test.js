@@ -16,8 +16,10 @@ import { Order } from "../../models/Order.js";
 import { vendorRouter } from "../../routes/vendor.js";
 import {
   AUTO_READY_BATCH_SIZE,
+  automaticReadySweepLogRecord,
   markOrderReady,
   runDueAutomaticReadyOrders,
+  shouldLogAutomaticReadySweep,
   sweepDueAutomaticReadyOrders,
 } from "../../utils/order-readiness.js";
 import { formatLocalDateTime, formatPickupTime, getPickupUrgency } from "../../utils/time.js";
@@ -182,6 +184,31 @@ async function setShopAutomation(shop, enabled) {
 function automationCheckbox(html) {
   return html.match(/<input\b(?=[^>]*\bname="autoReadyAtPickupTime")[^>]*>/)?.[0] || null;
 }
+
+test("automatic-ready sweep logs are structured for outcomes and silent when idle", () => {
+  const startedAt = new Date("2026-12-08T10:00:00.000Z");
+  const completedAt = new Date("2026-12-08T10:00:00.125Z");
+  const record = automaticReadySweepLogRecord(
+    { ok: true, scanned: 1, ready: 1, conflicts: 0, failed: 0 },
+    startedAt,
+    completedAt,
+  );
+
+  assert.deepEqual(record, {
+    at: "2026-12-08T10:00:00.125Z",
+    pid: process.pid,
+    durationMs: 125,
+    ok: true,
+    scanned: 1,
+    ready: 1,
+    conflicts: 0,
+    failed: 0,
+  });
+  assert.equal(shouldLogAutomaticReadySweep({ ok: true, scanned: 0, ready: 0, conflicts: 0, failed: 0 }), false);
+  assert.equal(shouldLogAutomaticReadySweep({ ok: true, scanned: 2, ready: 0, conflicts: 2, failed: 0 }), true);
+  assert.equal(shouldLogAutomaticReadySweep({ ok: true, skipped: true }), true);
+  assert.equal(shouldLogAutomaticReadySweep({ ok: false, scanned: 0, ready: 0, conflicts: 0, failed: 0 }), true);
+});
 
 function launchOrderAutomationWorker(notificationFile) {
   const child = spawn(process.execPath, [ORDER_AUTOMATION_WORKER], {
@@ -396,6 +423,28 @@ test("accept snapshots the shop setting, ignores client fields, and never rewrit
   assert.equal((await Order.findById(optedOut._id).lean()).orderAutomation.autoReadyAtPickupTime, false);
 });
 
+test("accept does not claim auto-ready eligibility without a persisted pickup Date", async () => {
+  await setShopAutomation(shopA, true);
+  const noPickup = await makeOrder({ status: "paid", pickupTime: null });
+  const invalidPickup = await makeOrder({ status: "paid" });
+  await Order.collection.updateOne(
+    { _id: invalidPickup._id },
+    { $set: { pickupTime: "not-a-date" } },
+  );
+
+  for (const order of [noPickup, invalidPickup]) {
+    const response = await request(`/vendor/orders/${order._id}/accept`, {
+      method: "POST",
+      user: vendorA,
+      form: {},
+    });
+    assert.equal(response.status, 302);
+    const stored = await Order.findById(order._id).lean();
+    assert.equal(stored.status, "accepted");
+    assert.equal(stored.orderAutomation.autoReadyAtPickupTime, false);
+  }
+});
+
 test("only overdue and exactly-due opted-in accepted orders with BSON dates transition", async () => {
   const overdue = await makeOrder({ autoReady: true, pickupTime: new Date(NOW.getTime() - 1000) });
   const equal = await makeOrder({ autoReady: true, pickupTime: NOW });
@@ -439,6 +488,37 @@ test("paid and every other non-accepted status never become automatically ready"
   for (let index = 0; index < orders.length; index += 1) {
     assert.equal((await Order.findById(orders[index]._id).lean()).status, statuses[index]);
   }
+});
+
+test("shop closure never blocks readiness for an already-accepted eligible order", async () => {
+  const order = await makeOrder({ autoReady: true, pickupTime: new Date(NOW.getTime() - 1000) });
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { isOpen: false, isActive: false } },
+  );
+
+  const summary = await runDueAutomaticReadyOrders({ now: NOW, notify: () => {} });
+  assert.equal(summary.ready, 1);
+  assert.equal((await Order.findById(order._id).lean()).status, "ready_for_pickup");
+});
+
+test("shop closure does not block vendor acceptance of an already-paid order", async () => {
+  await setShopAutomation(shopA, true);
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { isOpen: false, isActive: false } },
+  );
+  const order = await makeOrder({ status: "paid" });
+
+  const response = await request(`/vendor/orders/${order._id}/accept`, {
+    method: "POST",
+    user: vendorA,
+    form: {},
+  });
+  assert.equal(response.status, 302);
+  const stored = await Order.findById(order._id).lean();
+  assert.equal(stored.status, "accepted");
+  assert.equal(stored.orderAutomation.autoReadyAtPickupTime, true);
 });
 
 test("manual early ready wins permanently and the due sweep does not notify again", async () => {

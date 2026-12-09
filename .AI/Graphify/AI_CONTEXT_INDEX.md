@@ -3,7 +3,7 @@
 Quick routing table for AI sessions. Full context: `.AI/Graphify/AI_CONTEXT.md` · Graph: `graphify-out/graph.json` · Report: `graphify-out/GRAPH_REPORT.md`.
 Permanent project memory: `.AI/Status.md` · `.AI/Architecture.md` · `.AI/Orchestrator.md`.
 
-**Generated** 2026-11-05 · working tree graph update (legacy Verify Pickup page removed).
+**Generated** 2026-12-08 · master reliability graph update.
 
 | Need | Go to |
 |---|---|
@@ -20,9 +20,9 @@ Permanent project memory: `.AI/Status.md` · `.AI/Architecture.md` · `.AI/Orche
 | Invoices / PDF | `utils/invoice/`, `models/Invoice*.js`, `routes/billing.js` |
 | Realtime / push | `socket/index.js`, `utils/notification-dispatch.js`, `routes/api/fcm.js`, `public/js/{notification-manager,firebase-client}.js` |
 | PWA / service worker | `public/sw.template.js`, `build-scripts/generate-version.js`, `public/js/update-manager.js`, `views/partials/update-banner.ejs` |
-| Shared utilities | `utils/` (`money`, `pricing`, `discount`, `pickup-slots`, `prep-time`, `shop-hours`, `qr-pickup`, `otp`, `time`, `vendor-analytics`) |
+| Shared utilities | `utils/` (`money`, `pricing`, `discount`, `pickup-slots`, `prep-time`, `shop-hours`, `shop-availability`, `order-readiness`, `qr-pickup`, `otp`, `time`, `vendor-analytics`) |
 | Middleware / security | `middleware/auth.js`, `middleware/requireDb.js`, `middleware/csrfOriginProtection.js`, `middleware/csrfConfig.js` |
-| Tests | `tests/unit/` (35 node:test files, `npm test`); e2e: `tests/{e2e,mobile,instrumentation}/` with `playwright*.config.js` (`npm run test:e2e[:billing\|:invoice-view\|:vendor-profile]`) |
+| Tests | `tests/unit/` (52 node:test files, `npm test`); e2e: `tests/{e2e,mobile,instrumentation}/` with `playwright*.config.js` (`npm run test:e2e[:billing\|:invoice-view\|:vendor-profile]`) |
 | DB config | `config/db.js` (needs `MONGODB_URI` or `MONGO_URI`) |
 | Seed data | `seed.js` (`npm run seed`) |
 

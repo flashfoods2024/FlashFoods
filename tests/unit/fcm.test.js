@@ -212,6 +212,28 @@ test("a token registered to another vendor cannot be hijacked", async () => {
   assert.equal(String(tokens[0].vendorId), String(vendorA._id));
 });
 
+test("a student-bound token cannot be claimed by a vendor browser", async () => {
+  const studentReg = await fcmRequest("/api/fcm/student/register", {
+    as: student,
+    body: { token: "shared-device" },
+  });
+  assert.equal(studentReg.status, 200);
+
+  const res = await fcmRequest("/api/fcm/register", {
+    as: vendorA,
+    body: { token: "shared-device" },
+  });
+  assert.equal(res.status, 409);
+  assert.deepEqual(await res.json(), {
+    error: "Token is already registered to another account.",
+  });
+
+  const tokens = await FcmToken.find({ token: "shared-device" }).lean();
+  assert.equal(tokens.length, 1, "conflict writes nothing");
+  assert.equal(String(tokens[0].customerId), String(student._id), "student binding is untouched");
+  assert.equal(tokens[0].vendorId, undefined, "no vendor binding is created");
+});
+
 test("unregister removes only the caller's own token", async () => {
   await fcmRequest("/api/fcm/register", { as: vendorA, body: { token: "shared" } });
 

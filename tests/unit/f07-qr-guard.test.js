@@ -230,9 +230,12 @@ test("guard: pending page wires the local error before any fetch", async () => {
   const guardPos = html.indexOf("isFlashFoodsQrShape(qr)");
   const fetchPos = html.indexOf('fetch("/vendor/verify-qr"');
   assert.ok(guardPos !== -1 && fetchPos !== -1 && guardPos < fetchPos);
-  // OTP fallback untouched.
+  // The always-visible global panel owns OTP and QR verification; cards do
+  // not duplicate either control or receive OTPs for client-side matching.
   assert.ok(html.includes('id="global-verify-form"'));
   assert.ok(html.includes('id="global-otp-input"'));
+  assert.ok(html.includes('id="global-qr-scan-btn"'));
+  assert.doesNotMatch(html, /verify-disclosure|data-qr-scan/);
 });
 
 test("guard: local error message is vendor-actionable", () => {

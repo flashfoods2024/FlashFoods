@@ -244,7 +244,7 @@
       <%= shopAvailability.available ? "Shop Open" : "Shop Closed" %>
     </span>
     <% if (locals.showShopToggle && locals.shopToggleRealtime) { %>
-      <%- include("./shop-status-toggle", { shop, shopToggleAction }) %>
+      <%- include("./shop-status-toggle", { shop, shopToggleAction, availability: shopAvailability }) %>
     <% } else if (locals.showShopToggle) { %>
       <form method="post" action="<%= shopToggleAction %>">
         <button class="btn" type="submit">
@@ -362,7 +362,7 @@
 <% } %>
 
 <% if (locals.orderAutomationAction) { %>
-<form method="post" action="<%= orderAutomationAction %>" class="shop-settings-card">
+<form id="order-automation-form" method="post" action="<%= orderAutomationAction %>" class="shop-settings-card">
   <div class="shop-settings-card__head">
     <span class="shop-settings-card__icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -375,26 +375,53 @@
       <p>Automatically mark accepted orders as ready when their scheduled pickup time arrives. You still need to accept each order.</p>
     </div>
     <label class="shop-settings-card__toggle" title="Auto Mark Ready at Pickup Time">
-      <input name="autoReadyAtPickupTime" type="checkbox" value="true" aria-label="Auto Mark Ready at Pickup Time" <%= shop.orderAutomation?.autoReadyAtPickupTime ? "checked" : "" %> />
+      <input id="auto-ready-toggle" name="autoReadyAtPickupTime" type="checkbox" value="true" aria-label="Auto Mark Ready at Pickup Time" <%= shop.orderAutomation?.autoReadyAtPickupTime ? "checked" : "" %> />
       <span class="shop-settings-card__track" aria-hidden="true"></span>
     </label>
   </div>
 
   <div class="shop-settings-card__divider" role="presentation"></div>
 
+  <p class="muted small" id="order-automation-saved-state">
+    Saved status: <strong><%= shop.orderAutomation?.autoReadyAtPickupTime === true ? "ON" : "OFF" %></strong>
+  </p>
   <div class="shop-settings-hint">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9"></circle>
       <line x1="12" y1="11" x2="12" y2="16"></line>
       <line x1="12" y1="8" x2="12" y2="8.01"></line>
     </svg>
-    <span>Orders without a scheduled pickup time continue to require manual readiness.</span>
+    <span>Applies to orders you accept from now on. Already accepted orders keep the setting they were accepted with. Orders without a scheduled pickup time still require manual readiness.</span>
   </div>
+  <p id="order-automation-unsaved" class="muted small" role="status" aria-live="polite" aria-atomic="true"></p>
 
   <div class="shop-settings-card__footer">
     <button class="btn" type="submit">Save Settings</button>
   </div>
 </form>
+<script>
+(function () {
+  var form = document.getElementById("order-automation-form");
+  var toggle = document.getElementById("auto-ready-toggle");
+  var status = document.getElementById("order-automation-unsaved");
+  if (!form || !toggle || !status) return;
+
+  var savedValue = toggle.checked;
+  var dirty = false;
+  toggle.addEventListener("change", function () {
+    dirty = toggle.checked !== savedValue;
+    status.textContent = dirty ? "Not saved yet — press Save Settings." : "";
+  });
+  form.addEventListener("submit", function () {
+    dirty = false;
+  });
+  window.addEventListener("beforeunload", function (event) {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+})();
+</script>
 <% } %>
 
 <% if (locals.billingTemplateAction) { %>

@@ -16,9 +16,10 @@ or copy it into `.AI/`; this folder only documents it.
 | `.AI/Graphify/AI_CONTEXT.md` | compact verified context (2.5k words) |
 | `.AI/Graphify/AI_CONTEXT_INDEX.md` | routing index (<400 words) |
 
-Final task graph (2026-11-04, working tree from commit `bfc763d`): 1,551 nodes · 3,899 links · 102 communities.
-The 2026-11-03 build recorded 98% extracted / 2% inferred, 238 curated files, 15 workflows;
-the 2026-11-04 incremental update did not recompute those semantic figures.
+Current graph (2026-12-08, working tree from `e681f46` plus reliability and pickup recovery):
+see `graph.json` and `GRAPH_REPORT.md` for authoritative node/link/community counts. The prior
+master reliability update had 1,974 nodes · 5,093 links · 121 communities and reported 282 files
+(~455k words), 94% extracted / 6% inferred. EJS still has no AST extractor.
 
 ## How to use it
 
@@ -45,7 +46,7 @@ Do not update during implementation. Do not rebuild merely to validate this poli
 ## Exclusions
 
 `.graphifyignore` keeps temporary and generated material out of the corpus:
-`Build/`, `.AI/Reports/Archive/`, `node_modules/`, `graphify-out/`, `temp/`, `storage/`,
+`Build/`, `QA/Order-Fulfilment-Diagnosis/`, `QA/Pickup-Verification-Recovery/`, `.AI/Reports/Archive/`, `node_modules/`, `graphify-out/`, `temp/`, `storage/`,
 `test-results/`, `playwright-report/`, vendored bundles, `package-lock.json`, `.env`.
 
 ## Validation checklist (after an update)
@@ -59,12 +60,12 @@ Do not update during implementation. Do not rebuild merely to validate this poli
 
 ## Known limitations of the current graph
 
-- EJS has no AST extractor: the 49 view nodes and their edges were added semantically and
-  are file-level, not template-level.
+- EJS has no AST extractor. The 2026-12-08 code-only update omits template file nodes; use
+  targeted source inspection for EJS. Earlier semantic graphs contained 49 file-level view nodes.
 - Vendored libraries (pdf.js, liquid-gl, Firebase compat SDK) and heavy media were excluded;
   imports into them appear as external stubs.
 - The graph is undirected (default build), so opposite-direction relations between the same
   pair collapse; rebuild with `--directed` if direction matters.
 - Five thin communities are omitted from `GRAPH_REPORT.md`.
 - Documentation concepts are only as complete as the docs that existed when the graph was
-  built (final direct-stock migration update 2026-11-04).
+  built (reliability and pickup-recovery update 2026-12-08).

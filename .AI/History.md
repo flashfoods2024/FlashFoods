@@ -680,3 +680,106 @@ proves exactly one winner. Isolated Chromium checks 71/71 at 320/375/390/768/128
 **Lesson.** Persisting the schedule on the order and letting the state transition itself be
 the claim is enough for correctness. The guaranteed delivery of the push is one attempt per
 successful transition, not crash-durable exactly-once FCM — documented rather than pretended.
+
+## 2026-12-08 — Fulfilment eligibility, pickup UI, and scheduled shop status
+
+**Problem.** The auto-ready scheduler was running, but the vendor could not tell whether the
+shop setting had been submitted or whether an accepted order's immutable snapshot was eligible.
+Complete Order had been added above unconditional global and per-order OTP controls, and
+`pickupOtp` was returned in the pending-order poll payload. Student and vendor pages calculated
+hours-aware effective availability only during render; open pages did not update at closing or
+opening boundaries.
+
+**Decisions.**
+- Preserve the acceptance-time snapshot and existing atomic 30-second readiness sweep. Snapshot
+  true only when the shop preference is enabled and a valid pickup Date exists at acceptance.
+  Never rewrite old accepted orders or backfill legacy shops; all legacy/new-shop defaults stay
+  OFF.
+- Keep `Shop.isOpen` as vendor manual preference and keep `getShopAvailability()` as the one
+  effective-availability calculation. Scheduled boundaries never mutate the manual flag.
+- Add a process-local, read-only availability sweep per app instance and a separate public
+  Socket.IO room. Students never join the vendor pending-count room. Reconnect/PWA resume
+  receives a current snapshot; no derived DB field, adapter or dependency was added.
+- Make Complete Order primary, OTP a per-order native disclosure, and keep one collapsed global
+  QR scanner. Remove OTP from the pending JSON payload after removing the client-side comparison.
+
+**Change.** Settings display persisted ON/OFF plus unsaved-change and navigation feedback.
+Accepted cards show `AUTO-READY AT PICKUP` or `MANUAL READY ONLY` from the saved order snapshot.
+Readiness sweep outcome logs include timestamp, PID, duration and counters for non-idle/error
+outcomes. Vendor status controls distinguish effective availability from manual preference;
+shop list/menu refresh from a public status room, and vendor/admin hours/status writes publish
+immediately. Versioned status snapshots reject stale events and deletion tombstones; student
+menus remove individual deletions, admin resets and deleted shops, including after reconnect.
+All four
+new-order initiation paths keep their server-side hours guard; payment confirmation,
+paid/accepted order management, stock, billing and order readiness are unchanged.
+
+**Tests.** Added `utils/shop-availability.js` and isolated domain/process tests; expanded
+automation, F07, and shop-hours browser integration coverage for save UX, snapshot eligibility,
+IST/overnight boundaries, manual-preference preservation, multi-process service sweeps and
+real server boot/30-second/restart, shop-close acceptance/auto-ready, student/vendor versioned
+socket status, pageshow resync, menu delete/reset resync, all order initiation guards, six
+responsive widths, polling with a focused OTP, simulated camera QR, and no-JS OTP/manual
+completion. `npm run build` passed. Full `npm test` passed **752/752** after its script capped
+test-file concurrency at four to avoid MongoMemoryServer/Chromium startup pressure on this host.
+No production DB write, migration, payment, deployment or environment setting was performed.
+
+## 2026-12-08 — Global pickup verification recovery
+
+**Problem.** The reliability work had moved OTP into a per-order disclosure and the shared QR
+scanner below the cards, regressing the intended pickup workflow. Rolling back would also have
+restored browser comparison against `pickupOtp` in polling JSON.
+
+**Change.** Restored the prior global `Pickup Verification` panel and identifiers above the
+cards, with an always-visible six-digit input, ready count, Scan QR and Verify OTP. Reused the
+current authenticated `/vendor/verify` server flow and handover response, added native POST
+fallback, removed duplicate per-card controls, and kept the panel outside the polled card DOM.
+The QR button now supports close/reopen while retaining signed server verification, duplicate
+scan prevention, deferred rendering and track cleanup. No backend, schema, inventory, invoice,
+readiness, availability or payment module changed.
+
+**Tests.** Added wrong-code, wrong-shop and non-ready OTP rejection coverage plus real Chromium
+checks for panel hierarchy, 320/375/390/768/1280/1440 layouts, polling during typing and an
+in-flight verification, QR close/reopen/track cleanup, native OTP/manual fallback and console/
+page errors. Focused tests passed 36/36, related suites 190/190, and full `npm test` 760/760.
+The first full run had three unrelated browser timeouts; those files passed 52/52 sequentially
+and the clean full rerun passed. Screenshots are in `QA/Pickup-Verification-Recovery/`.
+
+## 2026-12-09 — Vendor shop slider follows effective availability
+
+**Problem.** The vendor slider track stayed green when the shop was outside its configured
+hours while the manual preference was still OPEN. The text and main button were correct, but
+two CSS selectors keyed the green track and thumb transform to `data-shop-open`, which is the
+persisted manual preference, not effective availability.
+
+**Change.** Removed only those two selectors from `views/partials/shop-status-toggle.ejs`; the
+existing `.shop-status__button--open` class already follows the backend-provided
+`availability.available`. Dimensions, transition, responsive layout and all manual/toggle
+behavior are unchanged. No backend, scheduler, schema, hours calculation, socket or database
+code changed.
+
+**Tests.** Extended the scheduled-closure Chromium test to assert the red track and closed
+thumb at 320/375/390/768/1280, scheduled-open green, reload persistence and unchanged manual
+preference; the manual toggle test now checks both colours at all five widths. Focused suites
+passed **60/60**; full `npm test` passed **760/760**.
+
+## 2026-12-09 — Toggle follows effective state; manual override expires at midnight
+
+**Problem.** Two leaks remained after the slider-track fix: `aria-pressed` was bound to the
+persisted manual preference (assistive tech read On while the shop was effectively CLOSED), and
+`Shop.isOpen` was a bare boolean with no timestamp, so a manual close set yesterday still blocked
+the shop today.
+
+**Change.** Toggle paint (border, track, thumb, action text) and `aria-pressed` are now exclusively
+a function of effective `available`, in both the EJS SSR (`shop-status-toggle.ejs`) and the
+`render()` repaint (`public/js/shop-status.js`); the manual value survives only for toggle intent
+(`intendedOpen`) and the "Manual preference on/off" hint. New `Shop.manualOverrideAt` stamps each
+vendor/admin toggle; `effectiveManualOpen()`/`isManualOverrideExpired()` in `utils/shop-hours.js`
+ignore overrides from a previous IST calendar day, and `shopAvailabilityPayload` reasons off the
+effective manual value. Legacy documents without a stamp keep historical always-persist behaviour.
+The 30-second sweep picks the midnight flip up automatically (payload signature changes); no
+scheduler write, schema migration, hours-math or socket change.
+
+**Tests.** New midnight-expiry unit coverage (expired/ same-day/legacy), override-stamp route test,
+pending-state `aria-pressed` aligned to the effective-paint rule, and `aria-pressed` assertions at
+all five widths in both Chromium flows. Focused shop suites **62/62**; full `npm test` **762/762**.

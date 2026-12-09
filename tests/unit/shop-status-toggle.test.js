@@ -151,7 +151,7 @@ test("a closed shop renders one red SHOP IS CLOSED control", async () => {
 
   assert.equal(html.split("data-shop-status-toggle").length - 1, 1);
   assert.ok(html.includes("SHOP IS CLOSED"));
-  assert.ok(html.includes("Not accepting new orders"));
+  assert.ok(html.includes("Manual availability is off"));
   assert.ok(html.includes("shop-status__button--closed"));
   assert.ok(html.includes('data-shop-open="false"'));
   assert.ok(!html.includes("SHOP IS OPEN"));
@@ -171,7 +171,7 @@ test("an open shop renders one green SHOP IS OPEN control", async () => {
   assert.ok(html.includes("shop-status__button--open"));
   assert.ok(html.includes('data-shop-open="true"'));
   assert.ok(!html.includes("SHOP IS CLOSED"));
-  assert.ok(!html.includes("Not accepting new orders"));
+  assert.ok(!html.includes("Manual availability is off"));
 });
 
 test("JSON toggle persists the requested state without a redirect", async () => {
@@ -182,7 +182,13 @@ test("JSON toggle persists the requested state without a redirect", async () => 
   });
   assert.equal(closed.status, 200);
   assert.equal(closed.headers.get("location"), null);
-  assert.deepEqual(await closed.json(), { success: true, isOpen: true, isActive: true });
+  const openedStatus = await closed.json();
+  assert.equal(openedStatus.success, true);
+  assert.equal(openedStatus.isOpen, true, "isOpen remains the persisted manual preference");
+  assert.equal(openedStatus.isActive, true);
+  assert.equal(openedStatus.available, true);
+  assert.equal(openedStatus.label, "Open");
+  assert.equal(openedStatus.reason, "open");
   assert.equal((await Shop.findById(shopA._id).lean()).isOpen, true);
 
   const opened = await request("/vendor/shop/toggle", {
@@ -193,6 +199,32 @@ test("JSON toggle persists the requested state without a redirect", async () => 
   assert.equal(opened.status, 200);
   assert.equal((await opened.json()).isOpen, false);
   assert.equal((await Shop.findById(shopA._id).lean()).isOpen, false);
+});
+
+test("manual toggle stamps the override day so it can expire at midnight", async () => {
+  assert.equal((await Shop.findById(shopA._id).lean()).manualOverrideAt ?? null, null);
+
+  const res = await request("/vendor/shop/toggle", {
+    method: "POST",
+    user: vendorA,
+    body: { isOpen: true },
+  });
+  assert.equal(res.status, 200);
+  const stored = await Shop.findById(shopA._id).lean();
+  assert.equal(stored.isOpen, true);
+  assert.ok(stored.manualOverrideAt instanceof Date, "toggle stamps the override day");
+
+  const repeat = await request("/vendor/shop/toggle", {
+    method: "POST",
+    user: vendorA,
+    body: { isOpen: true },
+  });
+  assert.equal(repeat.status, 200);
+  assert.deepEqual(
+    (await Shop.findById(shopA._id).lean()).manualOverrideAt,
+    stored.manualOverrideAt,
+    "repeating the same state does not restamp",
+  );
 });
 
 test("repeating the same desired state is idempotent", async () => {

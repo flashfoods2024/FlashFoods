@@ -5,7 +5,7 @@
 <section class="canteen-head" aria-label="Canteens">
   <div class="canteen-head__row">
     <span class="canteen-head__eyebrow">Good food, brighter days</span>
-    <span class="canteen-head__live"><span aria-hidden="true">●</span> Campus Live · <%= openShops.length %> canteen<%= openShops.length === 1 ? "" : "s" %> open</span>
+    <span class="canteen-head__live"><span aria-hidden="true">●</span> Campus Live · <span data-open-shop-count><%= openShops.length %></span> <span data-open-shop-label>canteen<%= openShops.length === 1 ? "" : "s" %></span> open</span>
   </div>
   <h1 class="canteen-head__title">Canteens &amp; Stalls</h1>
   <p class="canteen-head__sub">Order ahead, skip the queue, and pick up at your campus canteens.</p>
@@ -29,14 +29,14 @@
   <div class="canteen-list">
     <% shops.forEach((s) => { %>
       <% var availability = s.availability || { available: s.isOpen && s.isActive !== false, label: s.isOpen && s.isActive !== false ? "Open" : "Closed", hoursLabel: "Hours not set" }; %>
-      <a class="card portal-card canteen-card" data-shop-name="<%= String(s.name || "").toLowerCase() %>" href="/shops/<%= s.slug %>">
+      <a class="card portal-card canteen-card" data-shop-availability data-shop-id="<%= s._id %>" data-shop-available="<%= availability.available %>" data-shop-name="<%= String(s.name || "").toLowerCase() %>" href="/shops/<%= s.slug %>">
         <span class="canteen-card__media" aria-hidden="true">
           <% if (s.image) { %>
             <img class="canteen-card__img" src="<%= s.image %>" alt="" loading="lazy" />
           <% } else { %>
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" aria-hidden="true"><path d="M4 9l1-5h14l1 5"/><path d="M4 9v11h16V9"/><path d="M10 20v-6h4v6"/></svg>
           <% } %>
-          <span class="portal-pill<%= availability.available ? " portal-pill--ok" : " canteen-card__status--closed" %> tag <%= availability.available ? "tag--ok" : "tag--warn" %>"><%= availability.available ? "Open" : "Closed" %></span>
+          <span data-shop-availability-label class="portal-pill<%= availability.available ? " portal-pill--ok" : " canteen-card__status--closed" %> tag <%= availability.available ? "tag--ok" : "tag--warn" %>"><%= availability.label %></span>
         </span>
         <span class="canteen-card__body">
           <span class="canteen-card__title-row">
@@ -85,4 +85,5 @@
   })();
 </script>
 
+<script src="/js/shop-availability.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <%- include("../partials/footer") %>

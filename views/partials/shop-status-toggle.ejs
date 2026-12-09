@@ -1,6 +1,19 @@
 <%
   var shopStatusActive = shop.isActive !== false;
-  var shopStatusOpen = shopStatusActive && shop.isOpen !== false;
+  var shopStatusManualOpen = shop.isOpen !== false;
+  var shopStatusAvailability = locals.availability || {
+    available: shopStatusActive && shopStatusManualOpen,
+    reason: shopStatusActive && shopStatusManualOpen ? "open" : shopStatusActive ? "manual" : "inactive",
+    label: shopStatusActive && shopStatusManualOpen ? "Open" : shopStatusActive ? "Closed" : "Unavailable",
+  };
+  var shopStatusOpen = shopStatusAvailability.available === true;
+  var shopStatusCurrent = shopStatusOpen
+    ? "Currently accepting orders"
+    : shopStatusAvailability.reason === "hours"
+      ? "Outside scheduled hours · Manual preference " + (shopStatusManualOpen ? "on" : "off")
+      : shopStatusAvailability.reason === "inactive"
+        ? "Disabled by an admin"
+        : "Manual availability is off";
 %>
 <style>
   .shop-status {
@@ -114,8 +127,10 @@
   class="shop-status"
   data-shop-status
   data-shop-id="<%= shop._id %>"
-  data-shop-open="<%= shopStatusOpen %>"
+  data-shop-open="<%= shopStatusManualOpen %>"
   data-shop-active="<%= shopStatusActive %>"
+  data-shop-available="<%= shopStatusOpen %>"
+  data-shop-reason="<%= shopStatusAvailability.reason || "" %>"
 >
   <form class="shop-status__form" method="post" action="<%= shopToggleAction %>" data-shop-status-form>
     <button
@@ -123,7 +138,7 @@
       type="submit"
       data-shop-status-toggle
       aria-pressed="<%= shopStatusOpen %>"
-      aria-label="<%= shopStatusOpen ? "Close shop. Currently open" : "Open shop. Currently closed" %>"
+      aria-label="<%= shopStatusManualOpen ? "Disable manual availability" : "Enable manual availability" %>. Shop is <%= shopStatusOpen ? "open" : "closed" %>."
       <% if (!shopStatusActive) { %>disabled title="This shop is disabled by an admin."<% } %>
     >
       <span class="shop-status__icon" aria-hidden="true">
@@ -136,7 +151,7 @@
       </span>
       <span class="shop-status__copy">
         <strong class="shop-status__action" data-shop-status-action><%= shopStatusOpen ? "SHOP IS OPEN" : "SHOP IS CLOSED" %></strong>
-        <span class="shop-status__current" data-shop-status-current><%= shopStatusOpen ? "Currently accepting orders" : "Not accepting new orders" %></span>
+        <span class="shop-status__current" data-shop-status-current><%= shopStatusCurrent %></span>
       </span>
       <span class="shop-status__track" data-shop-status-track aria-hidden="true"></span>
     </button>

@@ -18,7 +18,11 @@ import {
   reconcilePendingRazorpayPayments,
 } from "./utils/payment-reconciliation.js";
 import { sweepDueInventoryResets } from "./utils/inventory-reset.js";
-import { sweepDueAutomaticReadyOrders } from "./utils/order-readiness.js";
+import {
+  automaticReadySweepLogRecord,
+  shouldLogAutomaticReadySweep,
+  sweepDueAutomaticReadyOrders,
+} from "./utils/order-readiness.js";
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
@@ -39,7 +43,8 @@ import {
   formatPickupTime,
   getPickupUrgency,
 } from "./utils/time.js";
-import { initSocket, emitMenuSnapshot } from "./socket/index.js";
+import { initSocket, emitMenuSnapshot, emitShopStatus } from "./socket/index.js";
+import { synchronizeShopAvailability } from "./utils/shop-availability.js";
 import { fcmRouter } from "./routes/api/fcm.js";
 import "./config/firebase-admin.js";
 import { storageConfig } from "./utils/invoice/storage.js";
@@ -386,6 +391,38 @@ const server = app.listen(port, "0.0.0.0", () => {
 
 initSocket(server);
 
+// Effective shop availability is derived from manual intent and IST hours.
+// Each instance sweeps independently and only broadcasts changed snapshots to
+// its own connected sockets; joins/reconnects always calculate a fresh snapshot.
+const SHOP_AVAILABILITY_SWEEP_MS = 30 * 1000;
+async function sweepShopAvailability() {
+  const startedAt = Date.now();
+  const at = new Date(startedAt).toISOString();
+  try {
+    const summary = await synchronizeShopAvailability({
+      now: new Date(startedAt),
+      onChange: (shop, payload, evaluatedAt) => emitShopStatus(shop, payload, evaluatedAt),
+    });
+    if (summary.emitted || summary.failed) {
+      console.log("[shop] availability sync:", JSON.stringify({
+        at,
+        pid: process.pid,
+        durationMs: Date.now() - startedAt,
+        ...summary,
+      }));
+    }
+  } catch (error) {
+    console.error("[shop] availability sync failed:", JSON.stringify({
+      at,
+      pid: process.pid,
+      durationMs: Date.now() - startedAt,
+      error: error.message,
+    }));
+  }
+}
+sweepShopAvailability();
+setInterval(sweepShopAvailability, SHOP_AVAILABILITY_SWEEP_MS).unref();
+
 // Abandoned checkouts hold their pickup slot until this sweep runs. Before
 // cancelling on age alone the sweep asks the payment reconciler whether the
 // gateway may have captured the money: an order whose payment is confirmed, or
@@ -445,13 +482,26 @@ setInterval(sweepDailyInventoryResets, 60 * 1000).unref();
 // accepted→ready transition prevents duplicate work across application instances.
 const AUTO_READY_SWEEP_MS = 30 * 1000;
 function sweepAutomaticReadyOrders() {
+  const startedAt = Date.now();
+  const at = new Date(startedAt).toISOString();
   sweepDueAutomaticReadyOrders()
     .then((summary) => {
-      if (summary.ready || summary.failed) {
-        console.log("[orders] automatic ready sweep:", JSON.stringify(summary));
+      const record = automaticReadySweepLogRecord(
+        summary,
+        new Date(startedAt),
+        new Date(),
+      );
+      if (shouldLogAutomaticReadySweep(summary)) {
+        const log = summary.ok ? console.log : console.error;
+        log("[orders] automatic ready sweep:", JSON.stringify(record));
       }
     })
-    .catch((err) => console.error("[orders] automatic ready sweep failed:", err.message));
+    .catch((err) => console.error("[orders] automatic ready sweep failed:", JSON.stringify({
+      at,
+      pid: process.pid,
+      durationMs: Date.now() - startedAt,
+      error: err.message,
+    })));
 }
 sweepAutomaticReadyOrders();
 setInterval(sweepAutomaticReadyOrders, AUTO_READY_SWEEP_MS).unref();

@@ -149,6 +149,38 @@ test("F07: OTP success records pickupMethod=otp with identical completed semanti
   assert.ok(after.collectedAt);
 });
 
+test("F07: an incorrect OTP is rejected without completing the ready order", async () => {
+  const order = await makeOrder();
+  const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "000000" } });
+  assert.equal(res.status, 404);
+  const after = await Order.findById(order._id).lean();
+  assert.equal(after.status, "ready_for_pickup");
+  assert.equal(after.pickupMethod, null);
+});
+
+test("F07: another shop's OTP cannot complete its order", async () => {
+  const shopB = await Shop.create({ name: "Shop B", slug: "shop-b-f07" });
+  const order = await makeOrder({ shop: shopB._id });
+  const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "654321" } });
+  assert.equal(res.status, 404);
+  const after = await Order.findById(order._id).lean();
+  assert.equal(after.status, "ready_for_pickup");
+  assert.equal(after.pickupMethod, null);
+});
+
+// P5: OTP and QR both require the ready-for-pickup state.
+for (const status of ["pending_payment", "cancelled", "paid", "accepted"]) {
+  test(`F07: OTP for a ${status} order is rejected with zero mutation`, async () => {
+    const order = await makeOrder({ status });
+    const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "654321" } });
+    assert.equal(res.status, 404);
+    const after = await Order.findById(order._id).lean();
+    assert.equal(after.status, status);
+    assert.equal(after.pickupMethod, null);
+    assert.equal(after.collectedAt, null);
+  });
+}
+
 // P5: invalid financial states cannot complete pickup; zero mutation
 for (const status of ["pending_payment", "cancelled", "paid", "accepted"]) {
   test(`F07: QR for a ${status} order is rejected with zero mutation`, async () => {
@@ -242,22 +274,37 @@ test("F07: pending orders page is the primary pickup surface (manual + QR + OTP 
   const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
-  const panelStart = html.indexOf('<div class="global-verify-bar">');
-  const panelEnd = html.indexOf('<div id="pending-orders-region">');
-  const panel = html.slice(panelStart, panelEnd);
+  const regionStart = html.indexOf('<div id="pending-orders-region">');
+  const panelStart = html.indexOf('<div class="global-verify-bar" id="pickup-verification">');
+  assert.ok(panelStart >= 0 && regionStart > panelStart, "global pickup verification precedes the order cards");
+  const panel = html.slice(panelStart, regionStart);
   assert.ok(panel.includes("Pickup Verification"));
   assert.ok(panel.includes("Enter OTP"));
-  assert.ok(panel.includes('id="global-otp-input"'));
-  assert.ok(html.includes('id="global-qr-scan-btn"'));
-  assert.ok(html.includes('id="global-handover"'));
-  assert.ok(html.includes('id="global-verify-form"'));
-  assert.ok(panel.includes("Scan QR"));
   assert.ok(panel.includes("Verify OTP"));
-  assert.doesNotMatch(panel, /Pickup code|Verify QR|global-qr-form|global-qr-input/);
+  assert.ok(panel.includes("Scan QR"));
+  assert.ok(panel.includes('id="global-verify-form"'));
+  assert.ok(panel.includes('id="global-otp-input"'));
+  assert.ok(panel.includes('id="global-qr-scan-btn"'));
+  assert.ok(panel.includes('id="global-handover"'));
+  assert.ok(panel.includes('method="post" action="/vendor/verify"'));
+  assert.equal((html.match(/name="otp"/g) || []).length, 1);
+  assert.doesNotMatch(html, /verify-disclosure|More verification options|data-qr-scan/);
   assert.ok(html.includes(`action="/vendor/orders/${order._id}/complete"`));
   assert.ok(html.includes("Complete Order"));
-  assert.ok(html.includes('class="form verify-form verify-form--inline"'));
   assert.ok(!html.includes('href="/vendor/verify"'));
+});
+
+test("F07: pending JSON exposes eligibility but never sends the pickup OTP", async () => {
+  const order = await makeOrder({
+    orderAutomation: { autoReadyAtPickupTime: true },
+  });
+  const response = await request("/vendor/orders/pending.json", { user: vendorA });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  const item = payload.orders.find((candidate) => candidate.id === String(order._id));
+  assert.ok(item);
+  assert.equal(item.autoReadyAtPickupTime, true);
+  assert.equal(Object.hasOwn(item, "pickupOtp"), false);
 });
 
 test("F07: OTP JSON success includes handover with method=otp", async () => {

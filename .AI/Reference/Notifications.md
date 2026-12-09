@@ -1,6 +1,6 @@
 # Reference — Notifications (Socket.IO + FCM + PWA)
 
-> Verified 2026-12-04 against `socket/index.js`, `utils/notification-dispatch.js`,
+> Verified 2026-12-08 against `socket/index.js`, `utils/notification-dispatch.js`,
 > `utils/order-readiness.js`, `routes/api/fcm.js`,
 > `public/js/{notification-manager,firebase-client,update-manager}.js`,
 > `public/sw.template.js`.
@@ -11,6 +11,7 @@
 |---|---|---|
 | Socket.IO | vendor browser session | live pending-order count + ringing |
 | Socket.IO | student menu page | live item availability after a vendor stock/availability change |
+| Socket.IO | student shop listing/menu + vendor status controls | current effective shop availability |
 | FCM | vendor and student devices | push when the browser is closed/backgrounded |
 
 Students receive FCM only on `ready_for_pickup`; menu availability is Socket.IO only.
@@ -29,10 +30,24 @@ Students receive FCM only on `ready_for_pickup`; menu availability is Socket.IO 
    resync). `emitMenuAvailability(shopId, items)` broadcasts after a vendor/admin inventory or
    availability change and after a confirmed-order direct stock deduction/restoration;
    `emitMenuSnapshot(shopId)` remains available for full resyncs after background work.
+- Successful vendor/admin item deletion emits `menu:item-deleted` with only the item id; an
+  admin bulk reset or shop deletion emits `menu:reset`. The student menu removes stale rows
+  and reapplies its current filters. The server still validates cart/order operations
+  independently.
 - Payload: `[{ id, available, outOfStock, quantity }]`, where `quantity` is the current
   configured `inventoryStock` count (`null` when inventory tracking is off), never stock
   minus a historical reservation counter.
 - **No authentication**: any client can join a shop room. Known gap; do not assume privacy.
+- Public shop availability uses a separate `shop-availability:<shopId>` room and
+  `shop-availability:join(shopId)` / `shop-availability` event. Its allowlisted payload
+  contains public manual/effective status, operating-hour labels, snapshot timestamps, and a
+  deletion tombstone only. Clients compare `updatedAt` + `evaluatedAt`, ignore older versions,
+  and treat a deleted-shop tombstone as terminal. Do not join
+  `shop:<shopId>` for student availability: that room also broadcasts vendor pending counts.
+- `utils/shop-availability.js` checks derived availability at boot and every 30 seconds on
+  each app instance, publishing only changes. Vendor/admin writes publish immediately.
+  Reconnect and PWA `pageshow`/visibility resume rejoin for a fresh snapshot. Each instance
+  emits only to its local sockets; there is no Socket.IO adapter.
 
 ## 3. Client behaviour
 

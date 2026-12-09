@@ -1,7 +1,7 @@
 # Architecture
 
-> Verified against source on **2026-12-04** at revision `00dd9d3` plus the uncommitted
-> order-fulfilment change. If this file and the source disagree, the source wins — correct
+> Verified against source on **2026-12-08** at revision `e681f46` plus the master reliability
+> work. If this file and the source disagree, the source wins — correct
 > this file in the same task.
 
 ## 1. Shape
@@ -60,8 +60,8 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
    `env.RAZORPAY_KEY_ID`, `firebaseConfig`, `appVersion`, `assetVersion`, time helpers.
 9. Routers (table below) → global error handler (JSON for `/api/*`, else flash + redirect).
 10. `connectDb()` (exit on failure) → `listen` → `initSocket(server)` →
-    `sweepDueAutomaticReadyOrders()` at boot and every 30 s, `pruneStaleTokens()` at boot
-    and every 24 h. All timers are `unref`ed.
+     effective shop-availability synchronization and `sweepDueAutomaticReadyOrders()` at boot
+     and every 30 s, `pruneStaleTokens()` at boot and every 24 h. All timers are `unref`ed.
 
 ## 4. Route mounts
 
@@ -92,7 +92,7 @@ controllers and query Mongoose directly; `utils/` holds reusable domain logic.
 | `routes/` | controllers (auth, catalog, cart, orders, vendor, billing, admin, webhooks, api) |
 | `models/` | `User`, `OtpChallenge`, `Shop`, `MenuItem`, `Order`, `InventoryReset`, `PickupSlotBooking`, `FcmToken`, `Invoice`, `InvoiceCounter`, `InvoiceTemplate` |
 | `middleware/` | `auth.js`, `requireDb.js`, `csrfOriginProtection.js`, `csrfConfig.js`, `upload.js`, `billingUpload.js` |
-| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours, QR/OTP, order readiness (manual/automatic accepted → ready), Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, shared payment confirmation (`payment-confirmation.js`), payment reconciliation (`payment-reconciliation.js`), Razorpay gateway seam (`razorpay-gateway.js`), structured payment logging (`payment-log.js`), notifications, analytics, menu reset |
+| `utils/` | money/order math, inventory, inventory reset (daily stock), pickup slots, prep-time precedence, shop hours + effective-availability synchronization, QR/OTP, order readiness (manual/automatic accepted → ready), Google OAuth + ID-token verification, email delivery, cancel/adjust, payment verification, webhook signatures, shared payment confirmation (`payment-confirmation.js`), payment reconciliation (`payment-reconciliation.js`), Razorpay gateway seam (`razorpay-gateway.js`), structured payment logging (`payment-log.js`), notifications, analytics, menu reset |
 | `utils/invoice/` | template service, mapping, data/snapshot, numbering, renderer, storage, header measurement |
 | `views/` | `admin/`, `vendor/`, `auth/`, `shops/`, `cart/`, `orders/`, `profile/`, `partials/` |
 | `public/` | `js/`, `styles.css`, `icons/`, `manifest.json`, `sw.template.js`, `firebase-messaging-sw.js`, vendored pdf.js/liquid-gl |
@@ -135,11 +135,24 @@ not by a generic policy layer.
 
 - `initSocket(server)`; client emits `vendor:join(shopId)` → room `shop:<id>`;
   server emits `pending-count` = count of `status: "paid"` orders and a `shop-status`
-  snapshot. Successful vendor shop toggles broadcast `{ isOpen, isActive }` to that room;
-  `public/js/shop-status.js` reconciles Pending Orders and Manage Menu controls.
+  snapshot containing manual `isOpen` plus derived effective availability. Vendor toggles,
+  hours writes, and admin shop settings publish changed snapshots to that room.
+- Students emit `shop-availability:join(shopId)` → a separate public
+  `shop-availability:<id>` room and receive public status only; they never join the vendor
+  pending-count room for this data. Each app instance synchronizes effective status at startup
+  and every 30 seconds; each emits to its local clients. Reconnect/PWA resume re-joins for a
+  fresh versioned snapshot (`updatedAt` + `evaluatedAt`); clients ignore stale messages and a
+  terminal deletion tombstone cannot be overwritten by an older live status. The derived
+  status is never persisted and scheduled boundaries never mutate the manual `Shop.isOpen`
+  preference.
 - Student menu pages emit `menu:join(shopId)` → room `menu:<id>`; the server sends a
   snapshot on join/reconnect and broadcasts `menu:availability` after vendor inventory or
-  manual availability changes and after confirmed-order direct stock deductions/restores.
+  manual availability changes and after confirmed-order direct stock deductions/restores. Vendor
+  toggle paint follows effective availability only; midnight expiry is calculation-level
+  (`manualOverrideAt` IST-day check), never a scheduler write.
+  Vendor/admin menu deletion emits `menu:item-deleted`; admin menu reset and shop deletion
+  emit `menu:reset`, so an open student menu removes stale rows and reapplies its current
+  filters.
 - Emit sites: `routes/orders.js` (4), `routes/vendor.js` (3), `routes/webhooks.js` (1),
   and direct inventory deductions/restores through `utils/inventory.js`.
 - FCM: vendor "new order" per order id; student "order ready" only after the atomic
@@ -153,9 +166,10 @@ not by a generic policy layer.
 
 1. Large route files: `routes/admin.js` (~2.3k lines), `routes/vendor.js` (~1.6k),
    `routes/orders.js` (~1.3k) mix validation, business logic and rendering.
-2. Single-process assumptions: in-memory session store; `utils/menu-reset.js` uses an
-   in-process lock Map. Automatic order readiness is not one of them: the schedule is
-   persisted on the order and the transition is atomic, so every instance may sweep safely.
+2. `utils/menu-reset.js` uses an in-process lock Map. Automatic order readiness is
+   cross-instance safe: its schedule is persisted on the order and transition is atomic.
+   Availability change tracking is process-local; every instance runs its own read-only sweep
+   and publishes to its own Socket.IO clients, while join/reconnect snapshots resynchronize.
 3. Inventory correctness depends on deployment topology: transactions only on replica
    sets (`supportsMongoTransactions`), otherwise atomic conditional updates + compensation.
 4. Socket.IO has no authentication; any client can join a menu room. Student menu

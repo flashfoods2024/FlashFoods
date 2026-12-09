@@ -1,7 +1,7 @@
 # Business Rules
 
-> Behaviour the application actually implements, verified against source on 2026-12-04
-> (revision `00dd9d3` plus the uncommitted order-fulfilment change). Planned work is marked
+> Behaviour the application actually implements, verified against source on 2026-12-08
+> (revision `e681f46` plus the master reliability work). Planned work is marked
 > **Planned**; unimplemented gateway options are marked **Not implemented** and must never be
 > described as working.
 
@@ -54,8 +54,19 @@ existing sessions are cleared by `attachUser`.
 - Two independent flags: `isActive` (admin) and `isOpen` (vendor). A disabled shop cannot
   be opened by its vendor and is not browsable. Pending Orders and Manage Menu share the
   same one-click `isOpen` control; closing never changes existing orders.
-- Operating hours (`openingTime`/`closingTime`, `utils/shop-hours.js`) determine
-  availability; overnight windows are supported.
+- Effective availability is `isActive && isOpen && isWithinOperatingHours` from
+  `utils/shop-hours.js#getShopAvailability`. `isOpen` is the vendor's persisted manual
+  preference; operating-hour boundaries never write it. A manually open shop closes
+  effectively at `closingTime` and becomes available at its next `openingTime`. A manually
+  closed or inactive shop stays unavailable when hours open. Hours use IST, are recurring
+  daily windows, and overnight windows are supported.
+- Vendor Pending Orders and Manage Menu display effective status separately from the manual
+  preference. A process-local 30-second synchronizer broadcasts only changed public status;
+  room joins/reconnects and PWA resume get a fresh server snapshot. Student shop-list and
+  menu status are updated through the separate public `shop-availability:<shopId>` room,
+  never the vendor room that carries pending counts. New-order routes still validate
+  availability server-side. Closing a shop does not cancel, block acceptance of, or stop
+  auto-ready for already-paid/accepted orders.
 - Pickup slots (`pickupSlots`: enabled, start/end, duration, capacity, legacy `daysAhead`):
   server-side atomic capacity via `PickupSlotBooking` (`shop + slotStart` unique,
   atomic `$inc`). The lead time is the order's maximum effective preparation time; the
@@ -92,6 +103,9 @@ existing sessions are cleared by `attachUser`.
   (`utils/menu-sort.js`, a stable partition using `isMenuItemOrderable`). Search, category
   and food-type filters only hide rows, and live availability updates re-apply the same
   grouping, so the priority survives both without extra requests.
+- Vendor/admin deletion removes an item from connected student menus through
+  `menu:item-deleted`; an admin menu reset or shop deletion clears the shop's rows through
+  `menu:reset`. Historical order item snapshots remain unchanged.
 - Inventory (opt-in per item): `inventoryEnabled` and `inventoryStock`; configured stock is
   the current purchasable quantity. `inventoryReserved` and `inventoryReservation` are
   deprecated historical audit fields and never affect availability. Stock is deducted only
@@ -157,12 +171,17 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
   shop, stamps `collectedAt` on the server and records `pickupMethod: "manual"`. It is
   replay-safe and reuses the same inventory completion and invoice issuance as verified
   pickup; the OTP/QR credential stays stored but is no longer usable.
-- Automatic readiness never accepts an order: only an already-`accepted` order whose snapshot
-  opted in and whose persisted `pickupTime` is a real date at or before now becomes
-  `ready_for_pickup`. A missing/invalid pickup time stays manual, and the vendor can always
-  mark an accepted order ready early. The durable sweep runs at boot and every 30 seconds, so
-  overdue orders catch up after downtime; the atomic transition is the claim, so concurrent
-  instances produce exactly one transition and one ready dispatch.
+- Automatic readiness never accepts an order: only an already-`accepted` order whose
+  acceptance-time snapshot is true and whose persisted `pickupTime` is a BSON Date at or
+  before now becomes `ready_for_pickup`. The snapshot is true only when the shop setting was
+  on and a valid pickup Date existed at acceptance; a missing/invalid time is manual-only.
+  Later shop-setting changes never rewrite existing snapshots. Accepted-order cards show
+  `AUTO-READY AT PICKUP` or `MANUAL READY ONLY` from that persisted eligibility snapshot. The
+  vendor can always mark an accepted order ready early. The unchanged durable sweep runs at
+  boot and every 30 seconds; overdue orders catch up after downtime, and the atomic transition
+  is the claim, so concurrent instances produce exactly one transition and one ready dispatch.
+  Non-idle sweep logs include timestamp, process id, duration and scanned/ready/conflict/failure
+  counts; normal empty sweeps stay quiet.
 - Orders store an item snapshot (name, price, quantity, variant, per-line status), so
   later menu edits never rewrite history.
 
@@ -215,16 +234,17 @@ pending_payment ──verify/webhook/mock──► paid ──vendor accept─�
 
 ## 9. Pickup
 
-- Primary: vendor scans the student's signed QR (`utils/qr-pickup.js`,
-  `POST /vendor/verify-qr`); replay returns 409.
-- Backup: 6-digit OTP (`utils/otp.js`, `POST /vendor/verify`), scoped to the vendor's shop
-  and `ready_for_pickup`.
-- The vendor can also press **Complete Order** on a `ready_for_pickup` card. It is the primary
-  action; OTP and QR remain available as secondary verification. Manual completion is scoped
-  to the owning shop, atomic and server-stamped (`pickupMethod: "manual"`), and never bypasses
-  the `ready_for_pickup` precondition or a cancellation.
-- Verification UI lives on **Pending Orders** (OTP bar, per-order OTP, QR scanner). There is
-  no dedicated Verify Pickup page; `GET /vendor/verify` returns 404.
+- **Complete Order** is the primary vendor action for a `ready_for_pickup` order. It is
+  scoped to the owning shop, atomic and server-stamped (`pickupMethod: "manual"`), and never
+  bypasses the `ready_for_pickup` precondition or a cancellation.
+- Optional alternatives are **Verify OTP** (`utils/otp.js`, `POST /vendor/verify`) and
+  **Scan QR** (`utils/qr-pickup.js`, `POST /vendor/verify-qr`). One always-visible global
+  Pickup Verification panel above the pending cards contains the ready count, six-digit OTP
+  input and both actions; cards do not duplicate those controls. OTP remains server-authoritative
+  and is not included in the pending-order polling payload. The details page retains the same
+  primary Complete Order action with OTP as a secondary option.
+- Verification UI lives on **Pending Orders** and ready-order details; there is no dedicated
+  Verify Pickup page, and `GET /vendor/verify` returns 404.
 - Neither QR nor OTP expires by time; credential validity is the order status. Completion
   invalidates both.
 - Forbidden: extra pickup states, student-scans-vendor, bypassing `ready_for_pickup`.

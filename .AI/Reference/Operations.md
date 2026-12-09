@@ -1,6 +1,6 @@
 # Reference — Operations
 
-> Commands verified against `package.json` and `build-scripts/` on 2026-12-04; OAuth
+> Commands verified against `package.json` and `build-scripts/` on 2026-12-08; OAuth
 > deployment notes re-verified against source on 2026-11-10.
 > **Only variable names appear here — never values.**
 
@@ -58,6 +58,13 @@ Do not print, copy or commit any value.
 - `scripts/diagnose-invoice-fields.mjs`, `scripts/measure-invoice-render.mjs`,
   `scripts/render-audit-samples.mjs` — invoice debugging (local only).
 - Boot logs report DB selection and whether FCM/Gemini are configured (presence only).
+- Effective shop availability is read-only derived from `isActive`, the manual `isOpen`
+  preference, and IST operating hours. Each toggle stamps `Shop.manualOverrideAt`; the
+  calculation ignores overrides from a previous IST day so the schedule takes over at
+  midnight (legacy documents without a stamp keep always-persist behaviour; persisted `isOpen`
+  is retained for computing the next toggle). Each app instance checks for status changes at boot and
+  every 30 seconds; logs appear only when availability changes or a sweep fails. The timer
+  never writes `Shop.isOpen`.
 
 ## 5. Deployment notes
 
@@ -72,11 +79,21 @@ Do not print, copy or commit any value.
 4. Automatic order readiness needs no external scheduler: each instance sweeps at boot and
    every 30 seconds (`utils/order-readiness.js`), using persisted `pickupTime` and an atomic
    transition. Multiple instances are safe. An order without a valid `pickupTime` stays
-   manual, and the sweep only catches up while the app is running.
-5. Do not enable the `testing` shop slug in production; mock checkout is gated to it.
-6. Remove the temporary payment debug logging in `routes/orders.js` before shipping.
-7. No rate limiting is enabled by product decision — do not add one silently.
-8. Google sign-in needs a build that contains it, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and a
+   manual, and the sweep only catches up while the app is running. Non-idle sweep logs include
+   an ISO timestamp, process id, duration, scanned/ready/conflict/failure counts; idle sweeps
+   stay quiet while errors, conflicts and overlapping (`skipped`) sweeps remain visible.
+5. Scheduled shop closing uses the existing IST hours fields and does not mutate the vendor's
+   manual `isOpen` preference. Every instance runs its own read-only availability sweep, so
+   connected clients on that instance receive boundary changes even without a Socket.IO
+   adapter. Public `shop-availability:<id>` joins expose only shop status, never vendor
+   pending counts; reconnect/PWA resume receives a fresh snapshot. Server-side checks remain
+   authoritative for cart/order initiation. A sleeping process catches up on startup/request;
+   in-browser status may therefore lag while the hosting process is asleep.
+6. Do not enable the `testing` shop slug in production; mock checkout is gated to it.
+7. Payment diagnostics go through the structured `utils/payment-log.js` allowlist; do not
+   reintroduce raw gateway credentials or payload logging.
+8. No rate limiting is enabled by product decision — do not add one silently.
+9. Google sign-in needs a build that contains it, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, and a
    callback the Google Cloud OAuth client authorizes. The callback must be the public HTTPS origin
    (`APP_URL`); production refuses any other origin (`googleRedirectUriProblem`). Pages, OAuth and
    the session must be served by the same origin — a localhost page cannot hold this app's session

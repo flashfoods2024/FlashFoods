@@ -27,3 +27,22 @@ ui_redesign/
 storage/
 
 test-results/
+# --- QA evidence and screenshots (regeneratable, not source) ---
+QA/**/*.png
+QA/**/*.jpg
+QA/**/*.jpeg
+QA/**/*.webp
+
+# Runtime artifacts
+storage/
+temp/
+test-results/
+playwright-report/
+
+# Generated context dumps (regeneratable from source)
+COMPLETE_APP_CONTEXT.md
+MASTER_SUMMARY.md
+session-*.md
+
+# Secrets
+.env

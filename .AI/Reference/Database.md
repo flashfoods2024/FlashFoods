@@ -1,6 +1,6 @@
 # Reference — Database
 
-> Verified 2026-11-03 against `models/*.js` and `config/db.js`.
+> Verified 2026-12-08 against `models/*.js` and `config/db.js`.
 
 ## 1. Connection
 
@@ -29,11 +29,13 @@ challenge is consumed atomically.
 
 ### `Shop` — `models/Shop.js`
 `name`, `slug` (unique), `vendor` → `User`, `isActive` (admin), `isOpen` (vendor),
+`manualOverrideAt` (IST day of last toggle; previous-day overrides expire),
 `openingTime`/`closingTime`, `paymentGateway: razorpay|easebuzz|phonepe|paytm|bharatpe`,
 `paymentConfigured`, `paymentSettings.{razorpay,easebuzz,phonepe}` (embedded secrets),
 `pickupSlots { enabled, startTime, endTime, durationMinutes, capacity, daysAhead }`,
 `discount { enabled, percent }`, `parcelChargeEnabled`, `parcelCharge`,
-`orderAutomation { autoReadyAtPickupTime }` (default `false`; existing documents read false).
+`orderAutomation { autoReadyAtPickupTime }` (default `false`; new shops get false and legacy
+documents read false without a backfill).
 `pickupSlots.durationMinutes` is both the slot width and the fallback preparation time;
 `MenuItem.prepTimeMinutes` overrides it per item.
 
@@ -48,8 +50,9 @@ challenge is consumed atomically.
 (`name`, `price`, `quantity`, `variantId/Name/Price`, `prepTimeMinutes`, `status`, `lineTotal`), `total`,
 `orderType`, `parcelCharge`, `status: pending_payment|paid|accepted|ready_for_pickup|completed|cancelled`,
 `pickupOtp`, `pickupTime`, `pickupMethod: qr|otp|manual`, `collectedAt`,
-`orderAutomation { autoReadyAtPickupTime }` (acceptance-time snapshot; the order's own
-`pickupTime` is the only schedule),
+`orderAutomation { autoReadyAtPickupTime }` (acceptance-time eligibility snapshot; true only
+when the shop setting is on and a valid `pickupTime` Date exists; the order's own `pickupTime`
+is the only schedule),
 `razorpayOrderId`, `razorpayPaymentId`, `gatewayTxnId`, `webhookEventId` (idempotency),
 `amountChargedPaise`, `paymentNote`, `transactionId`, `refundStatus`, `refundId`,
 `refundAmountPaise`, adjustment fields (`adjustedAt`, `originalTotal`,
