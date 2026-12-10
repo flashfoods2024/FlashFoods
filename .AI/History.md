@@ -783,3 +783,34 @@ scheduler write, schema migration, hours-math or socket change.
 **Tests.** New midnight-expiry unit coverage (expired/ same-day/legacy), override-stamp route test,
 pending-state `aria-pressed` aligned to the effective-paint rule, and `aria-pressed` assertions at
 all five widths in both Chromium flows. Focused shop suites **62/62**; full `npm test` **762/762**.
+
+## 2026-12-10 — Vendor analytics dashboard (+ orchestration system)
+
+**Problem.** The vendor profile had period KPIs and a quantity-ranked top-5 but
+no prior-period comparison, no sales graph, no revenue ranking, no business
+insights and no export. A parallel mandate required a persistent,
+agent-independent orchestration system (`.AI/` knowledge base, CLI, `AGENTS.md`).
+
+**Change.** Extended the existing analytics stack instead of replacing it:
+`utils/vendor-analytics.js` gained IST `$dateTrunc` series pipelines (hourly /
+daily / weekly with JS zero-fill), previous-window comparison (null change on
+zero baseline), one-round-trip hour/weekday insight aggregates gated on
+traffic (≥7 orders for weekday claims), revenue-sortable best sellers and an
+aggregates-only CSV builder. `routes/vendor-profile.js` passes `sort` through
+and adds `GET /vendor/profile/analytics/export` under the same session-derived
+shop guards. `views/vendor/profile.ejs` reuses the admin page's Chart.js 4.4.0
+pattern for the metric-switchable graph plus deltas, insights, sort toggle and
+export link. Methodology verified against source (completed-only, `total`
+already reflects adjustments, removed lines excluded, attempts are not
+orders). No schema, migration, dependency or index change. New durable
+contract: `.AI/Reference/Analytics.md`. Orchestration: `scripts/orchestrator.mjs`
+(9 commands, allowlisted verify, JSON state), compat `.AI/` docs, expanded
+`AGENTS.md`, `tests/unit/orchestrator.test.js`.
+
+**Tests.** Analytics suite 28 → 40 pure unit tests (buckets, zero-fill,
+comparison, insights gating, CSV escaping); vendor-profile 45/45 incl. new
+pipelines against in-memory Mongo and IDOR/query-ignored isolation checks;
+orchestrator suite 11/11; full `npm run test:unit` **785/785** via
+`verify --full`; `git diff --check` clean; graph rebuilt (2204 nodes).
+Implementation report: `.AI/reports/implementation/
+vendor-analytics-dashboard-2026-12-10-2026-12-10.md`.

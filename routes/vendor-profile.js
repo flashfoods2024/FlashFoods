@@ -9,6 +9,8 @@ import {
 } from "../middleware/auth.js";
 import { normalizeQuery } from "../utils/admin.js";
 import {
+  BEST_SELLER_SORTS,
+  buildAnalyticsCsv,
   getVendorProfileAnalytics,
   validateVendorProfileUpdate,
 } from "../utils/vendor-analytics.js";
@@ -96,12 +98,45 @@ vendorProfileRouter.get(
         range: normalizeQuery(req.query.range) || "month",
         startDate: normalizeQuery(req.query.startDate),
         endDate: normalizeQuery(req.query.endDate),
+        sort: BEST_SELLER_SORTS.includes(normalizeQuery(req.query.sort))
+          ? normalizeQuery(req.query.sort)
+          : "quantity",
       });
 
       if (!analytics.ok) {
         return res.status(400).json(analytics);
       }
       return res.json(analytics);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// CSV export of the same analytics payload. Aggregates only — no customer
+// names, phones, addresses or order identifiers are ever serialized.
+vendorProfileRouter.get(
+  "/vendor/profile/analytics/export",
+  ...VENDOR_GUARDS,
+  async (req, res, next) => {
+    try {
+      const analytics = await getVendorProfileAnalytics({
+        shopId: req.vendorShopId,
+        range: normalizeQuery(req.query.range) || "month",
+        startDate: normalizeQuery(req.query.startDate),
+        endDate: normalizeQuery(req.query.endDate),
+        sort: BEST_SELLER_SORTS.includes(normalizeQuery(req.query.sort))
+          ? normalizeQuery(req.query.sort)
+          : "quantity",
+      });
+
+      if (!analytics.ok) {
+        return res.status(400).json(analytics);
+      }
+      const filename = `flashfoods-analytics-${analytics.startDate}_to_${analytics.endDate}.csv`;
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.send(buildAnalyticsCsv(analytics));
     } catch (err) {
       return next(err);
     }

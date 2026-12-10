@@ -22,7 +22,8 @@
     "build:version": "node build-scripts/generate-version.js",
     "vendor:liquidgl": "node build-scripts/vendor-liquidgl.js",
     "vendor:pdfjs": "node build-scripts/vendor-pdfjs.js",
-    "build": "npm run build:version"
+    "build": "npm run build:version",
+    "orchestrator": "node scripts/orchestrator.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

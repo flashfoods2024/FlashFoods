@@ -1,0 +1,158 @@
+{
+  "at": "2026-12-10T07:37:26.185Z",
+  "areas": {
+    "routes": {
+      "files": 14,
+      "sample": [
+        "routes/admin.js",
+        "routes/api/authMe.js",
+        "routes/api/fcm.js",
+        "routes/auth.js",
+        "routes/billing.js",
+        "routes/cart.js",
+        "routes/menu.js",
+        "routes/orders.js",
+        "routes/profile.js",
+        "routes/shops.js",
+        "routes/vendor-inventory.js",
+        "routes/vendor-profile.js"
+      ]
+    },
+    "models": {
+      "files": 11,
+      "sample": [
+        "models/FcmToken.js",
+        "models/InventoryReset.js",
+        "models/Invoice.js",
+        "models/InvoiceCounter.js",
+        "models/InvoiceTemplate.js",
+        "models/MenuItem.js",
+        "models/Order.js",
+        "models/OtpChallenge.js",
+        "models/PickupSlotBooking.js",
+        "models/Shop.js",
+        "models/User.js"
+      ]
+    },
+    "middleware": {
+      "files": 6,
+      "sample": [
+        "middleware/auth.js",
+        "middleware/billingUpload.js",
+        "middleware/csrfConfig.js",
+        "middleware/csrfOriginProtection.js",
+        "middleware/requireDb.js",
+        "middleware/upload.js"
+      ]
+    },
+    "utils": {
+      "files": 47,
+      "sample": [
+        "utils/admin.js",
+        "utils/discount.js",
+        "utils/email.js",
+        "utils/food-type.js",
+        "utils/google-auth.js",
+        "utils/inventory-reset.js",
+        "utils/inventory.js",
+        "utils/invoice/canonical.js",
+        "utils/invoice/format.js",
+        "utils/invoice/header-measure.js",
+        "utils/invoice/invoice-data.js",
+        "utils/invoice/invoice-generator.js"
+      ]
+    },
+    "views": {
+      "files": 55,
+      "sample": [
+        "views/admin/analytics.ejs",
+        "views/admin/dashboard.ejs",
+        "views/admin/menus/index.ejs",
+        "views/admin/orders/index.ejs",
+        "views/admin/orders/show.ejs",
+        "views/admin/partials/layout-end.ejs",
+        "views/admin/partials/layout-start.ejs",
+        "views/admin/partials/sidebar.ejs",
+        "views/admin/shops/form.ejs",
+        "views/admin/shops/index.ejs",
+        "views/admin/shops/payment-settings.ejs",
+        "views/admin/shops/show.ejs"
+      ]
+    },
+    "config": {
+      "files": 7,
+      "sample": [
+        "config/cloudinary.js",
+        "config/db.js",
+        "config/easebuzz.js",
+        "config/firebase-admin.js",
+        "config/phonepe.js",
+        "config/razorpay.js",
+        "config/session.js"
+      ]
+    },
+    "socket": {
+      "files": 1,
+      "sample": [
+        "socket/index.js"
+      ]
+    },
+    "tests/unit": {
+      "files": 53,
+      "sample": [
+        "tests/unit/auth-redirect.test.js",
+        "tests/unit/billing-access.test.js",
+        "tests/unit/billing-draft.test.js",
+        "tests/unit/cart-line.test.js",
+        "tests/unit/discount.test.js",
+        "tests/unit/f07-pickup.test.js",
+        "tests/unit/f07-qr-guard.test.js",
+        "tests/unit/fcm-client.test.js",
+        "tests/unit/fcm-targeting.test.js",
+        "tests/unit/fcm.test.js",
+        "tests/unit/google-auth.test.js",
+        "tests/unit/inventory.test.js"
+      ]
+    },
+    "public/js": {
+      "files": 12,
+      "sample": [
+        "public/js/billing-template-editor.js",
+        "public/js/billing-template-editor.js.backup",
+        "public/js/firebase/firebase-app-compat.js",
+        "public/js/firebase/firebase-messaging-compat.js",
+        "public/js/firebase-client.js",
+        "public/js/menu-table.js",
+        "public/js/notification-manager.js",
+        "public/js/shop-availability.js",
+        "public/js/shop-status.js",
+        "public/js/student-glass.js",
+        "public/js/update-manager.js",
+        "public/js/vendor/liquidGL.js"
+      ]
+    }
+  },
+  "totals": {
+    "files": 206
+  },
+  "envVars": [
+    "PORT",
+    "MONGODB_URI",
+    "MONGO_URI",
+    "SESSION_SECRET",
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "EASEBUZZ_MERCHANT_KEY",
+    "EASEBUZZ_SALT",
+    "EASEBUZZ_ENV",
+    "PHONEPE_CLIENT_ID",
+    "PHONEPE_CLIENT_SECRET",
+    "PHONEPE_CLIENT_VERSION",
+    "PHONEPE_ENV",
+    "GEMINI_API_KEY"
+  ]
+}

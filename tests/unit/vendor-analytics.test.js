@@ -4,17 +4,28 @@ import { spawnSync } from "node:child_process";
 import mongoose from "mongoose";
 import {
   BEST_SELLER_LIMIT,
+  buildAnalyticsCsv,
   buildBestSellersPipeline,
+  buildInsightsPipeline,
   buildPeriodsPipeline,
+  buildSeriesBuckets,
+  buildSeriesPipeline,
   buildSummaryPipeline,
+  compareSummaries,
   endOfIstDay,
   formatIstDate,
   normalizeBestSellers,
   parseIstDate,
+  percentChange,
+  previousRange,
   resolveDateRange,
+  resolveGranularity,
   roundMoney,
+  shapeInsights,
+  shapeSeries,
   summarizeAnalytics,
   summarizePeriods,
+  truncIst,
   validateVendorProfileUpdate,
 } from "../../utils/vendor-analytics.js";
 
@@ -421,4 +432,159 @@ test("IST day/week/month boundaries are identical in every host timezone", () =>
     ["2026-09-19T18:30:00.000Z", "2026-09-13T18:30:00.000Z", "2026-08-31T18:30:00.000Z"],
     ["2026-09-12T18:30:00.000Z", "2026-09-06T18:30:00.000Z", "2026-08-31T18:30:00.000Z"],
   ]);
+});
+
+// ---------------------------------------------------------------------------
+// Dashboard extension: series, comparison, insights, CSV
+// ---------------------------------------------------------------------------
+
+test("resolveGranularity picks hourly/daily/weekly by range length", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const start = new Date("2026-09-19T18:30:00.000Z"); // IST midnight Sep 20
+  assert.equal(resolveGranularity(start, new Date(start.getTime() + day - 1)), "hourly");
+  assert.equal(resolveGranularity(start, new Date(start.getTime() + 2 * day - 1)), "hourly");
+  assert.equal(resolveGranularity(start, new Date(start.getTime() + 7 * day - 1)), "daily");
+  assert.equal(resolveGranularity(start, new Date(start.getTime() + 62 * day - 1)), "daily");
+  assert.equal(resolveGranularity(start, new Date(start.getTime() + 63 * day - 1)), "weekly");
+});
+
+test("buildSeriesBuckets covers a full IST day with 24 hourly buckets", () => {
+  const start = new Date("2026-09-19T18:30:00.000Z");
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+  const { granularity, buckets } = buildSeriesBuckets(start, end);
+  assert.equal(granularity, "hourly");
+  assert.equal(buckets.length, 24);
+  assert.equal(buckets[0].label, "12am");
+  assert.equal(buckets[12].label, "12pm");
+  assert.equal(buckets[23].label, "11pm");
+});
+
+test("truncIst matches Mongo $dateTrunc semantics (IST, Monday weeks)", () => {
+  // Sunday 2026-09-20 13:00 IST.
+  const sunday = new Date("2026-09-20T07:30:00.000Z");
+  assert.equal(truncIst(sunday, "hourly").toISOString(), "2026-09-20T07:30:00.000Z");
+  assert.equal(truncIst(sunday, "daily").toISOString(), "2026-09-19T18:30:00.000Z");
+  // Week truncates to Monday 2026-09-14 IST start.
+  assert.equal(truncIst(sunday, "weekly").toISOString(), "2026-09-13T18:30:00.000Z");
+});
+
+test("shapeSeries zero-fills intervals the database never saw", () => {
+  const start = new Date("2026-09-19T18:30:00.000Z");
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+  const skeleton = buildSeriesBuckets(start, end);
+  const noonKey = new Date("2026-09-20T06:30:00.000Z").toISOString();
+  const points = shapeSeries(skeleton, {
+    summary: [{ _id: new Date(noonKey), orders: 3, revenue: 450 }],
+    items: [{ _id: new Date(noonKey), itemsSold: 5 }],
+  });
+  assert.equal(points.length, 24);
+  assert.deepEqual(points[12], { label: "12pm", orders: 3, revenue: 450, itemsSold: 5 });
+  assert.deepEqual(points[0], { label: "12am", orders: 0, revenue: 0, itemsSold: 0 });
+  assert.deepEqual(points[23], { label: "11pm", orders: 0, revenue: 0, itemsSold: 0 });
+});
+
+test("previousRange is the equivalent-duration window ending 1ms before start", () => {
+  const start = new Date("2026-09-19T18:30:00.000Z");
+  const end = new Date("2026-09-26T18:29:59.999Z"); // 7 full IST days
+  const prev = previousRange(start, end);
+  assert.equal(prev.end.toISOString(), "2026-09-19T18:29:59.999Z");
+  assert.equal(prev.end.getTime() - prev.start.getTime() + 1, end.getTime() - start.getTime() + 1);
+});
+
+test("percentChange returns null without a baseline, never Infinity", () => {
+  assert.equal(percentChange(100, 50), 100);
+  assert.equal(percentChange(75, 100), -25);
+  assert.equal(percentChange(0, 0), null);
+  assert.equal(percentChange(50, 0), null);
+  assert.equal(percentChange(0, 100), -100);
+});
+
+test("compareSummaries pairs every metric with its previous value and change", () => {
+  const cmp = compareSummaries(
+    { orders: 10, revenue: 1000, itemsSold: 25, averageOrderValue: 100 },
+    { orders: 8, revenue: 800, itemsSold: 20, averageOrderValue: 100 },
+  );
+  assert.deepEqual(cmp.orders, { value: 10, previous: 8, changePct: 25 });
+  assert.deepEqual(cmp.averageOrderValue, { value: 100, previous: 100, changePct: 0 });
+  const empty = compareSummaries(
+    { orders: 0, revenue: 0, itemsSold: 0, averageOrderValue: 0 },
+    undefined,
+  );
+  assert.equal(empty.revenue.changePct, null);
+});
+
+test("best sellers pipeline supports revenue ranking, quantity stays default", () => {
+  const qty = buildBestSellersPipeline(shopId, NOW, NOW);
+  assert.deepEqual(qty[4].$sort, { quantity: -1, revenue: -1, _id: 1 });
+  const rev = buildBestSellersPipeline(shopId, NOW, NOW, 5, "revenue");
+  assert.deepEqual(rev[4].$sort, { revenue: -1, quantity: -1, _id: 1 });
+});
+
+test("series pipeline groups by IST-truncated buckets with a weekly Monday start", () => {
+  const daily = buildSeriesPipeline(shopId, NOW, NOW, "daily");
+  assert.equal(daily[0].$match.status, "completed");
+  const groupStage = daily[1].$facet.summary[0].$group;
+  assert.deepEqual(groupStage._id.$dateTrunc.unit, "day");
+  assert.equal(groupStage._id.$dateTrunc.timezone, "Asia/Kolkata");
+  const weekly = buildSeriesPipeline(shopId, NOW, NOW, "weekly");
+  assert.equal(weekly[1].$facet.summary[0].$group._id.$dateTrunc.startOfWeek, "Monday");
+});
+
+test("shapeInsights names the peak hour and gates weekday claims on traffic", () => {
+  const facet = {
+    byHour: [
+      { _id: 13, orders: 9, revenue: 900 },
+      { _id: 12, orders: 4, revenue: 400 },
+    ],
+    byWeekday: [
+      { _id: 1, orders: 8, revenue: 800 },
+      { _id: 2, orders: 5, revenue: 500 },
+    ],
+  };
+  const rich = shapeInsights(facet, 13, 12.5);
+  assert.deepEqual(rich.peakHour, { hour: 13, orders: 9, revenue: 900 });
+  assert.equal(rich.bestWeekday.weekday, "Sunday");
+  assert.equal(rich.worstWeekday.weekday, "Monday");
+  assert.equal(rich.trendPct, 12.5);
+  // Thin traffic: no best/worst claims, but the peak hour still stands.
+  const thin = shapeInsights(facet, 3, null);
+  assert.ok(thin.peakHour);
+  assert.equal(thin.bestWeekday, null);
+  assert.equal(thin.worstWeekday, null);
+  assert.equal(thin.trendPct, null);
+  // No sales at all: every insight is null, never fabricated.
+  const empty = shapeInsights({ byHour: [], byWeekday: [] }, 0, null);
+  assert.deepEqual(empty, { peakHour: null, bestWeekday: null, worstWeekday: null, trendPct: null });
+});
+
+test("insights pipeline aggregates IST hour and weekday in one round trip", () => {
+  const pipeline = buildInsightsPipeline(shopId, NOW, NOW);
+  assert.equal(pipeline[0].$match.status, "completed");
+  assert.ok(pipeline[1].$facet.byHour);
+  assert.ok(pipeline[1].$facet.byWeekday);
+});
+
+test("CSV export carries aggregates only, with RFC-4180 escaping", () => {
+  const csv = buildAnalyticsCsv({
+    label: "This week",
+    startDate: "2026-09-14",
+    endDate: "2026-09-20",
+    summary: { orders: 10, revenue: 1000, itemsSold: 25, averageOrderValue: 100 },
+    comparison: {
+      orders: { value: 10, previous: 8, changePct: 25 },
+      revenue: { value: 1000, previous: 800, changePct: 25 },
+    },
+    series: {
+      granularity: "daily",
+      points: [{ label: "2026-09-14", orders: 2, revenue: 200, itemsSold: 5 }],
+    },
+    bestSellers: [{ name: 'Paneer, "Special" Thali', quantity: 4, revenue: 400 }],
+    insights: { peakHour: { hour: 13, orders: 9 }, bestWeekday: null, worstWeekday: null, trendPct: 25 },
+  });
+  assert.match(csv, /FlashFoods Vendor Analytics Report/);
+  assert.match(csv, /"Paneer, ""Special"" Thali",4,400/);
+  assert.match(csv, /2026-09-14,2,200,5/);
+  assert.ok(!/customer/i.test(csv));
+  assert.ok(!/phone/i.test(csv));
+  assert.ok(!/address/i.test(csv));
 });

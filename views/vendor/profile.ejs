@@ -160,30 +160,61 @@
     <article class="card analytics-kpi-card">
       <p class="analytics-kpi-label">Total Orders</p>
       <p class="analytics-kpi-value" data-kpi="orders"><%= count(summary.orders) %></p>
+      <p class="analytics-kpi-delta" data-delta="orders"></p>
       <p class="analytics-kpi-desc" id="vendor-range-label"><%= a ? a.label : "Selected period" %></p>
     </article>
     <article class="card analytics-kpi-card">
       <p class="analytics-kpi-label">Total Revenue</p>
       <p class="analytics-kpi-value" data-kpi="revenue"><%= money(summary.revenue) %></p>
+      <p class="analytics-kpi-delta" data-delta="revenue"></p>
       <p class="analytics-kpi-desc">Completed orders</p>
     </article>
     <article class="card analytics-kpi-card">
       <p class="analytics-kpi-label">Items Sold</p>
       <p class="analytics-kpi-value" data-kpi="itemsSold"><%= count(summary.itemsSold) %></p>
+      <p class="analytics-kpi-delta" data-delta="itemsSold"></p>
       <p class="analytics-kpi-desc">Removed items excluded</p>
     </article>
     <article class="card analytics-kpi-card">
       <p class="analytics-kpi-label">Avg Order Value</p>
       <p class="analytics-kpi-value" data-kpi="averageOrderValue"><%= money(summary.averageOrderValue) %></p>
+      <p class="analytics-kpi-delta" data-delta="averageOrderValue"></p>
       <p class="analytics-kpi-desc">Revenue / Orders</p>
     </article>
   </div>
 
+  <section class="card analytics-chart-card" aria-label="Sales graph">
+    <div class="analytics-table-header">
+      <h2 class="h2">Sales Graph</h2>
+      <div class="analytics-date-btns" role="group" aria-label="Graph metric">
+        <button type="button" class="analytics-date-btn is-active" data-metric="revenue">Revenue</button>
+        <button type="button" class="analytics-date-btn" data-metric="orders">Orders</button>
+        <button type="button" class="analytics-date-btn" data-metric="itemsSold">Items Sold</button>
+      </div>
+    </div>
+    <div class="analytics-chart-wrap">
+      <canvas id="vendor-sales-chart"></canvas>
+    </div>
+    <div class="analytics-empty" id="vendor-chart-empty" style="display: none">
+      <p class="muted">No sales in the selected period.</p>
+    </div>
+    <p class="muted small" id="vendor-chart-fallback" style="display: none">Chart library unavailable — figures above and the table below are unaffected.</p>
+  </section>
+
+  <section class="analytics-insight-grid" id="vendor-insights" style="display: none" aria-label="Business insights"></section>
+
   <section class="card admin-panel">
     <div class="analytics-table-header">
       <h2 class="h2">Best Sellers</h2>
-      <span class="muted small">Top 5 for the selected period</span>
+      <span class="analytics-table-actions">
+        <span class="analytics-date-btns" role="group" aria-label="Rank by">
+          <button type="button" class="analytics-date-btn is-active" data-sort="quantity">By Qty</button>
+          <button type="button" class="analytics-date-btn" data-sort="revenue">By Revenue</button>
+        </span>
+        <a class="btn btn--small" id="vendor-export-csv" href="/vendor/profile/analytics/export?range=month">Export CSV</a>
+      </span>
     </div>
+    <p class="muted small">Top 5 for the selected period</p>
     <div class="analytics-table-wrap">
       <table class="table analytics-table" id="vendor-best-sellers-table">
         <thead>
@@ -210,9 +241,12 @@
   </section>
 </section>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
   (function () {
     var rangeButtons = document.querySelectorAll(".analytics-date-btn[data-range]");
+    var metricButtons = document.querySelectorAll(".analytics-date-btn[data-metric]");
+    var sortButtons = document.querySelectorAll(".analytics-date-btn[data-sort]");
     var customWrap = document.getElementById("vendor-custom-range");
     var startInput = document.getElementById("vendor-start-date");
     var endInput = document.getElementById("vendor-end-date");
@@ -229,7 +263,9 @@
     var profileMsg = document.getElementById("vendor-profile-msg");
     var headerName = document.getElementById("vendor-profile-name");
 
-    var state = { range: "month", startDate: "", endDate: "" };
+    var state = { range: "month", startDate: "", endDate: "", metric: "revenue", sort: "quantity" };
+    var chart = null;
+    var lastSeries = null;
 
     function money(value) {
       return "\u20B9" + Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -301,6 +337,151 @@
         btn.disabled = isBusy;
       });
       applyBtn.disabled = isBusy;
+      metricButtons.forEach(function (btn) {
+        btn.disabled = isBusy;
+      });
+      sortButtons.forEach(function (btn) {
+        btn.disabled = isBusy;
+      });
+    }
+
+    function deltaText(entry, isMoney) {
+      if (!entry || entry.changePct === null || entry.changePct === undefined) {
+        return { text: "No prior period", cls: "" };
+      }
+      var sign = entry.changePct > 0 ? "+" : "";
+      var formatted = isMoney
+        ? money(entry.value) + " (prev " + money(entry.previous) + ")"
+        : count(entry.value) + " (prev " + count(entry.previous) + ")";
+      return {
+        text: sign + entry.changePct + "% vs prior · " + formatted,
+        cls: entry.changePct > 0 ? "is-up" : entry.changePct < 0 ? "is-down" : "",
+      };
+    }
+
+    function renderComparison(comparison) {
+      var moneyMetrics = { revenue: true, averageOrderValue: true };
+      ["orders", "revenue", "itemsSold", "averageOrderValue"].forEach(function (metric) {
+        var el = document.querySelector('[data-delta="' + metric + '"]');
+        if (!el) return;
+        var d = deltaText(comparison && comparison[metric], !!moneyMetrics[metric]);
+        el.textContent = d.text;
+        el.classList.remove("is-up", "is-down");
+        if (d.cls) el.classList.add(d.cls);
+      });
+    }
+
+    function metricValue(point) {
+      return Number(point[state.metric] || 0);
+    }
+
+    function renderChart(series) {
+      lastSeries = series;
+      var canvas = document.getElementById("vendor-sales-chart");
+      var emptyEl = document.getElementById("vendor-chart-empty");
+      var fallbackEl = document.getElementById("vendor-chart-fallback");
+      var points = (series && series.points) || [];
+      var hasSales = points.some(function (p) { return metricValue(p) > 0; });
+      emptyEl.style.display = hasSales ? "none" : "block";
+      if (typeof Chart === "undefined") {
+        fallbackEl.style.display = "block";
+        return;
+      }
+      fallbackEl.style.display = "none";
+      if (chart) {
+        chart.destroy();
+        chart = null;
+      }
+      var labels = points.map(function (p) { return p.label; });
+      var values = points.map(metricValue);
+      var metricLabel = state.metric === "revenue" ? "Revenue (₹)" : state.metric === "orders" ? "Orders" : "Items sold";
+      chart = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [{ label: metricLabel, data: values, borderWidth: 1 }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+    }
+
+    function renderInsights(insights) {
+      var wrap = document.getElementById("vendor-insights");
+      wrap.textContent = "";
+      if (!insights) {
+        wrap.style.display = "none";
+        return;
+      }
+      var cards = [];
+      if (insights.peakHour) {
+        cards.push({
+          label: "Peak ordering hour",
+          value: insights.peakHour.hour + ":00 IST",
+          detail: insights.peakHour.orders + " orders",
+        });
+      }
+      if (insights.bestWeekday) {
+        cards.push({
+          label: "Best weekday",
+          value: insights.bestWeekday.weekday,
+          detail: insights.bestWeekday.orders + " orders",
+        });
+      }
+      if (insights.worstWeekday) {
+        cards.push({
+          label: "Quietest weekday",
+          value: insights.worstWeekday.weekday,
+          detail: insights.worstWeekday.orders + " orders",
+        });
+      }
+      if (typeof insights.trendPct === "number") {
+        var sign = insights.trendPct > 0 ? "+" : "";
+        cards.push({
+          label: "Revenue trend vs prior period",
+          value: sign + insights.trendPct + "%",
+          detail: "Same-length previous period",
+        });
+      }
+      if (!cards.length) {
+        wrap.style.display = "none";
+        return;
+      }
+      cards.forEach(function (card) {
+        var article = document.createElement("article");
+        article.className = "card analytics-insight-card";
+        var label = document.createElement("p");
+        label.className = "analytics-insight-label";
+        label.textContent = card.label;
+        var value = document.createElement("p");
+        value.className = "analytics-insight-value";
+        value.textContent = card.value;
+        var detail = document.createElement("p");
+        detail.className = "analytics-insight-detail";
+        detail.textContent = card.detail;
+        article.appendChild(label);
+        article.appendChild(value);
+        article.appendChild(detail);
+        wrap.appendChild(article);
+      });
+      wrap.style.display = "grid";
+    }
+
+    function updateExportLink() {
+      var link = document.getElementById("vendor-export-csv");
+      if (!link) return;
+      var params = new URLSearchParams();
+      params.set("range", state.range);
+      if (state.range === "custom") {
+        params.set("startDate", state.startDate);
+        params.set("endDate", state.endDate);
+      }
+      params.set("sort", state.sort);
+      link.setAttribute("href", "/vendor/profile/analytics/export?" + params.toString());
     }
 
     function load() {
@@ -310,6 +491,8 @@
         params.set("startDate", state.startDate);
         params.set("endDate", state.endDate);
       }
+      params.set("sort", state.sort);
+      updateExportLink();
 
       setStatus("Loading analytics\u2026", false);
       setBusy(true);
@@ -336,6 +519,9 @@
           setKpi("averageOrderValue", money(data.summary.averageOrderValue));
           rangeLabelEl.textContent = data.label || "Selected period";
           renderBestSellers(data.bestSellers || []);
+          renderComparison(data.comparison);
+          renderChart(data.series);
+          renderInsights(data.insights);
           setStatus("");
         })
         .catch(function () {
@@ -382,6 +568,26 @@
       state.startDate = start;
       state.endDate = end;
       load();
+    });
+
+    metricButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.metric = btn.getAttribute("data-metric");
+        metricButtons.forEach(function (other) {
+          other.classList.toggle("is-active", other === btn);
+        });
+        if (lastSeries) renderChart(lastSeries);
+      });
+    });
+
+    sortButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.sort = btn.getAttribute("data-sort");
+        sortButtons.forEach(function (other) {
+          other.classList.toggle("is-active", other === btn);
+        });
+        load();
+      });
     });
 
     form.addEventListener("submit", function (event) {

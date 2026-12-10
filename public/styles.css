@@ -1988,6 +1988,28 @@ fieldset.fieldset legend {
   margin: 0;
 }
 
+.analytics-kpi-delta {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.analytics-kpi-delta.is-up {
+  color: #1a7f37;
+}
+
+.analytics-kpi-delta.is-down {
+  color: #b42318;
+}
+
+.analytics-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .analytics-table-wrap {
   overflow-x: auto;
 }
