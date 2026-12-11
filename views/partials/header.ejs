@@ -27,6 +27,16 @@
     </script>
     <script src="/js/firebase-client.js"></script>
     <% } %>
+    <% if (currentUser && currentUser.role === "vendor" && typeof vendorShop !== "undefined" && vendorShop && vendorShop._id) { %>
+    <script>
+      // One manager per vendor page: keeps the ringtone and the new-order
+      // redirect alive everywhere in the vendor dashboard, not only on the
+      // pending orders page.
+      if (!window._notificationManager && typeof NotificationManager !== "undefined") {
+        window._notificationManager = new NotificationManager("<%= vendorShop._id %>");
+      }
+    </script>
+    <% } %>
   </head>
   <body class="<%= currentUser && currentUser.role === 'student' ? ('student-portal' + ((currentPath === '/' || currentPath === '/shops' || currentPath.indexOf('/shops/') === 0 || currentPath === '/orders' || currentPath.indexOf('/orders/') === 0 || currentPath === '/cart' || currentPath === '/profile') ? ' student-mobile-shell' : '')) : '' %>">
     <% if (typeof hidePageBackground === "undefined" || !hidePageBackground) { %>

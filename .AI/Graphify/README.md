@@ -16,10 +16,11 @@ or copy it into `.AI/`; this folder only documents it.
 | `.AI/Graphify/AI_CONTEXT.md` | compact verified context (2.5k words) |
 | `.AI/Graphify/AI_CONTEXT_INDEX.md` | routing index (<400 words) |
 
-Current graph (2026-12-08, working tree from `e681f46` plus reliability and pickup recovery):
-see `graph.json` and `GRAPH_REPORT.md` for authoritative node/link/community counts. The prior
-master reliability update had 1,974 nodes · 5,093 links · 121 communities and reported 282 files
-(~455k words), 94% extracted / 6% inferred. EJS still has no AST extractor.
+Current graph (2026-12-12, incremental code update of working tree at `9201d5c` plus the
+new-order redirect change): **2,796 nodes · 6,165 edges · 214 communities** over 403 files
+(~506k words).
+The 2026-12-08 build had 1,974 nodes · 5,093 links · 121 communities. EJS still has no AST
+extractor — 55 `.ejs` files are detected as code but contribute no nodes; open views in source.
 
 ## How to use it
 

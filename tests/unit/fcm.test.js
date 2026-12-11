@@ -15,7 +15,7 @@ import {
   extractInvalidTokens,
   sendWithRetry,
 } from "../../utils/notification-dispatch.js";
-import { countPendingOrders, emitPendingCount } from "../../socket/index.js";
+import { countPendingOrders, emitNewOrder, emitPendingCount } from "../../socket/index.js";
 
 // ---------------------------------------------------------------------------
 // Payload building (pure) — vendor targeting + duplicate prevention
@@ -373,4 +373,8 @@ test("countPendingOrders counts only paid orders for the given shop", async () =
 
 test("emitPendingCount is a safe no-op before the socket server is initialized", async () => {
   await assert.doesNotReject(() => emitPendingCount(shopA._id));
+});
+
+test("emitNewOrder is a safe no-op before the socket server is initialized", () => {
+  assert.doesNotThrow(() => emitNewOrder(shopA._id, "order-1"));
 });

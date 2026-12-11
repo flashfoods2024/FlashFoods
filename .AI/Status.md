@@ -6,8 +6,8 @@
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (Node test-runner concurrency capped at four; 52 files, 762 tests:
-  **762 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
+- Unit suite: `npm test` (Node test-runner concurrency capped at four; 52 files, 866 tests:
+  **866 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
   configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -30,6 +30,7 @@
 | Vendor manual completion | working; primary on ready cards and details, atomic/owning-shop-only, records `pickupMethod: "manual"`, reuses inventory + invoice issuance | `tests/unit/vendor-manual-complete.test.js`, `billing-access.test.js`, browser checks |
 | Automatic order readiness | working; visible saved state and per-order eligibility; acceptance snapshot true only when enabled + valid pickup Date; unchanged atomic boot/30 s sweep; structured non-idle logs | `utils/order-readiness.js`, `server.js`, `tests/unit/order-automation.test.js` |
 | Vendor order console, pending counts | working; polling preserves typed global OTP and defers during verification/scans; status uses derived availability | `views/vendor/pending-orders.ejs`, `public/js/shop-status.js`, `socket/index.js` |
+| Vendor new-order alert (global) | working; `socket/index.js` emits `new_order` to `shop:<id>` on every new pending order (Razorpay/PhonePe/Easebuzz/mock confirmation paths); `NotificationManager` is created on every vendor page from `header.ejs`, rings from `pending-count`, and redirects any `/vendor/*` page other than `/vendor/orders/pending` to the pending queue. Students never redirect | `socket/index.js`, `public/js/notification-manager.js`, `views/partials/header.ejs`, `routes/orders.js`, `utils/payment-confirmation.js`, `tests/unit/fcm.test.js` |
 | FCM vendor/student notifications | working | dispatch/targeting unit tests |
 | Menu import (Gemini), menu edit, reset | working | unit + admin flows |
 | Vendor/admin menu item card (availability pill, inventory stepper, food type) | working; isolated browser interaction checks | `views/partials/menu-manager.ejs`, `tests/unit/menu-food-type.test.js` |
@@ -256,6 +257,11 @@
    secret stored as `RAZORPAY_WEBHOOK_SECRET`, then send a test delivery and confirm 200.
 
 ## 7. Verification status
+
+- **Global vendor new-order redirect (2026-12-11):** orchestrator `verify --full` → **PASS**
+  (`npm test` 866/866, 0 fail; syntax checks clean). Focused reruns: `fcm.test.js` 17/17,
+  vendor order-page render suite 63/63. The prior `shop-hours` browser timeout did not recur.
+  Committed on `main` and pushed to `origin`.
 
 - **Pickup UI recovery (2026-12-08):** focused F07/QR guard **36/36**, related regression set
   **190/190**, and clean full `npm test` **760/760**. Toggle effective-state sync and midnight

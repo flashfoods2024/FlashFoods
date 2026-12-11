@@ -28,7 +28,7 @@ import {
   getOrderStatus,
   refundPayment,
 } from "../config/phonepe.js";
-import { emitPendingCount } from "../socket/index.js";
+import { emitPendingCount, emitNewOrder } from "../socket/index.js";
 import { dispatchNewOrderNotification } from "../utils/notification-dispatch.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { signaturesMatch } from "../utils/signature.js";
@@ -803,6 +803,7 @@ ordersRouter.post("/easebuzz/callback", requireDb, async (req, res) => {
           });
           if (confirmation.changed) {
             emitPendingCount(confirmation.order.shop);
+            emitNewOrder(confirmation.order.shop, confirmation.order._id);
             dispatchNewOrderNotification(confirmation.order);
           }
         } catch (error) {
@@ -1173,6 +1174,7 @@ ordersRouter.all("/phonepe/callback", requireDb, async (req, res) => {
 
       if (confirmation.changed) {
         emitPendingCount(confirmation.order.shop);
+        emitNewOrder(confirmation.order.shop, confirmation.order._id);
         dispatchNewOrderNotification(confirmation.order);
       }
 
@@ -1366,6 +1368,7 @@ ordersRouter.post(
     }
     order = confirmation.order;
     emitPendingCount(cart.shopId);
+    emitNewOrder(cart.shopId, order._id);
     dispatchNewOrderNotification(order);
 
     req.session.cart = { shopId: null, items: [] };

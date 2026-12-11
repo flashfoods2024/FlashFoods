@@ -1025,7 +1025,9 @@
   (function () {
     <% if (typeof vendorShop !== "undefined" && vendorShop && vendorShop._id) { %>
       var shopId = "<%= vendorShop._id %>";
-      if (typeof NotificationManager !== "undefined") {
+      // The global header manager usually owns this already; keep this as a
+      // fallback so the page never runs without notifications.
+      if (typeof NotificationManager !== "undefined" && !window._notificationManager) {
         window._notificationManager = new NotificationManager(shopId);
       }
     <% } %>

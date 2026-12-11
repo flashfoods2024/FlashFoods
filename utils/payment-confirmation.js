@@ -15,7 +15,7 @@ import { verifyRazorpayCapturedPayment } from "./payment-verification.js";
 import { InventoryError, confirmOrderWithInventory } from "./inventory.js";
 import { reservePickupSlot, releaseSlot } from "./pickup-slots.js";
 import { effectiveOrderPrepTimeMinutes, globalPrepTimeMinutes } from "./prep-time.js";
-import { emitPendingCount } from "../socket/index.js";
+import { emitPendingCount, emitNewOrder } from "../socket/index.js";
 import { dispatchNewOrderNotification } from "./notification-dispatch.js";
 import { razorpayGateway } from "./razorpay-gateway.js";
 import { toPaise } from "./money.js";
@@ -85,6 +85,7 @@ async function notifyVendor(order) {
   if (!order) return;
   try {
     await emitPendingCount(order.shop);
+    emitNewOrder(order.shop, order._id);
   } catch (error) {
     paymentLog("vendor_socket_notify_failed", { orderId: String(order._id), error }, "error");
   }

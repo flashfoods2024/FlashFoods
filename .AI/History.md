@@ -854,3 +854,27 @@ boot-import audit 30/30 present, secrets scan clean. Analytics dedicated
 regression green (40/40 + 45/45 vendor-profile incl. IDOR/400 cases).
 Reports: `flashfoods-{full-e2e-qa,smoke-test-results,regression-results}-2026-12-10.md`.
 Nothing committed, pushed or deployed; user state preserved.
+
+## 2026-12-11 — Global vendor new-order redirect
+
+**Problem.** Vendors only saw the pending-order ringtone and pending count on
+`/vendor/orders/pending`; `NotificationManager` was instantiated by that page
+alone, and Socket.IO had no event marking a *new* order (only `pending-count`,
+which also moves when a vendor accepts/rejects).
+
+**Change.** Added `emitNewOrder(shopId, orderId)` to `socket/index.js`, emitting
+`new_order` to `shop:<id>` (safe no-op before `initSocket`). It is fired exactly
+on new captured orders — Easebuzz/Razorpay-Post/PhonePe confirmations and mock
+checkout in `routes/orders.js`, plus `notifyVendor` in
+`utils/payment-confirmation.js` — never on status transitions. The client
+`NotificationManager` now instantiates once per vendor page from the global
+`header.ejs` (it already loaded the script everywhere), listens to `new_order`
+and redirects to `/vendor/orders/pending` only when the path starts with
+`/vendor/` and is not already the pending page. The pending page keeps its
+instantiation as a guarded fallback. Ringtone logic is untouched: after the
+reload the new manager re-syncs `pending-count` and rings from the existing
+path. One unit test added for the new no-op helper.
+
+**Tests.** Orchestrator `verify --full` PASS — `npm test` 866/866, syntax
+checks clean; focused `fcm.test.js` 17/17 and vendor order-page suite 63/63
+after a byte-exact line-ending fix. Not committed, pushed or deployed.

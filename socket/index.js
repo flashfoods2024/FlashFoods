@@ -112,6 +112,16 @@ export async function emitPendingCount(shopId) {
   }
 }
 
+// A newly captured order. Distinct from `pending-count` (which also moves when a
+// vendor accepts/rejects) so clients can react to *new* orders only.
+export function emitNewOrder(shopId, orderId = null) {
+  if (!_io || !shopId) return;
+  _io.to(`shop:${shopId}`).emit("new_order", {
+    shopId: String(shopId),
+    orderId: orderId ? String(orderId) : null,
+  });
+}
+
 export function emitShopStatus(shop, payload = shopStatusPayload(shop), evaluatedAt = new Date()) {
   if (!_io || !shop?._id) return;
   const status = {

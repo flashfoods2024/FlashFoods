@@ -169,6 +169,21 @@ class NotificationManager {
       this.pendingOrderCount = count;
       this.updateState();
     });
+
+    this.socket.on("new_order", () => {
+      this.handleNewOrder();
+    });
+  }
+
+  // Vendors belong on the pending queue when an order arrives. The reload is
+  // harmless to the ringtone: this manager is created on every vendor page and
+  // re-syncs `pending-count` (and therefore the sound) on connect. Students are
+  // never redirected.
+  handleNewOrder() {
+    const path = window.location.pathname;
+    if (!path.startsWith("/vendor/")) return;
+    if (path === "/vendor/orders/pending") return;
+    window.location.assign("/vendor/orders/pending");
   }
 
   updateState() {
