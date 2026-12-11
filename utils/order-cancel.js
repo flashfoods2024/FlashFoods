@@ -2,27 +2,64 @@ import { Order } from "../models/Order.js";
 import { releaseSlot } from "./pickup-slots.js";
 import { restoreInventoryForOrder } from "./inventory.js";
 
-// Statuses from which a paid order can still be cancelled.
+// Statuses from which a paid order can still be cancelled (first attempt).
 const CANCELLABLE = { status: "paid", refundStatus: { $in: ["none", null] } };
+
+// A paid order whose previous refund attempt failed is retryable. Retrying is a
+// separate, explicit action (`retry: true`) — it never happens automatically,
+// because a timed-out refund may actually have succeeded at the gateway.
+const RETRYABLE = { status: "paid", refundStatus: "failed" };
+
+function truncate(value, max = 200) {
+  return String(value || "").slice(0, max);
+}
+
+// Razorpay's SDK throws a plain object `{ statusCode, error: { code, description,
+// reason? } }` with no `.message`; our own guards throw `new Error(message)`.
+// Reduce either to a readable string so the dashboard and the logs never show
+// "[object Object]".
+export function describeError(err) {
+  if (!err) return "Unknown gateway error";
+  if (typeof err === "string") return err;
+  const inner = err.error;
+  const text =
+    err.message ||
+    (inner && inner.description) ||
+    (inner && inner.reason) ||
+    (inner && inner.code);
+  if (text) return String(text);
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+}
 
 /**
  * Cancel a paid order exactly once.
  *
- * The single-flight guard is the atomic `refundStatus: none → pending` claim, so
- * concurrent (or double-clicked) cancel requests can never both reach the
- * gateway. Side effects are performed only by the request that wins the claim.
+ * The single-flight guard is the atomic `refundStatus: none → pending` claim (or
+ * `failed → pending` for a retry), so concurrent (or double-clicked) requests can
+ * never both reach the gateway. Side effects are performed only by the request
+ * that wins the claim.
  *
  * No automatic retry: a gateway failure leaves `refundStatus: "failed"` for
  * manual reconciliation. This is deliberate — a timed-out refund may actually
- * have succeeded, so auto-retrying risks a double refund.
+ * have succeeded, so auto-retrying risks a double refund. The vendor can retry
+ * explicitly with `retry: true`.
  *
- * @param {{ orderId: string, shopId: string, refundFn: (order: object) => Promise<any> }} args
+ * @param {{ orderId: string, shopId: string, refundFn: (order: object) => Promise<any>, retry?: boolean }} args
  * @returns {Promise<object>}
  */
-export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
+export async function cancelOrderPaid({ orderId, shopId, refundFn, retry = false }) {
   const existing = await Order.findOne({ _id: orderId, shop: shopId }).lean();
   if (!existing) return { ok: false, reason: "not_found" };
-  if (existing.status !== "paid") {
+
+  if (retry) {
+    if (existing.status !== "paid" || existing.refundStatus !== "failed") {
+      return { ok: false, reason: "invalid_status" };
+    }
+  } else if (existing.status !== "paid") {
     if (existing.status === "cancelled" && existing.inventoryDeduction?.status === "deducted") {
       try {
         const restored = await restoreInventoryForOrder({ orderId, shopId });
@@ -40,7 +77,7 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
   }
 
   // Mock/offline orders have no real payment — cancel atomically, no refund.
-  if (existing.paymentNote === "mock") {
+  if (!retry && existing.paymentNote === "mock") {
     const cancelled = await Order.findOneAndUpdate(
       { _id: orderId, shop: shopId, ...CANCELLABLE },
       {
@@ -65,7 +102,7 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
 
   // Atomic single-flight claim.
   const claimed = await Order.findOneAndUpdate(
-    { _id: orderId, shop: shopId, ...CANCELLABLE },
+    { _id: orderId, shop: shopId, ...(retry ? RETRYABLE : CANCELLABLE) },
     { $set: { refundStatus: "pending" } },
     { new: true },
   );
@@ -77,7 +114,15 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
   } catch (err) {
     await Order.updateOne(
       { _id: claimed._id, refundStatus: "pending" },
-      { $set: { refundStatus: "failed", refundProcessedAt: new Date() } },
+      {
+        $set: {
+          refundStatus: "failed",
+          refundProcessedAt: new Date(),
+          "paymentRecovery.state": "manual_review",
+          "paymentRecovery.reason": "refund_failed",
+          "paymentRecovery.lastError": truncate(describeError(err)),
+        },
+      },
     );
     return { ok: false, reason: "refund_failed", error: err };
   }
@@ -94,6 +139,8 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn }) {
         refundStatus: "completed",
         refundId,
         refundProcessedAt: new Date(),
+        "paymentRecovery.state": "refunded",
+        "paymentRecovery.resolvedAt": new Date(),
       },
     },
     { new: true },

@@ -13,7 +13,7 @@
       View Active Pickup Tickets
     </span>
     <% if (typeof activeOrder !== "undefined" && activeOrder) { %>
-    <span class="pass-pill">Pass #<%= String(activeOrder._id).slice(-6).toUpperCase() %></span>
+    <span class="pass-pill">Pass #<%= activeOrder.dailyOrderNumber != null ? String(activeOrder.dailyOrderNumber).padStart(3, "0") : String(activeOrder._id).slice(-6).toUpperCase() %></span>
     <% } %>
   </a>
 </section>

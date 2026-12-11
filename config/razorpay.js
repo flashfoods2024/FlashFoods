@@ -42,6 +42,40 @@ export function createRazorpayFromShop(shop) {
   };
 }
 
+// Mask a key id for logs: keep the leading segment and last 4 chars so an
+// operator can tell which account a call used without exposing the full value.
+export function maskKeyId(keyId) {
+  if (!keyId) return "<empty>";
+  if (keyId.length <= 8) return keyId[0] + "***";
+  return `${keyId.slice(0, 8)}…${keyId.slice(-4)}`;
+}
+
+// Strict refund credential resolution.
+//
+// A refund must use the shop's own Razorpay credentials. Unlike
+// `createRazorpayFromShop`, we never fall back to the platform `.env` keys: a
+// rotated/revoked platform key would otherwise surface as a misleading
+// "Authentication failed"/"Access is forbidden" from the gateway. A shop with
+// no credentials configured is an explicit configuration error, thrown here so
+// it is persisted and shown to the vendor instead of being retried blind.
+export function createRazorpayForRefund(shop) {
+  const razorpaySettings = shop?.paymentSettings?.razorpay;
+  const keyId = razorpaySettings?.keyId || "";
+  const keySecret = razorpaySettings?.keySecret || "";
+
+  if (!shop?.paymentConfigured || !keyId || !keySecret) {
+    throw new Error(
+      "Shop has no Razorpay credentials configured; refusing to refund with platform keys.",
+    );
+  }
+
+  return {
+    keyId,
+    keySecret,
+    instance: new Razorpay({ key_id: keyId, key_secret: keySecret }),
+  };
+}
+
 // Resolve the webhook signing secret for a shop.
 //
 // Fail-closed rules:

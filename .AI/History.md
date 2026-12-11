@@ -814,3 +814,43 @@ orchestrator suite 11/11; full `npm run test:unit` **785/785** via
 `verify --full`; `git diff --check` clean; graph rebuilt (2204 nodes).
 Implementation report: `.AI/reports/implementation/
 vendor-analytics-dashboard-2026-12-10-2026-12-10.md`.
+
+## 2026-12-10 — Production-safe repository cleanup
+
+**Problem.** Clutter audit: 429 tracked files plus large ignored local
+artifacts; `.gitignore` had duplicate rules and no sections.
+
+**Change.** Deleted 3 proven-junk tracked files (`fix_docs.py`,
+`~/fix_docs.py` + empty `~` dir, `public/js/billing-template-editor.js.backup`;
+one-shot/superseded, zero references) — staged via `git rm`, not committed.
+Reorganized `.gitignore` into sections, deduped, added local-only tool dirs.
+Kept everything uncertain or referenced (temp/storage contents, QA + Build
+reports, all deps import-traced, all 55 EJS includes verified, fonts + license
+files). `sales-query/` and the user's pre-existing report deletions untouched.
+Report: `.AI/reports/audits/repository-cleanup-report.md`.
+
+**Tests.** Post-cleanup `test:unit`: first run 784/785 (one transient assertion
+flake, test name lost to truncation), then 785/785 twice consecutively on the
+identical tree — recorded as environmental, matching the documented
+browser-flake history. `git diff --check` clean, EJS 55/55, orchestrator
+`verify` pass.
+
+## 2026-12-10 — Full E2E QA audit (release readiness)
+
+**Problem.** Post-cleanup + analytics release needed production-readiness
+evidence across runtime, journeys, analytics, payments, security and
+responsive behaviour.
+
+**Blockers (environmental, not app defects).** `server.js` and `seed.js` are
+absent from the working tree (user uncommitted deletions) — the app cannot
+boot, so runtime smoke and all browser E2E were stopped before execution.
+`.env` `MONGO_URI` points at Atlas, so the shared Playwright config (which
+mutates the `testing` shop) was not run either. No unsafe test executed.
+
+**What was verified.** Full `test:unit` 784/785 — the single failure is the
+spawn-`server.js` test failing on the missing file, explained, not a
+regression. Static: all-JS syntax clean, EJS 55/55, 0 missing asset refs,
+boot-import audit 30/30 present, secrets scan clean. Analytics dedicated
+regression green (40/40 + 45/45 vendor-profile incl. IDOR/400 cases).
+Reports: `flashfoods-{full-e2e-qa,smoke-test-results,regression-results}-2026-12-10.md`.
+Nothing committed, pushed or deployed; user state preserved.

@@ -1,6 +1,6 @@
 <%- include("../partials/header", { pageTitle }) %>
 
-<% const orderNumber = `#${String(order._id).slice(-6).toUpperCase()}`; %>
+<% const orderNumber = `#${order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : String(order._id).slice(-6).toUpperCase()}`; %>
 <% const statusLabels = {
   pending_payment: "Payment Pending",
   paid: "Paid",

@@ -36,7 +36,7 @@
 
   <div class="vendor-order-grid">
     <% orders.forEach((order) => { %>
-      <% const searchable = [order.studentName || "", order.pickupOtp || "", ...(order.items || []).map((it) => it.name || "")].join(" ").toLowerCase(); %>
+      <% const searchable = [order.studentName || "", order.pickupOtp || "", order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : "", ...(order.items || []).map((it) => it.name || "")].join(" ").toLowerCase(); %>
       <article class="card vendor-order-card" data-order-search="<%= searchable %>" data-order-status="<%= order.status %>">
         <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order details for <%= order.studentName %>"></a>
         <div class="vendor-order-card__head">
@@ -45,6 +45,9 @@
   timeZone: "Asia/Kolkata"
 }) %></p>
             <p class="vendor-order-card__otp-label">Pickup OTP</p>
+            <% if (order.dailyOrderNumber != null) { %>
+              <p class="eyebrow">Daily #<%= String(order.dailyOrderNumber).padStart(3, "0") %></p>
+            <% } %>
             <% if (order.pickupOtp) { %>
               <h2 class="vendor-order-card__otp mono"><%= order.pickupOtp %></h2>
             <% } else { %>

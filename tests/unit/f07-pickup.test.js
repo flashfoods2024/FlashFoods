@@ -279,8 +279,8 @@ test("F07: pending orders page is the primary pickup surface (manual + QR + OTP 
   assert.ok(panelStart >= 0 && regionStart > panelStart, "global pickup verification precedes the order cards");
   const panel = html.slice(panelStart, regionStart);
   assert.ok(panel.includes("Pickup Verification"));
-  assert.ok(panel.includes("Enter OTP"));
-  assert.ok(panel.includes("Verify OTP"));
+  assert.ok(panel.includes("Enter OTP or daily number"));
+  assert.ok(panel.includes(">Verify<"));
   assert.ok(panel.includes("Scan QR"));
   assert.ok(panel.includes('id="global-verify-form"'));
   assert.ok(panel.includes('id="global-otp-input"'));
@@ -373,7 +373,8 @@ test("F07: Complete Order is ready-only and preserves OTP and QR alternatives", 
   assert.equal((ssrRegion.match(/data-complete-order-form/g) || []).length, 1);
   assert.ok(ssrRegion.includes(`action="/vendor/orders/${ready._id}/complete"`));
   assert.ok(html.includes("Complete Order"));
-  assert.ok(html.includes("Verify OTP"));
+  assert.ok(html.includes("Enter OTP or daily number"));
+  assert.ok(html.includes(">Verify<"));
   assert.ok(html.includes("Scan QR"));
   assert.ok(html.includes('action="/vendor/verify"'));
   assert.ok(!html.includes('href="/vendor/verify"'));
@@ -430,4 +431,140 @@ test("F07: Ready on an already-collected order dispatches nothing", async () => 
   );
   const after = await Order.findById(order._id).lean();
   assert.equal(after.status, "completed");
+});
+// --- Daily sequential number pickup verification (per-vendor, per-day) ---
+import { dailyBusinessDateFor, formatDailyNumber } from "../../utils/daily-order-number.js";
+
+const todayIST = () => dailyBusinessDateFor(new Date());
+const yesterdayIST = () => dailyBusinessDateFor(new Date(Date.now() - 24 * 60 * 60 * 1000));
+
+async function makeNumberedOrder(overrides = {}) {
+  return makeOrder({ dailyOrderNumber: 7, dailyOrderDate: todayIST(), ...overrides });
+}
+
+test("daily: 3-digit lookup completes with pickupMethod=daily_number", async () => {
+  await makeNumberedOrder();
+  const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.handover.method, "daily_number");
+  assert.equal(data.handover.orderNumber, formatDailyNumber(7));
+  const after = await Order.findOne({ dailyOrderNumber: 7 }).lean();
+  assert.equal(after.status, "completed");
+  assert.equal(after.pickupMethod, "daily_number");
+  assert.ok(after.collectedAt);
+});
+
+test("daily: 4- and 5-digit numbers resolve without OTP ambiguity", async () => {
+  await makeNumberedOrder({ dailyOrderNumber: 1234 });
+  const four = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "1234" } });
+  assert.equal(four.status, 200);
+  assert.equal((await four.json()).handover.orderNumber, "1234");
+
+  await makeNumberedOrder({ dailyOrderNumber: 10000 });
+  const five = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "10000" } });
+  assert.equal(five.status, 200);
+  assert.equal((await five.json()).handover.orderNumber, "10000");
+});
+
+test("daily: six digits always route to OTP, never to a daily number", async () => {
+  await makeNumberedOrder();
+  const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "000007" } });
+  assert.equal(res.status, 404);
+  const after = await Order.findOne({ dailyOrderNumber: 7 }).lean();
+  assert.equal(after.status, "ready_for_pickup");
+});
+
+test("daily: another shop's number is invisible to this vendor", async () => {
+  const shopB = await Shop.create({ name: "Shop B", slug: "shop-b-daily" });
+  await makeNumberedOrder({ shop: shopB._id });
+  const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+  assert.equal(res.status, 404);
+  const after = await Order.findOne({ shop: shopB._id }).lean();
+  assert.equal(after.status, "ready_for_pickup");
+  assert.equal(after.pickupMethod, null);
+});
+
+test("daily: wrong-date and nonexistent numbers are rejected with zero mutation", async () => {
+  const stale = await makeNumberedOrder({ dailyOrderDate: yesterdayIST() });
+  const wrongDate = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+  assert.equal(wrongDate.status, 404);
+  assert.equal((await Order.findById(stale._id).lean()).status, "ready_for_pickup");
+
+  const missing = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "008" } });
+  assert.equal(missing.status, 404);
+  assert.equal((await Order.findById(stale._id).lean()).status, "ready_for_pickup");
+});
+
+test("daily: invalid inputs are rejected with 400", async () => {
+  await makeNumberedOrder();
+  for (const otp of ["12", "1234567", "12a45", ""]) {
+    const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp } });
+    assert.equal(res.status, 400, `input ${JSON.stringify(otp)} must be rejected`);
+  }
+  assert.equal((await Order.findOne({ dailyOrderNumber: 7 }).lean()).status, "ready_for_pickup");
+});
+
+for (const status of ["pending_payment", "cancelled", "paid", "accepted"]) {
+  test(`daily: ${status} order is rejected with zero mutation`, async () => {
+    const order = await makeNumberedOrder({ status });
+    const res = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+    assert.equal(res.status, 404);
+    const after = await Order.findById(order._id).lean();
+    assert.equal(after.status, status);
+    assert.equal(after.pickupMethod, null);
+  });
+}
+
+test("daily: concurrent duplicate verifications single-close", async () => {
+  await makeNumberedOrder();
+  const [a, b] = await Promise.all([
+    request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } }),
+    request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } }),
+  ]);
+  const statuses = [a.status, b.status].sort();
+  assert.deepEqual(statuses, [200, 409]);
+  const after = await Order.findOne({ dailyOrderNumber: 7 }).lean();
+  assert.equal(after.status, "completed");
+  assert.equal(after.pickupMethod, "daily_number");
+});
+
+test("daily: completed replay returns 404", async () => {
+  await makeNumberedOrder();
+  const first = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+  assert.equal(first.status, 200);
+  const replay = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } });
+  assert.equal(replay.status, 404);
+  assert.equal((await Order.findOne({ dailyOrderNumber: 7 }).lean()).status, "completed");
+});
+
+test("daily: pending JSON exposes daily fields and never the pickup OTP", async () => {
+  const order = await makeNumberedOrder();
+  const historical = await makeOrder();
+  const response = await request("/vendor/orders/pending.json", { user: vendorA });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  const item = payload.orders.find((candidate) => candidate.id === String(order._id));
+  assert.ok(item);
+  assert.equal(item.dailyOrderNumber, 7);
+  assert.equal(item.dailyOrderDate, todayIST());
+  assert.equal(item.dailyOrderLabel, formatDailyNumber(7));
+  assert.equal(Object.hasOwn(item, "pickupOtp"), false);
+  const legacy = payload.orders.find((candidate) => candidate.id === String(historical._id));
+  assert.ok(legacy);
+  assert.equal(legacy.dailyOrderNumber, null);
+  assert.equal(legacy.dailyOrderLabel, legacy.shortId);
+});
+
+test("daily: pending HTML shows the daily number with shortId fallback", async () => {
+  await makeNumberedOrder();
+  const historical = await makeOrder();
+  const res = await request("/vendor/orders/pending", { user: vendorA, accept: "text/html" });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.ok(html.includes("#007"));
+  assert.ok(html.includes("Enter OTP or daily number"));
+  assert.ok(html.includes('pattern="[0-9]{3,6}"'));
+  assert.ok(html.includes(`#${String(historical._id).slice(-6).toUpperCase()}`));
 });

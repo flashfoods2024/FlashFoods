@@ -47,6 +47,12 @@
 
 ## 3. Working tree
 
+- **Staged cleanup (2026-12-10, uncommitted):** 3 proven-junk tracked files
+  removed (`fix_docs.py`, `~/fix_docs.py`, `billing-template-editor.js.backup`);
+  `.gitignore` sectioned + deduped. Full audit:
+  `.AI/reports/audits/repository-cleanup-report.md`. Post-cleanup `test:unit`
+  785/785 (×2 consecutive; one transient flake in first run).
+
 - **Uncommitted (2026-12-08): master order-fulfilment + availability reliability + pickup UI recovery.** The
   existing atomic auto-ready scheduler and order lifecycle remain unchanged. The settings card
   distinguishes persisted/dirty state; acceptance only snapshots eligibility when a real pickup

@@ -115,5 +115,1698 @@
     "command": "report",
     "plan": "vendor-analytics-dashboard-2026-12-10",
     "report": ".AI/reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md"
+  },
+  {
+    "at": "2026-12-10T10:35:38.641Z",
+    "command": "plan",
+    "plan": "repository-cleanup-2026-12-10",
+    "taskId": "T-20261210-02",
+    "areas": []
+  },
+  {
+    "at": "2026-12-10T10:37:34.595Z",
+    "command": "run",
+    "plan": "repository-cleanup-2026-12-10",
+    "handoff": ".AI/plans/active/repository-cleanup-2026-12-10.handoff.md"
+  },
+  {
+    "at": "2026-12-10T10:43:09.219Z",
+    "command": "verify",
+    "full": false,
+    "ok": true,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-10T10:43:09.249Z",
+    "command": "complete",
+    "plan": "repository-cleanup-2026-12-10",
+    "note": "test:unit 785/785 x2 consecutive; 1 transient flake in first run"
+  },
+  {
+    "at": "2026-12-10T10:43:09.255Z",
+    "command": "report",
+    "plan": "repository-cleanup-2026-12-10",
+    "report": ".AI/reports/implementation/repository-cleanup-2026-12-10-2026-12-10.md"
+  },
+  {
+    "at": "2026-12-10T11:12:30.955Z",
+    "command": "plan",
+    "plan": "release-qa-audit-2026-12-10",
+    "taskId": "T-20261210-03",
+    "areas": [
+      "routes/vendor-profile.js",
+      "utils/vendor-analytics.js",
+      "views/vendor/profile.ejs",
+      "models/Order.js"
+    ]
+  },
+  {
+    "at": "2026-12-10T11:13:19.473Z",
+    "command": "run",
+    "plan": "release-qa-audit-2026-12-10",
+    "handoff": ".AI/plans/active/release-qa-audit-2026-12-10.handoff.md"
+  },
+  {
+    "at": "2026-12-10T11:17:17.573Z",
+    "command": "verify",
+    "full": false,
+    "ok": true,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-10T11:17:17.597Z",
+    "command": "complete",
+    "plan": "release-qa-audit-2026-12-10",
+    "note": "784/785 (1 environmental fail: server.js absent); 3 QA reports written"
+  },
+  {
+    "at": "2026-12-10T11:17:17.603Z",
+    "command": "report",
+    "plan": "release-qa-audit-2026-12-10",
+    "report": ".AI/reports/implementation/release-qa-audit-2026-12-10-2026-12-10.md"
+  },
+  {
+    "at": "2026-12-11T10:54:04.837Z",
+    "command": "plan",
+    "plan": "design-implementation-plan-for-per-vendor-daily--2026-12-11",
+    "taskId": "T-20261211-01",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T11:27:19.677Z",
+    "command": "plan",
+    "plan": "finalize-implementation-plan-for-per-vendor-dail-2026-12-11",
+    "taskId": "T-20261211-02",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T11:38:11.719Z",
+    "command": "plan",
+    "plan": "finalize-executable-implementation-plan-for-per--2026-12-11",
+    "taskId": "T-20261211-03",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T11:51:44.976Z",
+    "command": "run",
+    "plan": "finalize-executable-implementation-plan-for-per--2026-12-11",
+    "handoff": ".AI/plans/active/finalize-executable-implementation-plan-for-per--2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Pre-existing uncommitted user work (cleanup-staged doc deletions, .AI/Status+History updates, orchestrator modifications) plus today-approved surgical restore of accidentally deleted server.js and seed.js from HEAD; no user changes discarded",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 12,
+      "untracked": 16,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T11:59:45.521Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:01:29.913Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:03:05.760Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:04:41.466Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:04:45.031Z",
+    "command": "report",
+    "plan": "finalize-executable-implementation-plan-for-per--2026-12-11",
+    "report": ".AI/reports/implementation/finalize-executable-implementation-plan-for-per--2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T12:09:27.984Z",
+    "command": "plan",
+    "plan": "investigate-and-correct-daily-order-number-produ-2026-12-11",
+    "taskId": "T-20261211-04",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T12:09:41.699Z",
+    "command": "run",
+    "plan": "investigate-and-correct-daily-order-number-produ-2026-12-11",
+    "handoff": ".AI/plans/active/investigate-and-correct-daily-order-number-produ-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only-then-verify investigation task; tree holds pre-existing uncommitted feature work plus unrelated user changes, all preserved; plan authorizes zero application-code modifications",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 24,
+      "untracked": 30,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T12:10:01.771Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:10:01.815Z",
+    "command": "report",
+    "plan": "investigate-and-correct-daily-order-number-produ-2026-12-11",
+    "report": ".AI/reports/implementation/investigate-and-correct-daily-order-number-produ-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T12:30:54.428Z",
+    "command": "plan",
+    "plan": "emergency-flashfoods-data-integrity-and-refund-i-2026-12-11",
+    "taskId": "T-20261211-05",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T12:31:11.334Z",
+    "command": "run",
+    "plan": "emergency-flashfoods-data-integrity-and-refund-i-2026-12-11",
+    "handoff": ".AI/plans/active/emergency-flashfoods-data-integrity-and-refund-i-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Emergency read-only data-integrity investigation; tree holds pre-existing uncommitted feature work plus unrelated user changes, all preserved; plan authorizes zero writes",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 24,
+      "untracked": 34,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T12:39:09.059Z",
+    "command": "plan",
+    "plan": "historical-razorpay-refund-failure-investigation-2026-12-11",
+    "taskId": "T-20261211-06",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T12:39:13.201Z",
+    "command": "run",
+    "plan": "historical-razorpay-refund-failure-investigation-2026-12-11",
+    "handoff": ".AI/plans/active/historical-razorpay-refund-failure-investigation-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "read-only git forensics investigation; no application code, data, or gateway touched; pre-existing dirty tree preserved",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 24,
+      "untracked": 36,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T12:40:51.275Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": true,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:40:53.625Z",
+    "command": "report",
+    "plan": "historical-razorpay-refund-failure-investigation-2026-12-11",
+    "report": ".AI/reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T12:42:51.171Z",
+    "command": "resume",
+    "plan": "historical-razorpay-refund-failure-investigation-2026-12-11"
+  },
+  {
+    "at": "2026-12-11T12:43:19.147Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:43:21.005Z",
+    "command": "report",
+    "plan": "historical-razorpay-refund-failure-investigation-2026-12-11",
+    "report": ".AI/reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11-124321.md"
+  },
+  {
+    "at": "2026-12-11T12:49:20.429Z",
+    "command": "plan",
+    "plan": "diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11",
+    "taskId": "T-20261211-07",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T12:49:24.421Z",
+    "command": "run",
+    "plan": "diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11",
+    "handoff": ".AI/plans/active/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only Razorpay API diagnostic",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 24,
+      "untracked": 42,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T12:50:10.064Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T12:50:10.113Z",
+    "command": "report",
+    "plan": "diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11",
+    "report": ".AI/reports/implementation/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T13:20:36.820Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-cancel.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/order-cancel.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T13:22:10.117Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-cancel.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/order-cancel.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T13:22:23.438Z",
+    "command": "plan",
+    "plan": "fix-refund-error-persistence-and-add-safe-retry--2026-12-11",
+    "taskId": "T-20261211-08",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T13:22:28.938Z",
+    "command": "run",
+    "plan": "fix-refund-error-persistence-and-add-safe-retry--2026-12-11",
+    "handoff": ".AI/plans/active/fix-refund-error-persistence-and-add-safe-retry--2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Fixing refund resilience: persist error + safe single-flight retry",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 26,
+      "untracked": 49,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T13:22:52.009Z",
+    "command": "report",
+    "plan": "fix-refund-error-persistence-and-add-safe-retry--2026-12-11",
+    "report": ".AI/reports/implementation/fix-refund-error-persistence-and-add-safe-retry--2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T13:28:34.921Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-cancel.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/order-cancel.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T13:30:07.736Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-cancel.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/order-cancel.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T13:30:14.150Z",
+    "command": "plan",
+    "plan": "fix-refund-error-serialization-to-expose-razorpa-2026-12-11",
+    "taskId": "T-20261211-09",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T13:30:19.188Z",
+    "command": "run",
+    "plan": "fix-refund-error-serialization-to-expose-razorpa-2026-12-11",
+    "handoff": ".AI/plans/active/fix-refund-error-serialization-to-expose-razorpa-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Fix object error display",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 26,
+      "untracked": 54,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T13:30:36.588Z",
+    "command": "report",
+    "plan": "fix-refund-error-serialization-to-expose-razorpa-2026-12-11",
+    "report": ".AI/reports/implementation/fix-refund-error-serialization-to-expose-razorpa-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T13:58:41.436Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/razorpay.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Order.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/orchestrator.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-cancel.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/order-cancel.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T13:58:47.006Z",
+    "command": "plan",
+    "plan": "fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11",
+    "taskId": "T-20261211-10",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T13:58:53.420Z",
+    "command": "run",
+    "plan": "fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11",
+    "handoff": ".AI/plans/active/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Fix credential fallback",
+    "dirtySummary": {
+      "staged": 3,
+      "unstaged": 27,
+      "untracked": 59,
+      "deleted": [
+        ".AI/Reports/implementation/vendor-analytics-dashboard-2026-12-10-2026-12-10.md",
+        ".AI/Reports/scans/scan-2026-12-10.json",
+        ".AI/Reports/testing/verify-2026-12-10.md",
+        "FLASHFOODS_AUTH_LOGOUT_ROOT_CAUSE.md",
+        "FLASHFOODS_STAGING_DEPLOYMENT_CHECKLIST.md",
+        "fix_docs.py",
+        "public/js/billing-template-editor.js.backup",
+        "~/fix_docs.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T13:59:12.447Z",
+    "command": "report",
+    "plan": "fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11",
+    "report": ".AI/reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md"
   }
 ]

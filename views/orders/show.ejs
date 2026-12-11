@@ -20,7 +20,7 @@
 <div class="card order-detail portal-card">
   <div class="order-detail__head">
     <div>
-      <p class="eyebrow">Order ...<%= String(order._id).slice(-6) %></p>
+      <p class="eyebrow">Order #<%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : String(order._id).slice(-6) %></p>
       <h1 class="portal-ink">Order details</h1>
     </div>
     <span class="tag tag--<%= displayTagClassAdj %> portal-pill<%= displayTagClassAdj === "ok" ? " portal-pill--ok" : "" %>"><%= displayLabelAdj %></span>
@@ -71,6 +71,9 @@
     <div class="otp-box">
       <p class="otp-box__label">Pickup code</p>
       <p class="otp-box__code"><%= order.pickupOtp %></p>
+      <% if (order.dailyOrderNumber != null) { %>
+        <p class="muted small">Counter number: <strong class="mono"><%= String(order.dailyOrderNumber).padStart(3, "0") %></strong> — the vendor can enter this instead of the code.</p>
+      <% } %>
       <p class="muted small">Show this code at the counter. The vendor enters it in <strong>Verify pickup</strong> when you collect.</p>
     </div>
     <% if (typeof pickupQr !== "undefined" && pickupQr) { %>
@@ -83,6 +86,8 @@
   <% } else if (order.status === "completed") { %>
     <% if (order.pickupMethod === "manual") { %>
       <p class="muted">This order was picked up and the vendor confirmed collection.</p>
+    <% } else if (order.pickupMethod === "daily_number") { %>
+      <p class="muted">This order was picked up. Counter number used: <strong class="mono"><%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : "—" %></strong>.</p>
     <% } else { %>
       <p class="muted">This order was picked up. Code used: <strong class="mono"><%= order.pickupOtp %></strong>.</p>
     <% } %>

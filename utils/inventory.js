@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { FOOD_TYPE_LABELS, FOOD_TYPE_UNKNOWN } from "./food-type.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Order } from "../models/Order.js";
+import { allocateDailyNumber, dailyBusinessDateFor } from "./daily-order-number.js";
 import {
   supportsMongoTransactions,
   withMenuMutationLock,
@@ -577,9 +578,22 @@ export async function createOrderWithInventory({ shopId, orderData } = {}) {
     throw new InventoryError("INVALID_SHOP", "Invalid shop id.");
   }
 
+  // One timestamp per creation: the counter key and the persisted
+  // dailyOrderDate derive from the same instant, so an order created on an
+  // IST midnight boundary can never disagree with itself. A gap left when
+  // Order.create fails afterwards is skipped, never reassigned.
+  const dailyOrderDate = dailyBusinessDateFor(new Date());
+  const dailyOrderNumber = await allocateDailyNumber({
+    shopId: normalizedShopId,
+    businessDate: dailyOrderDate,
+  });
+
   return Order.create({
     ...orderData,
     shop: normalizedShopId,
+    dailyOrderNumber,
+    dailyOrderDate,
+    checkoutAttemptId: orderData?.checkoutAttemptId || undefined,
     inventoryDeduction: orderData?.inventoryDeduction || { status: "none", items: [] },
   });
 }

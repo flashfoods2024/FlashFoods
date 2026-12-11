@@ -469,7 +469,7 @@
     // failure, discard the old Razorpay order ID so a new order is created
     // with the new total on the next pay attempt.
     try {
-      ["ff_pending_razorpay_order", "ff_razorpay_failed_order", "ff_razorpay_failed_cart"].forEach(function(key) {
+      ["ff_pending_razorpay_order", "ff_razorpay_failed_order", "ff_razorpay_failed_cart", "ff_checkout_attempt_id"].forEach(function(key) {
         window.sessionStorage.removeItem(key);
       });
     } catch (e) {}
@@ -705,10 +705,35 @@
 
   function forgetPendingOrder() {
     try { window.sessionStorage.removeItem(RZP_PENDING_KEY); } catch (e) {}
+    // Every forgetPendingOrder call site is terminal (success or definitive
+    // failure), so the checkout attempt ends here too. Back-button/reload
+    // resubmits of the SAME attempt keep the key; the next click mints fresh.
+    clearCheckoutAttemptId();
   }
 
   function readPendingOrder() {
     try { return window.sessionStorage.getItem(RZP_PENDING_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  var CHECKOUT_ATTEMPT_KEY = "ff_checkout_attempt_id";
+
+  // One idempotency key per logical checkout attempt. Minted on pay click,
+  // persisted across reloads/back-button resubmits of the SAME attempt, and
+  // cleared when the attempt ends (success, definitive failure, cart change).
+  function getCheckoutAttemptId() {
+    try {
+      var existing = window.sessionStorage.getItem(CHECKOUT_ATTEMPT_KEY);
+      if (existing) return existing;
+      var fresh = (window.crypto && window.crypto.randomUUID)
+        ? window.crypto.randomUUID()
+        : ("attempt-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14));
+      window.sessionStorage.setItem(CHECKOUT_ATTEMPT_KEY, fresh);
+      return fresh;
+    } catch (e) { return ""; }
+  }
+
+  function clearCheckoutAttemptId() {
+    try { window.sessionStorage.removeItem(CHECKOUT_ATTEMPT_KEY); } catch (e) {}
   }
 
   function fetchWithTimeout(url, options, timeoutMs) {
@@ -979,7 +1004,7 @@
         var response = await fetch("/create-razorpay-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: Number("<%= subtotal %>"), pickupTime: pickupTime, orderType: getOrderType() }),
+          body: JSON.stringify({ amount: Number("<%= subtotal %>"), pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
         if (!response.ok) {
@@ -1031,9 +1056,13 @@
         var response = await fetch("/easebuzz/initiate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType() }),
+          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
+        if (data && data.code === "CHECKOUT_IN_PROGRESS" && data.orderId) {
+          window.location.href = "/orders/" + data.orderId;
+          return;
+        }
         if (!response.ok || !data.redirectUrl) {
           var msg = data.error || "Failed to start Easebuzz payment.";
           if (data.missingItems) msg = "Please select a variant for: " + data.missingItems.join(", ");
@@ -1065,9 +1094,13 @@
         var response = await fetch("/phonepe/initiate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType() }),
+          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
+        if (data && data.code === "CHECKOUT_IN_PROGRESS" && data.orderId) {
+          window.location.href = "/orders/" + data.orderId;
+          return;
+        }
         if (!response.ok || !data.redirectUrl) {
           var msg = data.error || "Failed to start PhonePe payment.";
           if (data.missingItems) msg = "Please select a variant for: " + data.missingItems.join(", ");

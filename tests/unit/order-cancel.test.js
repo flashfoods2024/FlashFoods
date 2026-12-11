@@ -124,3 +124,122 @@ test("cancel rejects orders that are not paid", async () => {
   assert.equal(result.ok, false);
   assert.equal(result.reason, "invalid_status");
 });
+
+test("a failed refund persists the exact error into the paymentRecovery ledger", async () => {
+  const order = await mkPaidOrder();
+  const refundFn = async () => {
+    throw new Error("Authentication failed");
+  };
+
+  const result = await cancelOrderPaid({
+    orderId: String(order._id),
+    shopId: String(shopId),
+    refundFn,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "refund_failed");
+
+  const doc = await Order.findById(order._id).lean();
+  assert.equal(doc.refundStatus, "failed");
+  assert.equal(doc.paymentRecovery.state, "manual_review");
+  assert.equal(doc.paymentRecovery.reason, "refund_failed");
+  assert.equal(doc.paymentRecovery.lastError, "Authentication failed");
+});
+
+test("a Razorpay-shaped error (no .message) persists the description, never [object Object]", async () => {
+  const order = await mkPaidOrder();
+  const refundFn = async () => {
+    // Razorpay SDK normalizeError throws { statusCode, error: { code, description } }.
+    throw {
+      statusCode: 400,
+      error: { code: "BAD_REQUEST_ERROR", description: "Payment not found" },
+    };
+  };
+
+  await cancelOrderPaid({
+    orderId: String(order._id),
+    shopId: String(shopId),
+    refundFn,
+  });
+
+  const doc = await Order.findById(order._id).lean();
+  assert.equal(doc.refundStatus, "failed");
+  assert.equal(doc.paymentRecovery.lastError, "Payment not found");
+});
+
+test("retry refunds a failed order once and cancels it", async () => {
+  const order = await mkPaidOrder({ refundStatus: "failed" });
+  let refundCalls = 0;
+  const refundFn = async () => {
+    refundCalls++;
+    return { id: "rfnd_2" };
+  };
+
+  const result = await cancelOrderPaid({
+    orderId: String(order._id),
+    shopId: String(shopId),
+    refundFn,
+    retry: true,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.refunded, true);
+  assert.equal(refundCalls, 1);
+
+  const doc = await Order.findById(order._id).lean();
+  assert.equal(doc.status, "cancelled");
+  assert.equal(doc.refundStatus, "completed");
+  assert.equal(doc.refundId, "rfnd_2");
+  assert.equal(doc.paymentRecovery.state, "refunded");
+});
+
+test("retry is refused unless the order is in refundStatus failed", async () => {
+  const order = await mkPaidOrder(); // refundStatus "none"
+  let refundCalls = 0;
+  const result = await cancelOrderPaid({
+    orderId: String(order._id),
+    shopId: String(shopId),
+    refundFn: async () => {
+      refundCalls++;
+      return {};
+    },
+    retry: true,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "invalid_status");
+  assert.equal(refundCalls, 0);
+});
+
+test("concurrent retries reach the gateway exactly once", async () => {
+  const order = await mkPaidOrder({ refundStatus: "failed" });
+  let refundCalls = 0;
+  const refundFn = async () => {
+    refundCalls++;
+    await new Promise((r) => setTimeout(r, 25));
+    return { id: "rfnd_3" };
+  };
+
+  const [a, b] = await Promise.all([
+    cancelOrderPaid({ orderId: String(order._id), shopId: String(shopId), refundFn, retry: true }),
+    cancelOrderPaid({ orderId: String(order._id), shopId: String(shopId), refundFn, retry: true }),
+  ]);
+
+  const oks = [a, b].filter((r) => r.ok);
+  assert.equal(oks.length, 1, "exactly one retry should win the claim");
+  assert.equal(refundCalls, 1, "the gateway must be called exactly once");
+});
+
+test("retry finalizes when the gateway reports the money already refunded", async () => {
+  const order = await mkPaidOrder({ refundStatus: "failed" });
+  const result = await cancelOrderPaid({
+    orderId: String(order._id),
+    shopId: String(shopId),
+    // refundViaRazorpay returns this sentinel when amount_refunded >= charged.
+    refundFn: async () => ({ id: "" }),
+    retry: true,
+  });
+  assert.equal(result.ok, true);
+  const doc = await Order.findById(order._id).lean();
+  assert.equal(doc.status, "cancelled");
+  assert.equal(doc.refundStatus, "completed");
+  assert.equal(doc.refundId, "");
+});

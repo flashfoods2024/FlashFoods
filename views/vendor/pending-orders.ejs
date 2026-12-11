@@ -68,6 +68,17 @@
   font-style: italic;
   color: #9ca3af;
 }
+.refund-failed-banner {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fee2e2;
+  color: #991b1b;
+  border-left: 3px solid #ef4444;
+  word-break: break-word;
+}
 .parcel-badge {
   display: inline-block;
   font-size: 11px;
@@ -245,12 +256,12 @@
     </div>
     <form id="global-verify-form" class="global-verify-bar__form" method="post" action="/vendor/verify">
       <label>
-        <span>Enter OTP</span>
-        <input id="global-otp-input" name="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
+        <span>Enter OTP or daily number</span>
+        <input id="global-otp-input" name="otp" type="text" inputmode="numeric" pattern="[0-9]{3,6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required />
       </label>
       <div class="verify-btn-row">
         <button class="btn btn--ghost" type="button" id="global-qr-scan-btn">Scan QR</button>
-        <button class="btn" type="submit">Verify OTP</button>
+        <button class="btn" type="submit">Verify</button>
       </div>
     </form>
     <video id="global-qr-video" playsinline style="display:none;max-width:100%;border-radius:8px;margin-top:8px;"></video>
@@ -269,11 +280,11 @@
     <% orders.forEach((order) => { %>
       <% const pickupUrgency = getPickupUrgency(order.pickupTime); %>
       <article class="card vendor-order-card" data-order-id="<%= order._id %>">
-        <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order #<%= String(order._id).slice(-6).toUpperCase() %> details"></a>
+        <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order #<%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : String(order._id).slice(-6).toUpperCase() %> details"></a>
         <div class="vendor-order-card__head">
           <div>
             <p class="eyebrow">Order</p>
-            <h2>#<%= String(order._id).slice(-6).toUpperCase() %></h2>
+            <h2>#<%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : String(order._id).slice(-6).toUpperCase() %></h2>
             <% if (order.customerName) { %>
               <p class="vendor-order-card__customer"><%= order.customerName %></p>
               <% if (order.customerPhone) { %>
@@ -321,6 +332,9 @@
         <p class="cart-total">
           <strong>Total:</strong> &#8377;<%= Number(order.total).toFixed(2) %>
         </p>
+        <% if (order.refundStatus === "failed") { %>
+          <p class="refund-failed-banner">Refund failed: <%= order.paymentRecovery?.lastError || "Unknown gateway error" %>. Use “Retry Refund” to try again.</p>
+        <% } %>
         <div class="vendor-order-card__actions">
           <% if (order.status === "paid") { %>
             <form method="post" action="/vendor/orders/<%= order._id %>/accept">
@@ -339,13 +353,23 @@
             <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
           <% } %>
           <% if (order.status === "paid") { %>
-            <form
-              method="post"
-              action="/vendor/orders/<%= order._id %>/cancel"
-              onsubmit="return confirm('Cancel this order and refund customer?');"
-            >
-              <button class="btn btn--danger btn--wide" type="submit">Cancel</button>
-            </form>
+            <% if (order.refundStatus === "failed") { %>
+              <form
+                method="post"
+                action="/vendor/orders/<%= order._id %>/retry-refund"
+                onsubmit="return confirm('Retry this refund?');"
+              >
+                <button class="btn btn--danger btn--wide" type="submit">Retry Refund</button>
+              </form>
+            <% } else { %>
+              <form
+                method="post"
+                action="/vendor/orders/<%= order._id %>/cancel"
+                onsubmit="return confirm('Cancel this order and refund customer?');"
+              >
+                <button class="btn btn--danger btn--wide" type="submit">Cancel</button>
+              </form>
+            <% } %>
           <% } %>
         </div>
       </article>
@@ -435,7 +459,7 @@
         .join("");
 
       var id = esc(order.id);
-      var shortId = esc(order.shortId);
+      var shortId = esc(order.dailyOrderLabel || order.shortId);
       var customerName = order.customerName ? esc(order.customerName) : null;
       var customerPhone = order.customerPhone ? esc(order.customerPhone) : null;
       var orderType = order.orderType || "dinein";
@@ -475,8 +499,17 @@
         ? '<a href="/vendor/orders/' + id + '/adjust" class="btn btn--outline btn--wide">Adjust Order</a>'
         : "";
 
+      var refundFailed = order.refundStatus === "failed";
+      var refundErrorHtml = refundFailed
+        ? '<p class="refund-failed-banner">Refund failed: ' +
+          esc(order.refundError || "Unknown gateway error") +
+          ". Use \u201cRetry Refund\u201d to try again.</p>"
+        : "";
+
       var cancelHtml = (st === "paid")
-        ? '<form method="post" action="/vendor/orders/' + id + '/cancel" onsubmit="return confirm(\'Cancel this order and refund customer?\');"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>'
+        ? (refundFailed
+            ? '<form method="post" action="/vendor/orders/' + id + '/retry-refund" onsubmit="return confirm(\'Retry this refund?\');"><button class="btn btn--danger btn--wide" type="submit">Retry Refund</button></form>'
+            : '<form method="post" action="/vendor/orders/' + id + '/cancel" onsubmit="return confirm(\'Cancel this order and refund customer?\');"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>')
         : "";
 
       var pickupBannerHtml = order.pickupTime
@@ -519,6 +552,7 @@
         '<p class="cart-total"><strong>Total:</strong> &#8377;' +
         esc(total) +
         "</p>" +
+        refundErrorHtml +
         '<div class="vendor-order-card__actions">' +
         actionHtml +
         adjustHtml +
@@ -604,7 +638,7 @@
       if ("Notification" in window && Notification.permission === "granted") {
         try {
           new Notification("Upcoming Pickup", {
-            body: "Order #" + order.shortId + "\n" + (order.customerName || "Customer") + "\nPickup in 1 minute."
+            body: "Order #" + (order.dailyOrderLabel || order.shortId) + "\n" + (order.customerName || "Customer") + "\nPickup in 1 minute."
           });
         } catch (e) {}
       }
@@ -686,9 +720,9 @@
         e.preventDefault();
         if (otpVerificationsInFlight) return;
 
-        var otp = globalInput.value.replace(/\D/g, "").slice(0, 6);
-        if (otp.length !== 6) {
-          setGlobalStatus("Enter the 6-digit pickup code.", "error");
+        var code = globalInput.value.trim();
+        if (!/^(\d{3,5}|\d{6})$/.test(code)) {
+          setGlobalStatus("Enter the 6-digit pickup code or the 3 to 5-digit daily number.", "error");
           globalInput.focus();
           return;
         }
@@ -701,7 +735,7 @@
         fetch("/vendor/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ otp: otp }),
+          body: JSON.stringify({ otp: code }),
           credentials: "same-origin",
         })
           .then(function (res) {

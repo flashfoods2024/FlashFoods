@@ -8,6 +8,7 @@ import { execSync } from "child_process";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import connectDb from "./config/db.js";
+import { ensureCriticalIndexes } from "./utils/db-readiness.js";
 import { Shop } from "./models/Shop.js";
 import { MenuItem } from "./models/MenuItem.js";
 import { Order } from "./models/Order.js";
@@ -366,6 +367,17 @@ try {
   console.error(
     "Fix your MONGODB_URI in .env (preferred) or MONGO_URI, then restart.",
   );
+  process.exit(1);
+}
+
+// Fail closed when the indexes daily numbering and checkout idempotency
+// depend on cannot be guaranteed: allocation and verification must never
+// run without the partial-unique, sparse-unique and counter indexes.
+try {
+  await ensureCriticalIndexes();
+} catch (e) {
+  console.error("Server not started because critical indexes could not be ensured.");
+  console.error(e?.message || e);
   process.exit(1);
 }
 

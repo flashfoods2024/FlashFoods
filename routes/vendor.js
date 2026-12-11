@@ -10,7 +10,7 @@ import {
   requireVendorShop,
 } from "../middleware/auth.js";
 import { handleMenuImageUpload } from "../middleware/upload.js";
-import { createRazorpayFromShop } from "../config/razorpay.js";
+import { createRazorpayForRefund, maskKeyId } from "../config/razorpay.js";
 import {
   getPhonepeFromShop,
   getAuthToken,
@@ -36,7 +36,8 @@ import { recordShopAvailability } from "../utils/shop-availability.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
-import { cancelOrderPaid } from "../utils/order-cancel.js";
+import { dailyBusinessDateFor, formatDailyNumber } from "../utils/daily-order-number.js";
+import { cancelOrderPaid, describeError } from "../utils/order-cancel.js";
 import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
@@ -109,7 +110,7 @@ function resolveChargedPaise(order) {
 }
 
 async function refundViaRazorpay(order, shop) {
-  const { instance } = createRazorpayFromShop(shop);
+  const { keyId, instance } = createRazorpayForRefund(shop);
   const paymentId = order.razorpayPaymentId;
 
   const payment = await instance.payments.fetch(paymentId);
@@ -117,8 +118,17 @@ async function refundViaRazorpay(order, shop) {
     throw new Error("Only captured payments can be refunded.");
   }
 
+  const chargedPaise = resolveChargedPaise(order);
+  const alreadyRefunded = Number(payment?.amount_refunded || 0);
+  if (Number.isFinite(alreadyRefunded) && alreadyRefunded >= chargedPaise) {
+    // A previous attempt (e.g. a refund that timed out but actually succeeded)
+    // already returned this money. Never issue a second refund.
+    return { id: "" };
+  }
+
+  console.log(`[refund] using Razorpay key_id ${maskKeyId(keyId)}`);
   return instance.payments.refund(paymentId, {
-    amount: resolveChargedPaise(order),
+    amount: chargedPaise,
     speed: "normal",
     notes: { reason: "Vendor cancelled order" },
   });
@@ -152,7 +162,7 @@ async function refundViaPhonePe(order, shop) {
 // Partial refund helpers — used by the adjust route to refund only the
 // removed items (refundAmount), not the entire order.
 async function partialRefundViaRazorpay(order, shop, refundPaise) {
-  const { instance } = createRazorpayFromShop(shop);
+  const { keyId, instance } = createRazorpayForRefund(shop);
   const paymentId = order.razorpayPaymentId;
 
   const payment = await instance.payments.fetch(paymentId);
@@ -160,6 +170,7 @@ async function partialRefundViaRazorpay(order, shop, refundPaise) {
     throw new Error("Only captured payments can be refunded.");
   }
 
+  console.log(`[refund] using Razorpay key_id ${maskKeyId(keyId)}`);
   return instance.payments.refund(paymentId, {
     amount: Math.round(refundPaise),
     speed: "normal",
@@ -190,6 +201,30 @@ async function partialRefundViaPhonePe(order, shop, refundPaise) {
     merchantRefundId,
     env: phonepe.env,
   });
+}
+
+// Builds the full-refund gateway function shared by the cancel and retry routes.
+// `order` is the claimed order; `shop` is the resolved shop document (lean).
+function makeGatewayRefundFn(gateway, shop) {
+  return async (order) => {
+    if (gateway === "razorpay") {
+      if (!order.razorpayPaymentId) {
+        throw new Error("Invalid payment ID.");
+      }
+      const refund = await refundViaRazorpay(order, shop);
+      console.log("Razorpay refund successful:", refund.id);
+      return refund;
+    }
+    if (gateway === "phonepe") {
+      if (!order.transactionId || !order.gatewayTxnId) {
+        throw new Error("Invalid payment ID.");
+      }
+      const result = await refundViaPhonePe(order, shop);
+      console.log("PhonePe refund response:", result?.code || result);
+      return result;
+    }
+    throw new Error("Refunds not supported for this payment method.");
+  };
 }
 
 vendorRouter.get(
@@ -780,10 +815,19 @@ vendorRouter.get(
       const payload = orders.map((order) => ({
         id: String(order._id),
         shortId: String(order._id).slice(-6).toUpperCase(),
+        dailyOrderNumber: order.dailyOrderNumber ?? null,
+        dailyOrderDate: order.dailyOrderDate || null,
+        // Display label: zero-padded daily number, short id for historical
+        // orders created before numbering existed. Never the pickup OTP.
+        dailyOrderLabel: order.dailyOrderNumber != null
+          ? formatDailyNumber(order.dailyOrderNumber)
+          : String(order._id).slice(-6).toUpperCase(),
         customerName: order.customerName || null,
         customerPhone: order.customerPhone || null,
         orderType: order.orderType || "dinein",
         status: order.status,
+        refundStatus: order.refundStatus || "none",
+        refundError: order.paymentRecovery?.lastError || "",
         autoReadyAtPickupTime: order.orderAutomation?.autoReadyAtPickupTime === true,
         total: Number(order.total),
         parcelCharge: Number(order.parcelCharge) || 0,
@@ -951,26 +995,9 @@ vendorRouter.post(
       const gateway = shop?.paymentGateway || "razorpay";
 
       // Only the winning claim calls the gateway. No automatic retry on
-      // failure — refundStatus:"failed" is reconciled manually.
-      const refundFn = async (order) => {
-        if (gateway === "razorpay") {
-          if (!order.razorpayPaymentId) {
-            throw new Error("Invalid payment ID.");
-          }
-          const refund = await refundViaRazorpay(order, shop);
-          console.log("Razorpay refund successful:", refund.id);
-          return refund;
-        }
-        if (gateway === "phonepe") {
-          if (!order.transactionId || !order.gatewayTxnId) {
-            throw new Error("Invalid payment ID.");
-          }
-          const result = await refundViaPhonePe(order, shop);
-          console.log("PhonePe refund response:", result?.code || result);
-          return result;
-        }
-        throw new Error("Refunds not supported for this payment method.");
-      };
+      // failure — refundStatus:"failed" is reconciled manually or retried
+      // explicitly via /retry-refund.
+      const refundFn = makeGatewayRefundFn(gateway, shop);
 
       const result = await cancelOrderPaid({
         orderId: req.params.id,
@@ -986,7 +1013,8 @@ vendorRouter.post(
         } else if (result.reason === "conflict") {
           req.flash("error", "This order is already being processed.");
         } else if (result.reason === "refund_failed") {
-          console.error("REFUND ERROR:", result.error?.message || result.error);
+          console.error("REFUND ERROR:", describeError(result.error));
+          console.error(JSON.stringify(result.error, null, 2));
           req.flash(
             "error",
             "Refund failed. Please process manually from the payment dashboard.",
@@ -1023,6 +1051,84 @@ vendorRouter.post(
     } catch (error) {
       console.error("CANCEL ERROR:", error);
       req.flash("error", "Could not cancel this order. Please try again.");
+      return res.redirect("/vendor/orders/pending");
+    }
+  },
+);
+
+vendorRouter.post(
+  "/vendor/orders/:id/retry-refund",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        req.flash("error", "Order not found.");
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      const shop = await Shop.findById(req.vendorShopId)
+        .select("paymentGateway paymentConfigured paymentSettings")
+        .lean();
+
+      const gateway = shop?.paymentGateway || "razorpay";
+      const refundFn = makeGatewayRefundFn(gateway, shop);
+
+      const result = await cancelOrderPaid({
+        orderId: req.params.id,
+        shopId: req.vendorShopId,
+        refundFn,
+        retry: true,
+      });
+
+      if (!result.ok) {
+        if (result.reason === "not_found") {
+          req.flash("error", "Order not found.");
+        } else if (result.reason === "invalid_status") {
+          req.flash("error", "This order is not in a refundable state.");
+        } else if (result.reason === "conflict") {
+          req.flash("error", "This order is already being processed.");
+        } else if (result.reason === "refund_failed") {
+          console.error("REFUND ERROR:", describeError(result.error));
+          console.error(JSON.stringify(result.error, null, 2));
+          req.flash(
+            "error",
+            "Refund failed again. Please process manually from the payment dashboard.",
+          );
+        } else if (result.reason === "inventory_restore_failed") {
+          console.error("INVENTORY RESTORE ERROR:", result.error?.message || result.error);
+          req.flash(
+            "error",
+            "The refund succeeded, but deducted stock could not be restored. Please try again.",
+          );
+        } else if (result.reason === "state_changed_after_refund") {
+          console.error(
+            "[retry-refund] order state changed after refund; manual reconciliation required",
+            { orderId: String(req.params.id), refundId: result.refundId },
+          );
+          req.flash(
+            "error",
+            "Refund issued but the order state changed. Please reconcile manually.",
+          );
+        } else {
+          req.flash("error", "Could not retry this refund.");
+        }
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      emitPendingCount(result.order.shop);
+      req.flash(
+        "success",
+        result.refunded
+          ? "Refund retried and order cancelled."
+          : "Order cancelled.",
+      );
+      return res.redirect("/vendor/orders/pending");
+    } catch (error) {
+      console.error("RETRY REFUND ERROR:", error);
+      req.flash("error", "Could not retry this refund. Please try again.");
       return res.redirect("/vendor/orders/pending");
     }
   },
@@ -1079,7 +1185,7 @@ vendorRouter.post(
             pickupMethod: order.pickupMethod,
           },
           handover: {
-            orderNumber: String(order._id).slice(-6).toUpperCase(),
+            orderNumber: order.dailyOrderNumber != null ? formatDailyNumber(order.dailyOrderNumber) : String(order._id).slice(-6).toUpperCase(),
             studentName: order.customer?.name || "Customer",
             phone: order.customer?.phone || "",
             items: (order.items || []).map((item) => ({ name: item.name, quantity: item.quantity })),
@@ -1110,16 +1216,94 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
-    const raw = String((req.body && req.body.otp) || "").replace(/\D/g, "");
-    const otp = raw.slice(0, 6);
+    const raw = String((req.body && req.body.otp) || "").trim();
 
-    if (otp.length !== 6) {
-      if (req.accepts("json")) {
-        return res.status(400).json({ error: "Enter the 6-digit pickup code." });
+    // Daily-number path: strictly 3 to 5 digits, scoped to this vendor's
+    // shop and today's Asia/Kolkata business date. Six digits always means
+    // OTP; anything else is rejected without normalization. An order still
+    // ready after midnight keeps its OTP for collection.
+    if (/^\d{3,5}$/.test(raw)) {
+      const now = new Date();
+      const candidate = await Order.findOne({
+        shop: req.vendorShopId,
+        dailyOrderDate: dailyBusinessDateFor(now),
+        dailyOrderNumber: Number(raw),
+        status: "ready_for_pickup",
+      }).populate("customer", "name email");
+
+      if (!candidate) {
+        if (req.accepts("json")) {
+          return res.status(404).json({ error: "No order waiting for pickup matches that code." });
+        }
+        req.flash("error", "No order waiting for pickup matches that code.");
+        return res.redirect("/vendor/orders/pending");
       }
-      req.flash("error", "Enter the 6-digit pickup code.");
+
+      console.log("Completing order via daily number:", {
+        orderId: String(candidate._id),
+        dailyOrderNumber: candidate.dailyOrderNumber,
+        statusBefore: candidate.status,
+      });
+
+      // Same atomic single-close as OTP: only one concurrent request moves
+      // the order out of ready_for_pickup.
+      const order = await completeOrderWithInventory({
+        orderId: candidate._id,
+        shopId: req.vendorShopId,
+        completion: {
+          status: "completed",
+          collectedAt: candidate.collectedAt || now,
+          pickupMethod: "daily_number",
+        },
+      });
+
+      if (!order) {
+        console.warn(
+          "[daily-number] order already completed by a concurrent request:",
+          String(candidate._id),
+        );
+        if (req.accepts("json")) {
+          return res.status(409).json({ error: "This order was already marked collected." });
+        }
+        req.flash("error", "This order was already marked collected.");
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      await order.populate("customer", "name email phone");
+      await issueInvoiceBestEffort(order._id);
+
+      if (req.accepts("json")) {
+        return res.json({
+          success: true,
+          message: `Pickup verified for ${order.customer?.name || "customer"}.`,
+          handover: {
+            orderNumber: order.dailyOrderNumber != null ? formatDailyNumber(order.dailyOrderNumber) : String(order._id).slice(-6).toUpperCase(),
+            studentName: order.customer?.name || "Customer",
+            phone: order.customer?.phone || "",
+            items: (order.items || []).map((i) => ({ name: i.name, quantity: i.quantity })),
+            total: order.total,
+            pickupTime: order.pickupTime || null,
+            collectedAt: order.collectedAt || null,
+            method: "daily_number",
+          },
+        });
+      }
+
+      req.flash(
+        "success",
+        `Pickup verified for ${order.customer?.name || "customer"}.`,
+      );
       return res.redirect("/vendor/orders/pending");
     }
+
+    if (!/^\d{6}$/.test(raw)) {
+      if (req.accepts("json")) {
+        return res.status(400).json({ error: "Enter the 6-digit pickup code or the 3 to 5-digit daily number." });
+      }
+      req.flash("error", "Enter the 6-digit pickup code or the 3 to 5-digit daily number.");
+      return res.redirect("/vendor/orders/pending");
+    }
+    const otp = raw;
 
     const now = new Date();
     const candidate = await Order.findOne({
@@ -1181,7 +1365,7 @@ vendorRouter.post(
         success: true,
         message: `Pickup verified for ${order.customer?.name || "customer"}.`,
         handover: {
-          orderNumber: String(order._id).slice(-6).toUpperCase(),
+          orderNumber: order.dailyOrderNumber != null ? formatDailyNumber(order.dailyOrderNumber) : String(order._id).slice(-6).toUpperCase(),
           studentName: order.customer?.name || "Customer",
           phone: order.customer?.phone || "",
           items: (order.items || []).map((i) => ({ name: i.name, quantity: i.quantity })),
@@ -1294,7 +1478,7 @@ vendorRouter.post(
         success: true,
         message: `Pickup verified for ${order.customer?.name || "customer"}.`,
         handover: {
-          orderNumber: String(order._id).slice(-6).toUpperCase(),
+          orderNumber: order.dailyOrderNumber != null ? formatDailyNumber(order.dailyOrderNumber) : String(order._id).slice(-6).toUpperCase(),
           studentName: order.customer?.name || "Customer",
           phone: order.customer?.phone || "",
           items: (order.items || []).map((i) => ({ name: i.name, quantity: i.quantity })),

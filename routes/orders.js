@@ -46,6 +46,14 @@ import { reconcilePendingRazorpayPayment } from "../utils/payment-reconciliation
 import { razorpayGateway } from "../utils/razorpay-gateway.js";
 import { paymentLog } from "../utils/payment-log.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
+import {
+  checkoutInProgressBody,
+  findReusableCheckout,
+  isDuplicateCheckoutAttempt,
+  normalizeCheckoutAttemptId,
+  razorpayReuseResponse,
+  resolveCheckoutAttemptId,
+} from "../utils/checkout-idempotency.js";
 import { getFile } from "../utils/invoice/storage.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
 import {
@@ -271,6 +279,20 @@ ordersRouter.post(
           .json({ error: "This shop is not using Razorpay." });
       }
 
+      // Same logical checkout attempt retried (network retry, back-button
+      // resubmit): reuse the existing pending order, its slot and its daily
+      // number, instead of creating a duplicate.
+      const attemptResolution = await resolveCheckoutAttemptId({
+        checkoutAttemptId: normalizeCheckoutAttemptId(req.body?.checkoutAttemptId),
+        customerId: req.session.userId,
+        shopId: cart.shopId,
+      });
+      if (attemptResolution.reusable) {
+        const { keyId: reuseKeyId } = createRazorpayFromShop(shop);
+        return res.json(razorpayReuseResponse(attemptResolution.reusable, reuseKeyId));
+      }
+      const checkoutAttemptId = attemptResolution.checkoutAttemptId;
+
       // Validate variants before proceeding
       var missingVariants = await validateCartVariants(cart);
       if (missingVariants.length > 0) {
@@ -335,12 +357,26 @@ ordersRouter.post(
             paymentNote: "pending",
             transactionId: "",
             razorpayOrderId: rzpOrder.id,
+            checkoutAttemptId: checkoutAttemptId || undefined,
           },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        // Concurrent duplicate of the same checkout attempt: this attempt's
+        // slot is released above; the winner keeps its slot and its number.
+        if (checkoutAttemptId && isDuplicateCheckoutAttempt(createErr)) {
+          const winner = await findReusableCheckout({
+            checkoutAttemptId,
+            customerId: req.session.userId,
+            shopId: cart.shopId,
+          });
+          if (winner) {
+            const { keyId: winnerKeyId } = createRazorpayFromShop(shop);
+            return res.json(razorpayReuseResponse(winner, winnerKeyId));
+          }
         }
         const inventoryError = inventoryCreateError(createErr);
         if (inventoryError) return res.status(409).json({ error: inventoryError });
@@ -565,6 +601,19 @@ ordersRouter.post(
           .json({ error: "This shop is not using Easebuzz." });
       }
 
+      // Same logical checkout attempt retried: reuse the existing pending
+      // order instead of creating (and charging) a duplicate. A stale key
+      // from a finished attempt is replaced server-side, never re-stored.
+      const attemptResolution = await resolveCheckoutAttemptId({
+        checkoutAttemptId: normalizeCheckoutAttemptId(req.body?.checkoutAttemptId),
+        customerId: req.session.userId,
+        shopId: cart.shopId,
+      });
+      if (attemptResolution.reusable) {
+        return res.status(409).json(checkoutInProgressBody(attemptResolution.reusable));
+      }
+      const checkoutAttemptId = attemptResolution.checkoutAttemptId;
+
       // Validate variants before proceeding
       var missingVariants = await validateCartVariants(cart);
       if (missingVariants.length > 0) {
@@ -627,12 +676,25 @@ ordersRouter.post(
             paymentNote: "pending",
             transactionId: "",
             gatewayTxnId: txnid,
+            checkoutAttemptId: checkoutAttemptId || undefined,
           },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        // Concurrent duplicate of the same checkout attempt: point the loser
+        // at the winner's live order instead of failing the retry.
+        if (checkoutAttemptId && isDuplicateCheckoutAttempt(createErr)) {
+          const winner = await findReusableCheckout({
+            checkoutAttemptId,
+            customerId: req.session.userId,
+            shopId: cart.shopId,
+          });
+          if (winner) {
+            return res.status(409).json(checkoutInProgressBody(winner));
+          }
         }
         const inventoryError = inventoryCreateError(createErr);
         if (inventoryError) return res.status(409).json({ error: inventoryError });
@@ -814,6 +876,19 @@ ordersRouter.post(
           .json({ error: "This shop is not using PhonePe." });
       }
 
+      // Same logical checkout attempt retried: reuse the existing pending
+      // order instead of creating (and charging) a duplicate. A stale key
+      // from a finished attempt is replaced server-side, never re-stored.
+      const attemptResolution = await resolveCheckoutAttemptId({
+        checkoutAttemptId: normalizeCheckoutAttemptId(req.body?.checkoutAttemptId),
+        customerId: req.session.userId,
+        shopId: cart.shopId,
+      });
+      if (attemptResolution.reusable) {
+        return res.status(409).json(checkoutInProgressBody(attemptResolution.reusable));
+      }
+      const checkoutAttemptId = attemptResolution.checkoutAttemptId;
+
       // Validate variants before proceeding
       var missingVariants = await validateCartVariants(cart);
       if (missingVariants.length > 0) {
@@ -898,12 +973,25 @@ ordersRouter.post(
             paymentNote: "pending",
             transactionId: "",
             gatewayTxnId: txnid,
+            checkoutAttemptId: checkoutAttemptId || undefined,
           },
         });
       } catch (createErr) {
         // Do not leak the reserved slot if the order could not be persisted.
         if (pickupReservation.reserved) {
           await releaseSlot(cart.shopId, pickupReservation.slotStart);
+        }
+        // Concurrent duplicate of the same checkout attempt: point the loser
+        // at the winner's live order instead of failing the retry.
+        if (checkoutAttemptId && isDuplicateCheckoutAttempt(createErr)) {
+          const winner = await findReusableCheckout({
+            checkoutAttemptId,
+            customerId: req.session.userId,
+            shopId: cart.shopId,
+          });
+          if (winner) {
+            return res.status(409).json(checkoutInProgressBody(winner));
+          }
         }
         const inventoryError = inventoryCreateError(createErr);
         if (inventoryError) return res.status(409).json({ error: inventoryError });
@@ -1199,6 +1287,22 @@ ordersRouter.post(
 
     const pickupOtp = generateOtp();
 
+    // Test-only checkout accepts the same attempt key: a retried mock
+    // checkout reuses its order (pending or already paid) instead of
+    // duplicating it.
+    const checkoutAttemptId = normalizeCheckoutAttemptId(req.body?.checkoutAttemptId);
+    if (checkoutAttemptId) {
+      const existing = await Order.findOne({
+        checkoutAttemptId,
+        customer: req.session.userId,
+        shop: cart.shopId,
+        status: { $in: ["pending_payment", "paid", "accepted", "ready_for_pickup"] },
+      });
+      if (existing) {
+        return res.redirect(`/orders/${existing._id}`);
+      }
+    }
+
     let order;
     try {
       order = await createOrderWithInventory({
@@ -1219,11 +1323,22 @@ ordersRouter.post(
           paymentNote: "mock",
           transactionId: "mock",
           amountChargedPaise: totalPaise,
+          checkoutAttemptId: checkoutAttemptId || undefined,
         },
       });
     } catch (error) {
       if (pickupReservation.reserved) {
         await releaseSlot(cart.shopId, pickupReservation.slotStart);
+      }
+      if (checkoutAttemptId && isDuplicateCheckoutAttempt(error)) {
+        const winner = await Order.findOne({
+          checkoutAttemptId,
+          customer: req.session.userId,
+          shop: cart.shopId,
+        });
+        if (winner) {
+          return res.redirect(`/orders/${winner._id}`);
+        }
       }
       const inventoryError = inventoryCreateError(error);
       req.flash("error", inventoryError || "Could not place the order. Please try again.");

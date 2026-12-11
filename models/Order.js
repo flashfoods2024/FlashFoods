@@ -109,7 +109,7 @@ const orderSchema = new mongoose.Schema(
     // F07: which credential closed the pickup. Null until collection.
     pickupMethod: {
       type: String,
-      enum: ["qr", "otp", "manual"],
+      enum: ["qr", "otp", "manual", "daily_number"],
       default: null,
     },
 
@@ -127,6 +127,17 @@ const orderSchema = new mongoose.Schema(
     },
 
     pickupOtp: { type: String, required: true },
+
+    // Per-vendor, per-day sequential pickup number (001, 002, …) cut on
+    // Asia/Kolkata business dates. Absent (never null) on historical orders
+    // created before numbering existed; display falls back to the short id.
+    dailyOrderNumber: { type: Number, min: 1 },
+    dailyOrderDate: { type: String },
+
+    // Client-supplied idempotency key for one logical checkout attempt.
+    // Absent unless the checkout client sent one; retries of the same attempt
+    // reuse the existing pending order instead of creating a duplicate.
+    checkoutAttemptId: { type: String },
 
     paymentNote: { type: String, default: "pending" },
     transactionId: { type: String, default: "" },
@@ -266,5 +277,26 @@ orderSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true });
 
 // Lookup by generic gateway transaction id (Easebuzz and future gateways).
 orderSchema.index({ gatewayTxnId: 1 }, { unique: true, sparse: true });
+
+// Per-vendor daily-number lookup for pickup verification. Partial (not
+// sparse): only orders carrying valid assigned numbering fields are indexed,
+// so historical orders without them can never collide or be matched.
+orderSchema.index(
+  { shop: 1, dailyOrderDate: 1, dailyOrderNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      dailyOrderDate: { $type: "string" },
+      dailyOrderNumber: { $type: "number" },
+    },
+  },
+);
+
+// Daily queue scan for one shop and business date.
+orderSchema.index({ shop: 1, dailyOrderDate: 1, status: 1 });
+
+// Checkout-attempt idempotency: single-field sparse skips keyless historical
+// orders, so only keyed checkouts participate in duplicate protection.
+orderSchema.index({ checkoutAttemptId: 1 }, { unique: true, sparse: true });
 
 export const Order = mongoose.model("Order", orderSchema);
