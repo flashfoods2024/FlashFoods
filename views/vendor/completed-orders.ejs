@@ -44,14 +44,19 @@
             <p class="eyebrow"><%= new Date(order.createdAt).toLocaleString("en-IN", {
   timeZone: "Asia/Kolkata"
 }) %></p>
-            <p class="vendor-order-card__otp-label">Pickup OTP</p>
-            <% if (order.dailyOrderNumber != null) { %>
-              <p class="eyebrow">Daily #<%= String(order.dailyOrderNumber).padStart(3, "0") %></p>
-            <% } %>
-            <% if (order.pickupOtp) { %>
-              <h2 class="vendor-order-card__otp mono"><%= order.pickupOtp %></h2>
+            <% if (order.pickupMethod === "daily_number" && order.dailyOrderNumber != null) { %>
+              <p class="vendor-order-card__otp-label">Counter Number</p>
+              <h2 class="vendor-order-card__otp mono"><%= String(order.dailyOrderNumber).padStart(3, "0") %></h2>
             <% } else { %>
-              <h2 class="vendor-order-card__otp vendor-order-card__otp--missing">OTP unavailable</h2>
+              <p class="vendor-order-card__otp-label">Pickup OTP</p>
+              <% if (order.dailyOrderNumber != null) { %>
+                <p class="eyebrow">Daily #<%= String(order.dailyOrderNumber).padStart(3, "0") %></p>
+              <% } %>
+              <% if (order.pickupOtp) { %>
+                <h2 class="vendor-order-card__otp mono"><%= order.pickupOtp %></h2>
+              <% } else { %>
+                <h2 class="vendor-order-card__otp vendor-order-card__otp--missing">OTP unavailable</h2>
+              <% } %>
             <% } %>
           </div>
           <div class="vendor-order-card__status">

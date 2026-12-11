@@ -1808,5 +1808,659 @@
     "command": "report",
     "plan": "fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11",
     "report": ".AI/reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T14:29:42.920Z",
+    "command": "plan",
+    "plan": "verify-env-guard-2026-12-11",
+    "taskId": "T-20261211-11",
+    "areas": [
+      "routes/webhooks.js",
+      "routes/orders.js",
+      "utils/payment-confirmation.js",
+      "utils/payment-reconciliation.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T14:30:07.954Z",
+    "command": "run",
+    "plan": "verify-env-guard-2026-12-11",
+    "handoff": ".AI/plans/active/verify-env-guard-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only env-guard diagnostic",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 31,
+      "untracked": 5,
+      "deleted": [
+        ".AI/Reports/audits/repository-cleanup-report.md",
+        ".AI/Reports/audits/surgical-disk-cleanup-manifest.md",
+        ".AI/Reports/audits/surgical-local-disk-cleanup-report.md",
+        ".AI/Reports/implementation/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/finalize-executable-implementation-plan-for-per--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-persistence-and-add-safe-retry--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-serialization-to-expose-razorpa-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11-124321.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/investigate-and-correct-daily-order-number-produ-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/release-qa-audit-2026-12-10-2026-12-10.md",
+        ".AI/Reports/implementation/repository-cleanup-2026-12-10-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-full-e2e-qa-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-regression-results-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-smoke-test-results-2026-12-10.md",
+        ".AI/Reports/testing/verify-2026-12-11-120129.md",
+        ".AI/Reports/testing/verify-2026-12-11-120305.md",
+        ".AI/Reports/testing/verify-2026-12-11-120441.md",
+        ".AI/Reports/testing/verify-2026-12-11-121001.md",
+        ".AI/Reports/testing/verify-2026-12-11-124051.md",
+        ".AI/Reports/testing/verify-2026-12-11-124319.md",
+        ".AI/Reports/testing/verify-2026-12-11-125010.md",
+        ".AI/Reports/testing/verify-2026-12-11-132036.md",
+        ".AI/Reports/testing/verify-2026-12-11-132210.md",
+        ".AI/Reports/testing/verify-2026-12-11-132834.md",
+        ".AI/Reports/testing/verify-2026-12-11-133007.md",
+        ".AI/Reports/testing/verify-2026-12-11-135841.md",
+        ".AI/Reports/testing/verify-2026-12-11.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T14:30:10.392Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T14:30:12.862Z",
+    "command": "report",
+    "plan": "verify-env-guard-2026-12-11",
+    "report": ".AI/reports/implementation/verify-env-guard-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T14:51:40.497Z",
+    "command": "plan",
+    "plan": "diagnose-daily-order-number-and-dual-verificatio-2026-12-11",
+    "taskId": "T-20261211-12",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T14:51:43.560Z",
+    "command": "run",
+    "plan": "diagnose-daily-order-number-and-dual-verificatio-2026-12-11",
+    "handoff": ".AI/plans/active/diagnose-daily-order-number-and-dual-verificatio-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only diagnostic of uncommitted feature work",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 31,
+      "untracked": 10,
+      "deleted": [
+        ".AI/Reports/audits/repository-cleanup-report.md",
+        ".AI/Reports/audits/surgical-disk-cleanup-manifest.md",
+        ".AI/Reports/audits/surgical-local-disk-cleanup-report.md",
+        ".AI/Reports/implementation/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/finalize-executable-implementation-plan-for-per--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-persistence-and-add-safe-retry--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-serialization-to-expose-razorpa-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11-124321.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/investigate-and-correct-daily-order-number-produ-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/release-qa-audit-2026-12-10-2026-12-10.md",
+        ".AI/Reports/implementation/repository-cleanup-2026-12-10-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-full-e2e-qa-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-regression-results-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-smoke-test-results-2026-12-10.md",
+        ".AI/Reports/testing/verify-2026-12-11-120129.md",
+        ".AI/Reports/testing/verify-2026-12-11-120305.md",
+        ".AI/Reports/testing/verify-2026-12-11-120441.md",
+        ".AI/Reports/testing/verify-2026-12-11-121001.md",
+        ".AI/Reports/testing/verify-2026-12-11-124051.md",
+        ".AI/Reports/testing/verify-2026-12-11-124319.md",
+        ".AI/Reports/testing/verify-2026-12-11-125010.md",
+        ".AI/Reports/testing/verify-2026-12-11-132036.md",
+        ".AI/Reports/testing/verify-2026-12-11-132210.md",
+        ".AI/Reports/testing/verify-2026-12-11-132834.md",
+        ".AI/Reports/testing/verify-2026-12-11-133007.md",
+        ".AI/Reports/testing/verify-2026-12-11-135841.md",
+        ".AI/Reports/testing/verify-2026-12-11.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T14:52:02.076Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T14:52:04.740Z",
+    "command": "report",
+    "plan": "diagnose-daily-order-number-and-dual-verificatio-2026-12-11",
+    "report": ".AI/reports/implementation/diagnose-daily-order-number-and-dual-verificatio-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T14:53:12.959Z",
+    "command": "plan",
+    "plan": "verify-ui-label-and-rate-limit-2026-12-11",
+    "taskId": "T-20261211-13",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T14:53:17.627Z",
+    "command": "run",
+    "plan": "verify-ui-label-and-rate-limit-2026-12-11",
+    "handoff": ".AI/plans/active/verify-ui-label-and-rate-limit-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Polishing dual-verification feature",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 31,
+      "untracked": 15,
+      "deleted": [
+        ".AI/Reports/audits/repository-cleanup-report.md",
+        ".AI/Reports/audits/surgical-disk-cleanup-manifest.md",
+        ".AI/Reports/audits/surgical-local-disk-cleanup-report.md",
+        ".AI/Reports/implementation/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/finalize-executable-implementation-plan-for-per--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-persistence-and-add-safe-retry--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-serialization-to-expose-razorpa-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11-124321.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/investigate-and-correct-daily-order-number-produ-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/release-qa-audit-2026-12-10-2026-12-10.md",
+        ".AI/Reports/implementation/repository-cleanup-2026-12-10-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-full-e2e-qa-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-regression-results-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-smoke-test-results-2026-12-10.md",
+        ".AI/Reports/testing/verify-2026-12-11-120129.md",
+        ".AI/Reports/testing/verify-2026-12-11-120305.md",
+        ".AI/Reports/testing/verify-2026-12-11-120441.md",
+        ".AI/Reports/testing/verify-2026-12-11-121001.md",
+        ".AI/Reports/testing/verify-2026-12-11-124051.md",
+        ".AI/Reports/testing/verify-2026-12-11-124319.md",
+        ".AI/Reports/testing/verify-2026-12-11-125010.md",
+        ".AI/Reports/testing/verify-2026-12-11-132036.md",
+        ".AI/Reports/testing/verify-2026-12-11-132210.md",
+        ".AI/Reports/testing/verify-2026-12-11-132834.md",
+        ".AI/Reports/testing/verify-2026-12-11-133007.md",
+        ".AI/Reports/testing/verify-2026-12-11-135841.md",
+        ".AI/Reports/testing/verify-2026-12-11.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T14:55:57.221Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T14:57:26.400Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T14:57:29.166Z",
+    "command": "report",
+    "plan": "verify-ui-label-and-rate-limit-2026-12-11",
+    "report": ".AI/reports/implementation/verify-ui-label-and-rate-limit-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T15:12:39.983Z",
+    "command": "scan",
+    "files": 212,
+    "report": ".AI/reports/scans/scan-2026-12-11.json"
+  },
+  {
+    "at": "2026-12-11T15:21:00.857Z",
+    "command": "plan",
+    "plan": "implement-menu-item-sorting-dropdown-sort-2026-12-11",
+    "taskId": "T-20261211-14",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T15:21:27.735Z",
+    "command": "run",
+    "plan": "implement-menu-item-sorting-dropdown-sort-2026-12-11",
+    "handoff": ".AI/plans/active/implement-menu-item-sorting-dropdown-sort-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Building menu sort feature",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 34,
+      "untracked": 21,
+      "deleted": [
+        ".AI/Reports/audits/repository-cleanup-report.md",
+        ".AI/Reports/audits/surgical-disk-cleanup-manifest.md",
+        ".AI/Reports/audits/surgical-local-disk-cleanup-report.md",
+        ".AI/Reports/implementation/diagnose-razorpay-api-rejection-for-pay-uajunsgd-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/finalize-executable-implementation-plan-for-per--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-access-forbidden-by-strictly-enforcing-shop--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-persistence-and-add-safe-retry--2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-refund-error-serialization-to-expose-razorpa-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11-124321.md",
+        ".AI/Reports/implementation/historical-razorpay-refund-failure-investigation-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/investigate-and-correct-daily-order-number-produ-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/release-qa-audit-2026-12-10-2026-12-10.md",
+        ".AI/Reports/implementation/repository-cleanup-2026-12-10-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-full-e2e-qa-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-regression-results-2026-12-10.md",
+        ".AI/Reports/testing/flashfoods-smoke-test-results-2026-12-10.md",
+        ".AI/Reports/testing/verify-2026-12-11-120129.md",
+        ".AI/Reports/testing/verify-2026-12-11-120305.md",
+        ".AI/Reports/testing/verify-2026-12-11-120441.md",
+        ".AI/Reports/testing/verify-2026-12-11-121001.md",
+        ".AI/Reports/testing/verify-2026-12-11-124051.md",
+        ".AI/Reports/testing/verify-2026-12-11-124319.md",
+        ".AI/Reports/testing/verify-2026-12-11-125010.md",
+        ".AI/Reports/testing/verify-2026-12-11-132036.md",
+        ".AI/Reports/testing/verify-2026-12-11-132210.md",
+        ".AI/Reports/testing/verify-2026-12-11-132834.md",
+        ".AI/Reports/testing/verify-2026-12-11-133007.md",
+        ".AI/Reports/testing/verify-2026-12-11-135841.md",
+        ".AI/Reports/testing/verify-2026-12-11.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T15:26:02.793Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T15:27:33.199Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T15:27:44.112Z",
+    "command": "report",
+    "plan": "implement-menu-item-sorting-dropdown-sort-2026-12-11",
+    "report": ".AI/reports/implementation/implement-menu-item-sorting-dropdown-sort-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T15:36:53.057Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/f07-pickup.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
   }
 ]

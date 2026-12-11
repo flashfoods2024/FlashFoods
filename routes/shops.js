@@ -4,7 +4,13 @@ import { MenuItem } from "../models/MenuItem.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { getShopAvailability } from "../utils/shop-hours.js";
 import { decorateMenuItem } from "../utils/inventory.js";
-import { sortMenuItemsByAvailability } from "../utils/menu-sort.js";
+import {
+  MENU_SORTS,
+  filterMenuItemsByBestSellerRank,
+  sortMenuItemsByAvailability,
+  sortMenuItemsByPrice,
+} from "../utils/menu-sort.js";
+import { getShopBestSellerNames } from "../utils/vendor-analytics.js";
 
 export const shopsRouter = express.Router();
 
@@ -29,11 +35,27 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
   // Availability first, then the existing name order inside each group.
   // Keep the pre-partition position for live updates; the rendered index is
   // post-partition and therefore cannot restore a restocked item's place.
+  // ?sort= reorders the available partition only (price) or filters to the
+  // ranked best sellers; anything unrecognised falls back to the default.
+  const sort = MENU_SORTS.includes(String(req.query.sort || "").trim())
+    ? String(req.query.sort).trim()
+    : "";
   const nameOrderedItems = (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
     .map(decorateMenuItem);
   nameOrderedItems.forEach((item, index) => {
     item.menuOrder = index;
   });
-  const menuItems = sortMenuItemsByAvailability(nameOrderedItems);
-  return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems });
+  let menuItems;
+  if (sort === "price_asc" || sort === "price_desc") {
+    menuItems = sortMenuItemsByPrice(
+      nameOrderedItems,
+      sort === "price_desc" ? "desc" : "asc",
+    );
+  } else if (sort === "bestsellers") {
+    const rankNames = await getShopBestSellerNames(shop._id, 5);
+    menuItems = filterMenuItemsByBestSellerRank(nameOrderedItems, rankNames);
+  } else {
+    menuItems = sortMenuItemsByAvailability(nameOrderedItems);
+  }
+  return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems, sort });
 });

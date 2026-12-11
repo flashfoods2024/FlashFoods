@@ -10,7 +10,7 @@ import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { Shop } from "../../models/Shop.js";
 import { User } from "../../models/User.js";
 import { Order } from "../../models/Order.js";
-import { vendorRouter } from "../../routes/vendor.js";
+import { vendorRouter, __resetVerifyRateLimitForTests } from "../../routes/vendor.js";
 import { createPickupQr } from "../../utils/qr-pickup.js";
 import {
   formatLocalDateTime,
@@ -95,6 +95,7 @@ async function makeOrder(overrides = {}) {
 
 beforeEach(async () => {
   await Promise.all([Shop.deleteMany({}), User.deleteMany({}), Order.deleteMany({})]);
+  __resetVerifyRateLimitForTests();
   currentUserId = null;
   activeUser = null;
   shopA = await Shop.create({ name: "Shop A", slug: "shop-a-f07" });
@@ -567,4 +568,30 @@ test("daily: pending HTML shows the daily number with shortId fallback", async (
   assert.ok(html.includes("Enter OTP or daily number"));
   assert.ok(html.includes('pattern="[0-9]{3,6}"'));
   assert.ok(html.includes(`#${String(historical._id).slice(-6).toUpperCase()}`));
+});
+
+test("completed cards label the credential actually used (Counter Number vs Pickup OTP)", async () => {
+  const viaDaily = await makeNumberedOrder({ pickupOtp: "111111" });
+  const viaOtp = await makeOrder({ pickupOtp: "222222" });
+  assert.equal((await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "007" } })).status, 200);
+  assert.equal((await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "222222" } })).status, 200);
+  assert.equal((await Order.findById(viaDaily._id).lean()).pickupMethod, "daily_number");
+  assert.equal((await Order.findById(viaOtp._id).lean()).pickupMethod, "otp");
+
+  const res = await request("/vendor/orders/completed", { user: vendorA, accept: "text/html" });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.ok(html.includes("Counter Number"), "daily_number completion must be labeled Counter Number");
+  assert.ok(html.includes("Pickup OTP"), "otp completion must keep the Pickup OTP label");
+});
+
+test("verify rate limit rejects excess attempts with 429", async () => {
+  await makeNumberedOrder();
+  let last;
+  for (let i = 0; i < 31; i += 1) {
+    last = await request("/vendor/verify", { method: "POST", user: vendorA, body: { otp: "12a45" } });
+  }
+  assert.equal(last.status, 429);
+  assert.match(await last.text(), /Too many attempts/);
+  assert.equal((await Order.findOne({ dailyOrderNumber: 7 }).lean()).status, "ready_for_pickup");
 });

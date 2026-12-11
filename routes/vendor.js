@@ -1209,12 +1209,47 @@ vendorRouter.post(
   },
 );
 
+// Per-flow brute-force cap for pickup verification (not global throttling:
+// 3-digit daily numbers are enumerable, so attempts are bounded per vendor
+// shop + client IP. In-memory; a restart clears the window. Same precedent
+// as the registration OTP's own cooldown and caps.
+const VERIFY_RATE_LIMIT_MAX = 30;
+const VERIFY_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const verifyAttemptBuckets = new Map();
+export function __resetVerifyRateLimitForTests() {
+  verifyAttemptBuckets.clear();
+}
+function verifyRateLimit(req, res, next) {
+  const key = `${req.vendorShopIdStr || String(req.vendorShopId || "")}:${req.ip}`;
+  const now = Date.now();
+  let bucket = verifyAttemptBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + VERIFY_RATE_LIMIT_WINDOW_MS };
+    verifyAttemptBuckets.set(key, bucket);
+    if (verifyAttemptBuckets.size > 1000) {
+      for (const [k, v] of verifyAttemptBuckets) {
+        if (now >= v.resetAt) verifyAttemptBuckets.delete(k);
+      }
+    }
+  }
+  bucket.count += 1;
+  if (bucket.count > VERIFY_RATE_LIMIT_MAX) {
+    if (req.accepts("json")) {
+      return res.status(429).json({ error: "Too many attempts. Please wait a minute and try again." });
+    }
+    req.flash("error", "Too many attempts. Please wait a minute and try again.");
+    return res.redirect("/vendor/orders/pending");
+  }
+  return next();
+}
+
 vendorRouter.post(
   "/vendor/verify",
   requireDb,
   requireAuth,
   requireVendor,
   requireVendorShop,
+  verifyRateLimit,
   async (req, res) => {
     const raw = String((req.body && req.body.otp) || "").trim();
 

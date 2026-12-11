@@ -7,6 +7,29 @@
   var emptyEl = document.getElementById('menu-empty');
   var filterBtns = document.querySelectorAll('.filter-btn');
   var catFilter = document.getElementById('cat-filter');
+  var sortToggle = document.getElementById('menu-sort-toggle');
+  var sortWrap = document.getElementById('menu-sort-wrap');
+  var sortSelect = document.getElementById('menu-sort');
+
+  function getActiveSort() {
+    try {
+      return new URLSearchParams(window.location.search).get('sort') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function isCustomSortActive() {
+    var sort = getActiveSort();
+    return sort === 'price_asc' || sort === 'price_desc' || sort === 'bestsellers';
+  }
+
+  // Show the persisted sort when landing on a sorted URL so the selection
+  // is visible without requiring a second tap on the toggle.
+  if (sortWrap && sortSelect && isCustomSortActive()) {
+    sortWrap.hidden = false;
+    if (sortToggle) sortToggle.setAttribute('aria-expanded', 'true');
+  }
 
   window.__menuTable = {
     searchEl: searchEl,
@@ -117,6 +140,9 @@
   // duplicate or drop a row. Vendor/import tables have no [data-available]
   // rows, so they are left exactly as they are.
   window.__menuTable.sortByAvailability = function() {
+    // A server sort owns the row order; live availability updates must only
+    // repaint badges/actions, never re-sort, or price/bestseller order is lost.
+    if (isCustomSortActive()) return;
     var tbody = document.querySelector('#import-table tbody');
     if (!tbody) return;
     var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
@@ -172,6 +198,24 @@
 
   if (catFilter) {
     catFilter.addEventListener('change', applyFilters);
+  }
+
+  if (sortToggle && sortWrap) {
+    sortToggle.addEventListener('click', function() {
+      sortWrap.hidden = !sortWrap.hidden;
+      sortToggle.setAttribute('aria-expanded', sortWrap.hidden ? 'false' : 'true');
+      if (!sortWrap.hidden && sortSelect) sortSelect.focus();
+    });
+  }
+
+  if (sortSelect) {
+    sortSelect.addEventListener('change', function() {
+      var value = sortSelect.value;
+      var url = new URL(window.location.href);
+      if (value) url.searchParams.set('sort', value);
+      else url.searchParams.delete('sort');
+      window.location.href = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '');
+    });
   }
 
   document.addEventListener('keydown', function(e) {

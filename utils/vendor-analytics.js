@@ -254,6 +254,24 @@ export function buildBestSellersPipeline(
 }
 
 /**
+ * Ranked best-seller names for one shop over all completed orders.
+ * Thin wrapper over `buildBestSellersPipeline` so the student menu reuses
+ * the same completed-only, removed-excluded definition as analytics.
+ * Never throws: invalid shop ids and aggregation failures yield [].
+ */
+export async function getShopBestSellerNames(shopId, limit = BEST_SELLER_LIMIT) {
+  try {
+    const pipeline = buildBestSellersPipeline(shopId, new Date(0), new Date(), limit);
+    const rows = await Order.aggregate(pipeline);
+    return (Array.isArray(rows) ? rows : [])
+      .map((row) => String(row?.name || ""))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * today / this week / this month in a single aggregation. The outer match uses
  * the earliest of the three boundaries (a week can start in the previous
  * month) so no bucket is silently truncated.
