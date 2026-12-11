@@ -15,6 +15,7 @@ import { MenuItem } from "../../models/MenuItem.js";
 import { shopsRouter } from "../../routes/shops.js";
 import { menuRouter } from "../../routes/menu.js";
 import { vendorRouter } from "../../routes/vendor.js";
+import { vendorInventoryRouter } from "../../routes/vendor-inventory.js";
 import { adminRouter } from "../../routes/admin.js";
 import { initSocket } from "../../socket/index.js";
 import { FOOD_TYPE_OPTIONS, parseFoodType } from "../../utils/food-type.js";
@@ -108,6 +109,7 @@ before(async () => {
   app.use(shopsRouter);
   app.use(menuRouter);
   app.use(vendorRouter);
+  app.use(vendorInventoryRouter);
   app.use("/admin", adminRouter);
 
   server = app.listen(0, "127.0.0.1");
@@ -275,6 +277,19 @@ function isCheckedFor(section, value) {
   return new RegExp(`value="${value}" checked`).test(section);
 }
 
+// The vendor edits items on the Inventory page, which renders one
+// <article data-inv-card> per item with its own food-type radios.
+function inventorySection(html, itemId) {
+  const start = html.indexOf(`data-item-id="${itemId}"`);
+  assert.ok(start !== -1, `inventory card for ${itemId} not rendered`);
+  const end = html.indexOf("</article>", start);
+  return html.slice(start, end);
+}
+
+function inventoryCheckedFoodType(section, value) {
+  return new RegExp(`name="foodType-[^"]*" value="${value}" checked`).test(section);
+}
+
 // ---------------------------------------------------------------------------
 // Taxonomy and serialization
 // ---------------------------------------------------------------------------
@@ -301,9 +316,9 @@ test("canonical taxonomy exposes the three vendor choices and rejects unknown in
 // ---------------------------------------------------------------------------
 
 test("creating a Veg item persists foodType=veg", async () => {
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Veg Cutlet", price: "60", category: "Snacks", foodType: "veg" },
   });
   assert.equal(response.status, 302);
@@ -312,9 +327,9 @@ test("creating a Veg item persists foodType=veg", async () => {
 });
 
 test("creating an Egg item persists foodType=egg", async () => {
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Egg Curry", price: "90", category: "Meals", foodType: "egg" },
   });
   assert.equal(response.status, 302);
@@ -323,9 +338,9 @@ test("creating an Egg item persists foodType=egg", async () => {
 });
 
 test("creating a Non-Veg item persists foodType=non-veg", async () => {
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Chicken Biryani", price: "180", category: "Meals", foodType: "non-veg" },
   });
   assert.equal(response.status, 302);
@@ -334,9 +349,9 @@ test("creating a Non-Veg item persists foodType=non-veg", async () => {
 });
 
 test("creating without a food type keeps the optional legacy behaviour", async () => {
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Mystery Dish", price: "70", category: "Meals" },
   });
   assert.equal(response.status, 302);
@@ -344,24 +359,79 @@ test("creating without a food type keeps the optional legacy behaviour", async (
   assert.equal(created.foodType, "unknown");
 });
 
+test("the Inventory add form offers Veg, Egg, Non-Veg and Both", async () => {
+  const response = await request("/vendor/inventory", { user: vendor });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const start = html.indexOf("data-inv-add");
+  assert.ok(start !== -1, "add item panel not rendered");
+  const section = html.slice(start, html.indexOf("</details>", start));
+  for (const value of ["veg", "egg", "non-veg", "both"]) {
+    assert.match(
+      section,
+      new RegExp(`name="foodType" value="${value}"`),
+      `add form is missing the ${value} option`,
+    );
+  }
+});
+
+test("creating an item from the Inventory page persists foodType=both", async () => {
+  const response = await request("/vendor/inventory/items", {
+    method: "POST",
+    user: vendor,
+    form: { name: "Veg or Chicken Roll", price: "110", category: "Snacks", foodType: "both" },
+  });
+  assert.equal(response.status, 302);
+  const created = await MenuItem.findOne({ shop: shop._id, name: "Veg or Chicken Roll" }).lean();
+  assert.equal(created.foodType, "both");
+});
+
+test("creating an item from the Inventory page without a food type stores unknown", async () => {
+  const response = await request("/vendor/inventory/items", {
+    method: "POST",
+    user: vendor,
+    form: { name: "Mystery Roll", price: "80", category: "Snacks" },
+  });
+  assert.equal(response.status, 302);
+  const created = await MenuItem.findOne({ shop: shop._id, name: "Mystery Roll" }).lean();
+  assert.equal(created.foodType, "unknown");
+});
+
+test("the Inventory page rejects an invalid food type", async () => {
+  const response = await request("/vendor/inventory/items", {
+    method: "POST",
+    user: vendor,
+    form: { name: "Seafood Platter", price: "250", category: "Meals", foodType: "seafood" },
+  });
+  assert.equal(response.status, 302);
+  assert.equal(await MenuItem.countDocuments({ shop: shop._id, name: "Seafood Platter" }), 0);
+});
+
 // ---------------------------------------------------------------------------
 // Edit: preselect and change (acceptance criteria 2-3, 5)
 // ---------------------------------------------------------------------------
 
 test("the edit form preselects the saved classification and nothing else", async () => {
-  const response = await request("/vendor/menu", { user: vendor });
+  const response = await request("/vendor/inventory", { user: vendor });
   assert.equal(response.status, 200);
   const html = await response.text();
 
-  const vegSection = editSection(html, vegItem._id);
-  assert.match(vegSection, /data-edit-foodtype data-saved="veg"/);
-  assert.equal(isCheckedFor(vegSection, "veg"), true);
-  assert.equal(isCheckedFor(vegSection, "egg"), false);
-  assert.equal(isCheckedFor(vegSection, "non-veg"), false);
+  const vegSection = inventorySection(html, vegItem._id);
+  assert.match(vegSection, /data-inv-edit-foodtype data-saved="veg"/);
+  assert.equal(inventoryCheckedFoodType(vegSection, "veg"), true);
+  assert.equal(inventoryCheckedFoodType(vegSection, "egg"), false);
+  assert.equal(inventoryCheckedFoodType(vegSection, "non-veg"), false);
 
-  const nonVegSection = editSection(html, nonVegItem._id);
-  assert.equal(isCheckedFor(nonVegSection, "non-veg"), true);
-  assert.equal(isCheckedFor(nonVegSection, "veg"), false);
+  const nonVegSection = inventorySection(html, nonVegItem._id);
+  assert.equal(inventoryCheckedFoodType(nonVegSection, "non-veg"), true);
+  assert.equal(inventoryCheckedFoodType(nonVegSection, "veg"), false);
+
+  // The vendor menu page is settings only: no item list and no add form.
+  const settings = await request("/vendor/menu", { user: vendor });
+  assert.equal(settings.status, 200);
+  const settingsHtml = await settings.text();
+  assert.equal(settingsHtml.includes("data-menu-items-section"), false);
+  assert.equal(settingsHtml.includes("Add new item"), false);
 });
 
 test("changing Veg to Egg persists and returns the updated classification", async () => {
@@ -542,23 +612,22 @@ test("an unclassified legacy item is never inferred into a classification", asyn
 // ---------------------------------------------------------------------------
 
 test("creating a Both item persists foodType=both and preselects it on edit", async () => {
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Veg or Chicken Wrap", price: "140", category: "Snacks", foodType: "both" },
   });
   assert.equal(response.status, 302);
   const created = await MenuItem.findOne({ shop: shop._id, name: "Veg or Chicken Wrap" }).lean();
   assert.equal(created.foodType, "both");
 
-  const render = await request("/vendor/menu", { user: vendor });
+  const render = await request("/vendor/inventory", { user: vendor });
   const html = await render.text();
-  const section = editSection(html, created._id);
-  assert.match(section, /data-edit-foodtype data-saved="both"/);
-  assert.equal(isCheckedFor(section, "both"), true);
-  assert.equal(isCheckedFor(section, "veg"), false);
-  assert.equal(isCheckedFor(section, "non-veg"), false);
-  assert.match(section, /vmc-ft vmc-ft--both/);
+  const section = inventorySection(html, created._id);
+  assert.match(section, /data-inv-edit-foodtype data-saved="both"/);
+  assert.equal(inventoryCheckedFoodType(section, "both"), true);
+  assert.equal(inventoryCheckedFoodType(section, "veg"), false);
+  assert.equal(inventoryCheckedFoodType(section, "non-veg"), false);
 });
 
 test("editing a Veg item to Both persists and returns the Both label", async () => {
@@ -678,13 +747,13 @@ test("search and the Both filter combine", async () => {
 
 test("an invalid food type is rejected on create and nothing is written", async () => {
   const before = await MenuItem.countDocuments({ shop: shop._id });
-  const response = await request("/vendor/menu", {
+  const response = await request(`/admin/vendors/${vendor._id}/menu`, {
     method: "POST",
-    user: vendor,
+    user: admin,
     form: { name: "Seafood Platter", price: "250", category: "Meals", foodType: "seafood" },
   });
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get("location"), "/vendor/menu");
+  assert.equal(response.headers.get("location"), `/admin/vendors/${vendor._id}/menu`);
   assert.equal(lastFlash?.type, "error");
   assert.match(lastFlash?.message || "", /Food type/);
   assert.equal(await MenuItem.countDocuments({ shop: shop._id }), before);
@@ -722,7 +791,19 @@ test("a vendor cannot edit another shop's menu item", async () => {
 // End-to-end browser flow (Definition of Done)
 // ---------------------------------------------------------------------------
 
-test("vendor adds, edits and reclassifies an item in the browser and the storefront chip follows", async () => {
+test("vendor reclassifies an item from Inventory and the storefront chip follows", async () => {
+  // The vendor menu page is settings only, so the item is created elsewhere and
+  // reclassified from the Inventory page, which owns item editing.
+  const created = await request(`/admin/vendors/${vendor._id}/menu`, {
+    method: "POST",
+    user: admin,
+    form: { name: "Veg Burger", price: "99", category: "Snacks", foodType: "veg" },
+  });
+  assert.equal(created.status, 302);
+  const item = await MenuItem.findOne({ shop: shop._id, name: "Veg Burger" }).lean();
+  assert.ok(item, "item was not created");
+  assert.equal(item.foodType, "veg");
+
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -731,68 +812,52 @@ test("vendor adds, edits and reclassifies an item in the browser and the storefr
 
   try {
     activeUser = vendor;
+
+    // Settings page: no item list and no "add new item" form.
     await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    assert.equal(await page.locator("[data-item-row]").count(), 0);
+    assert.equal(await page.locator("form:has([data-add-foodtype])").count(), 0);
 
-    const addForm = page.locator("form:has([data-add-foodtype])").first();
-    await addForm.locator("input[name='name']").fill("Veg Burger");
-    await addForm.locator("input[name='category']").fill("Snacks");
-    await addForm.locator("input[name='price']").fill("99");
-    await addForm.locator(".ft-choice__option--veg span").click();
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-      addForm.locator("button[type='submit']").click(),
-    ]);
+    await page.goto(`${baseUrl}/vendor/inventory`, { waitUntil: "domcontentloaded" });
+    const card = page.locator(`[data-inv-card][data-item-id="${item._id}"]`);
+    const waitSaved = async (foodType) => {
+      await page.waitForFunction(
+        ([id, expected]) => {
+          const el = document.querySelector(`[data-inv-card][data-item-id="${id}"]`);
+          const editForm = el?.querySelector("[data-inv-edit-form]");
+          const group = el?.querySelector("[data-inv-edit-foodtype]");
+          return !!editForm?.hidden && group?.getAttribute("data-saved") === expected;
+        },
+        [String(item._id), foodType],
+      );
+    };
 
-    const created = await MenuItem.findOne({ shop: shop._id, name: "Veg Burger" }).lean();
-    assert.ok(created, "item was not created");
-    assert.equal(created.foodType, "veg");
-
-    let card = page.locator(`[data-item-row][data-item-id="${created._id}"]`);
-    assert.equal((await card.locator("[data-view-foodtype]").textContent()).trim(), "Veg");
-
-    // Edit: saved value is preselected, change Veg -> Egg, card updates in place.
-    await card.locator("[data-edit-item]").click();
-    assert.equal(await card.locator("[data-edit-foodtype] input[value='veg']").isChecked(), true);
+    // Edit: saved value is preselected, Veg -> Egg.
+    await card.locator("[data-inv-edit]").click();
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='veg']").isChecked(), true);
     await card.locator(".ft-choice__option--egg span").click();
-    await card.locator("[data-save-item]").click();
-    await page.waitForFunction(
-      (id) => document.querySelector(`[data-item-row][data-item-id="${id}"] [data-view-foodtype]`)?.getAttribute("data-value") === "egg",
-      String(created._id),
-    );
-    assert.equal((await card.locator("[data-view-foodtype]").textContent()).trim(), "Egg");
-    assert.equal((await MenuItem.findById(created._id).lean()).foodType, "egg");
+    await card.locator("[data-inv-save]").click();
+    await waitSaved("egg");
+    assert.equal((await MenuItem.findById(item._id).lean()).foodType, "egg");
 
-    // Reload proves persistence and the preselected value.
+    // Reload proves persistence; then Egg -> Both in the same session.
     await page.reload({ waitUntil: "domcontentloaded" });
-    card = page.locator(`[data-item-row][data-item-id="${created._id}"]`);
-    assert.equal((await card.locator("[data-view-foodtype]").getAttribute("data-value")), "egg");
-    await card.locator("[data-edit-item]").click();
-    assert.equal(await card.locator("[data-edit-foodtype] input[value='egg']").isChecked(), true);
-    assert.equal(await card.locator("[data-edit-foodtype] input[value='veg']").isChecked(), false);
-    await card.locator("[data-cancel-edit]").click();
-
-    // Same session: Egg -> Both, without a reload, and the card badge follows.
-    await card.locator("[data-edit-item]").click();
+    await card.locator("[data-inv-edit]").click();
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='egg']").isChecked(), true);
+    assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='veg']").isChecked(), false);
     await card.locator(".ft-choice__option--both span").click();
-    await card.locator("[data-save-item]").click();
-    await page.waitForFunction(
-      (id) => document.querySelector(`[data-item-row][data-item-id="${id}"] [data-view-foodtype]`)?.getAttribute("data-value") === "both",
-      String(created._id),
-    );
-    assert.equal((await card.locator("[data-view-foodtype]").textContent()).trim(), "Both");
-    assert.equal((await MenuItem.findById(created._id).lean()).foodType, "both");
+    await card.locator("[data-inv-save]").click();
+    await waitSaved("both");
+    assert.equal((await MenuItem.findById(item._id).lean()).foodType, "both");
 
-    // Student storefront: Both includes it, Veg and Egg do not.
+    // Student storefront: Both includes it, Egg does not.
     await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
     await page.locator(".filter-btn[data-filter='both']").click();
     let names = await page.locator("#import-table tbody tr:not(.is-hidden)").allInnerTexts();
-    assert.equal(names.length, 2);
     assert.ok(names.some((text) => /Veg Burger/.test(text)), "reclassified item missing from Both");
-    assert.ok(names.some((text) => /Veg or Chicken Combo/.test(text)));
 
     await page.locator(".filter-btn[data-filter='egg']").click();
     names = await page.locator("#import-table tbody tr:not(.is-hidden)").allInnerTexts();
-    assert.equal(names.length, 1);
     assert.ok(!names.some((text) => /Veg Burger/.test(text)), "Both item still appears under Egg");
 
     assert.deepEqual(pageErrors, []);

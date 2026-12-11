@@ -2787,5 +2787,359 @@
     "command": "report",
     "plan": "commit-vendor-auto-redirect-on-new-order-2026-12-11",
     "report": ".AI/reports/implementation/commit-vendor-auto-redirect-on-new-order-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T21:07:26.774Z",
+    "command": "plan",
+    "plan": "remove-menu-items-from-vendor-menu-page-keep-onl-2026-12-11",
+    "taskId": "T-20261211-17",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T21:25:54.796Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T21:30:52.611Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T21:32:29.738Z",
+    "command": "report",
+    "plan": "remove-menu-items-from-vendor-menu-page-keep-onl-2026-12-11",
+    "report": ".AI/reports/implementation/remove-menu-items-from-vendor-menu-page-keep-onl-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T21:41:36.325Z",
+    "command": "plan",
+    "plan": "add-food-type-to-inventory-add-form-and-safely-r-2026-12-11",
+    "taskId": "T-20261211-18",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T21:41:44.737Z",
+    "command": "run",
+    "plan": "add-food-type-to-inventory-add-form-and-safely-r-2026-12-11",
+    "handoff": ".AI/plans/active/add-food-type-to-inventory-add-form-and-safely-r-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Inventory food type and safe nav rename",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 6,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T21:46:59.688Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-item-create.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T21:48:32.189Z",
+    "command": "report",
+    "plan": "add-food-type-to-inventory-add-form-and-safely-r-2026-12-11",
+    "report": ".AI/reports/implementation/add-food-type-to-inventory-add-form-and-safely-r-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T21:50:45.488Z",
+    "command": "plan",
+    "plan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
+    "taskId": "T-20261211-19",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T21:50:51.752Z",
+    "command": "run",
+    "plan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
+    "handoff": ".AI/plans/active/fix-home-page-button-text-and-commit-inventory-u-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Finalizing nav consistency and committing",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 13,
+      "untracked": 11,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T21:52:29.686Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-item-create.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T21:53:08.091Z",
+    "command": "report",
+    "plan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
+    "report": ".AI/reports/implementation/fix-home-page-button-text-and-commit-inventory-u-2026-12-11-2026-12-11.md"
   }
 ]

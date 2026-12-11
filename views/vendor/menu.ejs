@@ -1,17 +1,12 @@
 <%- include("../partials/header", { pageTitle }) %>
 
 <section class="hero hero--compact">
-  <h1>Manage menu</h1>
-  <p class="muted">Create items, edit details, upload food photos, and toggle availability for students browsing your canteen.</p>
+  <h1>Shop settings</h1>
+  <p class="muted">Open or close your shop, set operating hours, pickup slots, discounts, parcel packaging and order automation. Menu items are managed on the Inventory page.</p>
 </section>
 
 <%- include("../partials/menu-manager", {
   shop,
-  menuItems,
-  createAction: "/vendor/menu",
-  foodTypeOptions: foodTypeOptions,
-  apiUrl: "/vendor/menu",
-  toggleApiUrl: "/menu",
   showShopToggle: true,
   shopToggleRealtime: true,
   shopToggleAction: "/vendor/shop/toggle",

@@ -42,11 +42,10 @@ import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
-import { FOOD_TYPE_OPTIONS, parseFoodType } from "../utils/food-type.js";
+import { parseFoodType } from "../utils/food-type.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
 import {
   completeOrderWithInventory,
-  decorateMenuItem,
   serializeMenuItem,
   updateMenuItemInventory,
   applyEffectiveAvailability,
@@ -240,9 +239,6 @@ vendorRouter.get(
       return res.redirect("/");
     }
     if (shop && typeof shop.isOpen !== "boolean") shop.isOpen = true;
-    const menuItems = (await MenuItem.find({ shop: req.vendorShopId })
-      .sort({ name: 1 })
-      .lean()).map(decorateMenuItem);
     let billingTemplate = { state: "none", issuedCount: 0 };
     try {
       billingTemplate = await getBillingCardState(req.vendorShopId);
@@ -256,8 +252,6 @@ vendorRouter.get(
       availability: getShopAvailability(shop),
       slotSettings: shop.pickupSlots,
       discountSettings: shop.discount,
-      foodTypeOptions: FOOD_TYPE_OPTIONS,
-      menuItems,
       billingTemplate,
       billingTemplateAction: "/vendor/menu/billing-template/upload",
       billingTemplateResetAction: "/vendor/menu/billing-template/reset",
@@ -495,57 +489,6 @@ vendorRouter.post(
       req.flash("error", "Failed to save discount.");
       return res.redirect("/vendor/menu");
     }
-  },
-);
-
-vendorRouter.post(
-  "/vendor/menu",
-  requireDb,
-  requireAuth,
-  requireVendor,
-  requireVendorShop,
-  handleMenuImageUpload,
-  menuMutationLock,
-  async (req, res) => {
-    const shop = await Shop.findById(req.vendorShopId).lean();
-    if (!shop || shop.isActive === false) {
-      req.flash("error", "This shop is disabled by an admin.");
-      return res.redirect("/vendor/menu");
-    }
-    const name = String((req.body && req.body.name) || "").trim();
-    const description = String((req.body && req.body.description) || "").trim();
-    const category = String((req.body && req.body.category) || "").trim();
-    const price = Number((req.body && req.body.price) || 0);
-    const image = req.file?.path || "";
-    const foodType = parseFoodType(req.body && req.body.foodType);
-
-    if (!foodType.ok) {
-      req.flash("error", foodType.error);
-      return res.redirect("/vendor/menu");
-    }
-
-    if (!name) {
-      req.flash("error", "Name is required.");
-      return res.redirect("/vendor/menu");
-    }
-    if (!Number.isFinite(price) || price <= 0) {
-      req.flash("error", "Price must be greater than 0.");
-      return res.redirect("/vendor/menu");
-    }
-
-    await MenuItem.create({
-      shop: req.vendorShopId,
-      name,
-      category,
-      description,
-      price,
-      image,
-      variants: [{ label: "Regular", price }],
-      foodType: foodType.value,
-    });
-
-    req.flash("success", "Menu item created.");
-    return res.redirect("/vendor/menu");
   },
 );
 

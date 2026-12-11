@@ -1,6 +1,11 @@
 <%#
   Required locals:
     shop          – Shop object (must have isOpen, _id, isActive)
+
+  Item UI (optional):
+    When menuItems and createAction are both provided, the "Add new item" form,
+    the item grid and its script render. Omit them for a settings-only page
+    (the vendor menu page keeps settings only; items live in Inventory).
     menuItems     – Array of MenuItem objects
     createAction  – POST URL for the "add new item" form
     apiUrl        – Base URL for menu item API (/:id for update, /:id for delete)
@@ -652,6 +657,7 @@
 </form>
 <% } %>
 
+<% if (locals.menuItems && locals.createAction) { %>
 <div class="card">
   <h2 class="h2">Add new item</h2>
   <form method="post" action="<%= createAction %>" class="form" enctype="multipart/form-data">
@@ -908,6 +914,7 @@
   </div>
 <% } %>
 </div>
+<% } %>
 
 <style>
 #billing-template-card [hidden] { display: none !important; }
@@ -1454,6 +1461,7 @@
 }
 </style>
 
+<% if (locals.menuItems && locals.createAction) { %>
 <script>
 (function () {
   var API_URL = "<%= apiUrl %>";
@@ -1922,3 +1930,4 @@
   });
 })();
 </script>
+<% } %>

@@ -105,6 +105,17 @@
         <span>Default daily stock</span>
         <input name="defaultStock" type="number" min="0" max="1000000000" step="1" inputmode="numeric" placeholder="Restored by daily reset" />
       </label>
+      <fieldset class="ft-field ft-field--compact inv-add__wide">
+        <legend>Food Type</legend>
+        <div class="ft-choice ft-choice--compact">
+          <% foodTypeOptions.forEach(function (option) { %>
+            <label class="ft-choice__option ft-choice__option--<%= option.value %>" title="<%= option.hint || option.label %>">
+              <input type="radio" name="foodType" value="<%= option.value %>" />
+              <span><%= option.label %></span>
+            </label>
+          <% }) %>
+        </div>
+      </fieldset>
     </div>
     <label>
       <span>Description (optional)</span>
@@ -828,21 +839,21 @@
 }
 .inv-edit__grid label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
 .inv-edit__grid input { width: 100%; min-height: 40px; box-sizing: border-box; }
-.inv-edit__wide { grid-column: 1 / -1; }
+.inv-edit__wide, .inv-add__wide { grid-column: 1 / -1; }
 
-/* Food type — same pill selector and colours as Manage Menu's edit form. */
-.inv-edit .ft-field { min-width: 0; margin: 0; padding: 0; border: 0; }
-.inv-edit .ft-field legend {
+/* Food type — the same pill selector in the Add item and edit forms. */
+:is(.inv-edit, .inv-add) .ft-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+:is(.inv-edit, .inv-add) .ft-field legend {
   padding: 0;
   margin-bottom: 3px;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted, #6b7280);
 }
-.inv-edit .ft-choice { display: flex; flex-wrap: wrap; gap: 8px; }
-.inv-edit .ft-choice__option { position: relative; display: inline-flex; align-items: center; }
+:is(.inv-edit, .inv-add) .ft-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.inv-edit, .inv-add) .ft-choice__option { position: relative; display: inline-flex; align-items: center; }
 /* Keep the hidden radio from inheriting the grid's full-width input rule. */
-.inv-edit .ft-choice .ft-choice__option input {
+:is(.inv-edit, .inv-add) .ft-choice .ft-choice__option input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -853,7 +864,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.inv-edit .ft-choice__option span {
+:is(.inv-edit, .inv-add) .ft-choice__option span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -868,13 +879,13 @@
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-.inv-edit .ft-choice__option span:hover { border-color: #bbb; color: var(--text, #1f1f1f); }
-.inv-edit .ft-choice__option input:checked + span { border-width: 2px; }
-.inv-edit .ft-choice__option--veg input:checked + span { background: #dcfce7; border-color: #22c55e; color: #166534; }
-.inv-edit .ft-choice__option--non-veg input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
-.inv-edit .ft-choice__option--egg input:checked + span { background: #fef9c3; border-color: #eab308; color: #854d0e; }
-.inv-edit .ft-choice__option--both input:checked + span { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
-.inv-edit .ft-choice__option input:focus-visible + span { outline: 3px solid rgba(255, 122, 0, 0.35); outline-offset: 2px; }
+:is(.inv-edit, .inv-add) .ft-choice__option span:hover { border-color: #bbb; color: var(--text, #1f1f1f); }
+:is(.inv-edit, .inv-add) .ft-choice__option input:checked + span { border-width: 2px; }
+:is(.inv-edit, .inv-add) .ft-choice__option--veg input:checked + span { background: #dcfce7; border-color: #22c55e; color: #166534; }
+:is(.inv-edit, .inv-add) .ft-choice__option--non-veg input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+:is(.inv-edit, .inv-add) .ft-choice__option--egg input:checked + span { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+:is(.inv-edit, .inv-add) .ft-choice__option--both input:checked + span { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+:is(.inv-edit, .inv-add) .ft-choice__option input:focus-visible + span { outline: 3px solid rgba(255, 122, 0, 0.35); outline-offset: 2px; }
 
 .inv-edit__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
@@ -956,8 +967,8 @@
   .inv-category select { width: 100%; min-height: 44px; }
   .inv-add__grid { grid-template-columns: minmax(0, 1fr); }
   .inv-edit__grid { grid-template-columns: minmax(0, 1fr); }
-  .inv-edit .ft-choice__option { flex: 1 1 auto; }
-  .inv-edit .ft-choice__option span { width: 100%; min-height: 44px; }
+  :is(.inv-edit, .inv-add) .ft-choice__option { flex: 1 1 auto; }
+  :is(.inv-edit, .inv-add) .ft-choice__option span { width: 100%; min-height: 44px; }
   .inv-reset { align-items: stretch; }
   .inv-reset__time { width: 100%; }
   .inv-reset__time label { flex: 1 1 auto; }

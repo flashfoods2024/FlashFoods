@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-11T20:56:52.478Z",
+  "lastVerifyAt": "2026-12-11T21:52:29.683Z",
   "lastVerifyResult": "pass",
-  "activePlan": "commit-vendor-auto-redirect-on-new-order-2026-12-11",
+  "activePlan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -118,12 +118,30 @@
       "title": "Commit vendor auto-redirect on new order",
       "status": "in-progress",
       "created": "2026-12-11T20:54:54.263Z"
+    },
+    "remove-menu-items-from-vendor-menu-page-keep-onl-2026-12-11": {
+      "taskId": "T-20261211-17",
+      "title": "Remove menu items from vendor menu page, keep only settings",
+      "status": "planned",
+      "created": "2026-12-11T21:07:26.772Z"
+    },
+    "add-food-type-to-inventory-add-form-and-safely-r-2026-12-11": {
+      "taskId": "T-20261211-18",
+      "title": "Add food type to Inventory add form and safely rename nav li",
+      "status": "in-progress",
+      "created": "2026-12-11T21:41:36.322Z"
+    },
+    "fix-home-page-button-text-and-commit-inventory-u-2026-12-11": {
+      "taskId": "T-20261211-19",
+      "title": "Fix home page button text and commit inventory updates",
+      "status": "in-progress",
+      "created": "2026-12-11T21:50:45.485Z"
     }
   },
   "blockers": [],
-  "rev": 55,
+  "rev": 64,
   "counters": {
-    "20261211": 16
+    "20261211": 19
   },
   "lastVerifyMode": "full"
 }

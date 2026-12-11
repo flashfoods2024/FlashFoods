@@ -18,6 +18,7 @@ import { cartRouter } from "../../routes/cart.js";
 import { ordersRouter } from "../../routes/orders.js";
 import { menuRouter } from "../../routes/menu.js";
 import { vendorRouter } from "../../routes/vendor.js";
+import { vendorInventoryRouter } from "../../routes/vendor-inventory.js";
 import {
   InventoryError,
   PENDING_PAYMENT_TTL_MS,
@@ -108,6 +109,7 @@ before(async () => {
   app.use(ordersRouter);
   app.use(menuRouter);
   app.use(vendorRouter);
+  app.use(vendorInventoryRouter);
 
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -260,12 +262,17 @@ test("vendor inventory endpoint is authorized, validates input and persists init
 });
 
 test("vendor UI exposes inventory controls and student UI exposes out-of-stock state", async () => {
-  const vendorPage = await request("/vendor/menu", { user: vendor, accept: "text/html" });
+  // Control moved to the Inventory page; the vendor menu page is settings only.
+  const settingsPage = await request("/vendor/menu", { user: vendor, accept: "text/html" });
+  assert.equal(settingsPage.status, 200);
+  assert.doesNotMatch(await settingsPage.text(), /data-inventory-enabled/);
+
+  const vendorPage = await request("/vendor/inventory", { user: vendor, accept: "text/html" });
   assert.equal(vendorPage.status, 200);
   const vendorHtml = await vendorPage.text();
-  assert.match(vendorHtml, /data-inventory-enabled/);
-  assert.match(vendorHtml, /data-inventory-quantity/);
-  assert.match(vendorHtml, /Track inventory/);
+  assert.match(vendorHtml, /data-inv-enabled/);
+  assert.match(vendorHtml, /data-inv-stock/);
+  assert.match(vendorHtml, /Track Inventory/);
 
   await updateMenuItemInventory({ shopId: shop._id, itemId: item._id, enabled: true, quantity: 0 });
   const studentPage = await request(`/shops/${shop.slug}`, { user: student, accept: "text/html" });
@@ -645,8 +652,10 @@ test("inventory updates are isolated by vendor shop", async () => {
   assert.equal((await MenuItem.findById(otherItem._id).lean()).inventoryEnabled, false);
 });
 
-test("inventory controls remain usable without horizontal overflow on mobile and desktop", async () => {
-  await updateMenuItemInventory({ shopId: shop._id, itemId: item._id, enabled: true, quantity: 50 });
+// The vendor menu page is settings only now. Item stock is edited on the
+// Inventory page, whose steppers and responsive layout are covered by
+// tests/unit/vendor-inventory.test.js.
+test("shop settings render without horizontal overflow on mobile and desktop", async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     for (const viewport of [
@@ -663,7 +672,8 @@ test("inventory controls remain usable without horizontal overflow on mobile and
       const pageErrors = [];
       page.on("pageerror", (error) => pageErrors.push(error.message));
       await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
-      assert.equal(await page.locator("[data-inventory-panel]").count(), 1);
+      assert.ok((await page.locator(".shop-settings-card").count()) > 0, "no settings card rendered");
+      assert.equal(await page.locator("[data-item-row]").count(), 0);
       const dimensions = await page.evaluate(() => ({
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
@@ -672,107 +682,6 @@ test("inventory controls remain usable without horizontal overflow on mobile and
       assert.deepEqual(pageErrors, []);
       await context.close();
     }
-  } finally {
-    await browser.close();
-  }
-});
-
-test("vendor inventory stepper autosaves without a Save button", async () => {
-  await updateMenuItemInventory({ shopId: shop._id, itemId: item._id, enabled: true, quantity: 4 });
-  const browser = await chromium.launch({ headless: true });
-  try {
-    activeUser = vendor;
-    const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
-    const page = await context.newPage();
-    const pageErrors = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
-    await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
-
-    assert.equal(await page.locator("[data-save-inventory]").count(), 0);
-
-    const inc = page.locator("[data-inventory-inc]");
-    await inc.click();
-    await inc.click();
-    await page.waitForFunction(
-      () => {
-        var el = document.querySelector("[data-inventory-feedback]");
-        return el && !el.hidden && el.textContent === "Saved";
-      },
-      null,
-      { timeout: 10000 },
-    );
-    assert.equal((await MenuItem.findById(item._id).lean()).inventoryStock, 6);
-
-    // A slow request must never overwrite a newer click when it finally lands.
-    let releaseFirst;
-    let firstHitResolve;
-    const firstHit = new Promise((resolve) => { firstHitResolve = resolve; });
-    let held = false;
-    await page.route("**/vendor/menu/*/inventory", async (route) => {
-      if (!held && route.request().method() === "PATCH") {
-        held = true;
-        firstHitResolve();
-        await new Promise((resolve) => { releaseFirst = resolve; });
-      }
-      return route.continue();
-    });
-    await inc.click();
-    await firstHit;
-    await inc.click();
-    assert.equal(await page.locator("[data-inventory-quantity]").inputValue(), "8");
-    releaseFirst();
-    await page.waitForFunction(
-      () => document.querySelector("[data-inventory-feedback]")?.textContent === "Saved",
-      null,
-      { timeout: 10000 },
-    );
-    await page.unroute("**/vendor/menu/*/inventory");
-    assert.equal((await MenuItem.findById(item._id).lean()).inventoryStock, 8);
-
-    await page.reload({ waitUntil: "domcontentloaded" });
-    assert.equal(await page.locator("[data-inventory-quantity]").inputValue(), "8");
-
-    // Direct quantity edits are not blocked by historical reservation values.
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("[data-inventory-quantity]").fill("1");
-    await page.waitForFunction(
-      () => {
-        var el = document.querySelector("[data-inventory-feedback]");
-        return el && !el.hidden && el.textContent === "Saved";
-      },
-      null,
-      { timeout: 10000 },
-    );
-    assert.equal(await page.locator("[data-inventory-quantity]").inputValue(), "1");
-    assert.equal((await MenuItem.findById(item._id).lean()).inventoryStock, 1);
-
-    // A transient network failure is retried, never silently dropped.
-    let aborted = false;
-    await page.route("**/vendor/menu/*/inventory", async (route) => {
-      if (!aborted && route.request().method() === "PATCH") {
-        aborted = true;
-        return route.abort();
-      }
-      return route.continue();
-    });
-    await page.locator("[data-inventory-quantity]").fill("7");
-    await page.waitForFunction(
-      () => /retrying/i.test(document.querySelector("[data-inventory-feedback]")?.textContent || ""),
-      null,
-      { timeout: 10000 },
-    );
-    await page.waitForFunction(
-      () => document.querySelector("[data-inventory-feedback]")?.textContent === "Saved",
-      null,
-      { timeout: 10000 },
-    );
-    await page.unroute("**/vendor/menu/*/inventory");
-    assert.equal((await MenuItem.findById(item._id).lean()).inventoryStock, 7);
-
-    await page.reload({ waitUntil: "domcontentloaded" });
-    assert.equal(await page.locator("[data-inventory-quantity]").inputValue(), "7");
-    assert.deepEqual(pageErrors, []);
-    await context.close();
   } finally {
     await browser.close();
   }

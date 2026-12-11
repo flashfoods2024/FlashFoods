@@ -5,6 +5,7 @@ import {
   parseInventoryQuantity,
   parsePrepTimeMinutes,
 } from "./inventory.js";
+import { parseFoodType } from "./food-type.js";
 
 /**
  * Validate and create one menu item from submitted form fields.
@@ -36,6 +37,9 @@ export async function createMenuItemFromForm({ shopId, body = {}, imagePath = ""
   const prep = parsePrepTimeMinutes(body.prepTimeMinutes);
   if (!prep.ok) return { ok: false, error: prep.error };
 
+  const foodType = parseFoodType(body.foodType);
+  if (!foodType.ok) return { ok: false, error: foodType.error };
+
   const tracked = stock.value !== undefined;
   const availableValue =
     body.available === undefined || String(body.available).trim() === ""
@@ -61,6 +65,9 @@ export async function createMenuItemFromForm({ shopId, body = {}, imagePath = ""
         ? stock.value
         : null,
     prepTimeMinutes: prep.value,
+    // A blank selection keeps the legacy `unknown` value; the vendor can
+    // classify the item later on the same page.
+    foodType: foodType.value,
     manualAvailable: availableValue,
   });
 

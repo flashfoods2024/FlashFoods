@@ -6,8 +6,8 @@
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (Node test-runner concurrency capped at four; 52 files, 866 tests:
-  **866 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
+- Unit suite: `npm test` (Node test-runner concurrency capped at four; 52 files, 869 tests:
+  **869 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
   configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -36,9 +36,10 @@
 | Vendor/admin menu item card (availability pill, inventory stepper, food type) | working; isolated browser interaction checks | `views/partials/menu-manager.ejs`, `tests/unit/menu-food-type.test.js` |
 | Menu food-type classification (Veg / Egg / Non-Veg / Both) | working; vendor + admin forms persist the canonical `MenuItem.foodType`; chips filter on it by exact value, so Both stays distinct | `utils/food-type.js`, `routes/vendor.js`, `routes/admin.js`, `tests/unit/menu-food-type.test.js` |
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
-| Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests | `views/vendor/inventory.ejs`, `routes/vendor-inventory.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js` |
+| Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests. The add form also offers the food type (Veg / Egg / Non-Veg / Both) and `POST /vendor/inventory/items` saves it through `parseFoodType`; a blank choice stores `unknown` | `views/vendor/inventory.ejs`, `views/partials/inventory-manager.ejs`, `routes/vendor-inventory.js`, `utils/menu-item-create.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js`, `tests/unit/menu-food-type.test.js` |
 | Item prep priority + student descriptions | working; effective prep = item ?? shop global, order lead = MAX across DB lines, enforced for slot and free-form checkout; menu renders stored descriptions and omits blanks | `utils/prep-time.js`, `utils/pickup-slots.js`, `routes/orders.js`, `routes/cart.js`, `views/partials/menu-table.ejs`, `tests/unit/item-prep-time.test.js` |
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280. Order Automation shows persisted/unsaved state and warns before leaving dirty | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js`, browser check |
+| Vendor "Manage menu" page = shop settings only (2026-12-11) | working; `/vendor/menu` renders only shop settings (open/close, operating hours, pickup slots, order automation, discount, parcel packaging, billing template). No item list, no add-item form, no inventory toggles. The shared partial renders items only when `menuItems` + `createAction` are passed, so the admin vendor menu and Inventory page are unchanged. Menu item create route `POST /vendor/menu` removed (create now happens on `/vendor/inventory`, whose add form also offers the food type); the nav link to this page reads "Shop Settings" | `views/vendor/menu.ejs`, `views/partials/menu-manager.ejs`, `routes/vendor.js`, `tests/unit/menu-food-type.test.js`, `tests/unit/inventory.test.js` |
 | Student Home layout | working; the approved mobile presentation is the only presentation at every width **and now fills the viewport** — no fixed 766px canvas. Scoped to `body.student-mobile-shell` (set in `header.ejs` for student routes `/`, `/shops`, `/shops/*`, `/orders`, `/orders/*`, `/cart`, `/profile`). Above 766px: full-width shell with `clamp(16px, 4vw, 40px)` gutters, fluid card grids (dish 3→5 columns, canteen/order/menu card grids), scaled headings, profile cards paired from 1025px, and a bottom nav that spans the portal width with equal 220px-max items. Other roles' pages never receive the class | `views/partials/header.ejs`, `public/styles.css`, `public/js/student-glass.js`, `views/shops/index.ejs`, `views/shops/menu.ejs`, `views/cart/index.ejs`, `views/orders/index.ejs`, `views/profile/index.ejs` |
 | Admin shops/vendors/students/orders/analytics | working | admin routes, analytics utils |
 | Custom invoice templates + issuance + download | working; vendor-only generation from expanded Completed Orders + completed order details; student download is read-only; pickup auto-issuance covers QR, OTP and manual completion | `tests/unit/billing-access.test.js`, `vendor-completed-orders`, invoice-view E2E |
@@ -229,8 +230,8 @@
    captures). Registration steps are in the payment reliability report.
 9. Default Playwright config mutates a real database if `MONGO_URI` points at one.
 10. Statements in `.AI/Reports/Archive/` about "one E2E test"/"no unit tests" are obsolete — ignore.
-11. The Inventory page's own "add item" form does not offer a food type; items created
-    there are `unknown` until edited from the vendor menu.
+11. Both links to `/vendor/menu` read "Shop Settings" (nav + home page, 2026-12-11). The URL
+    itself is unchanged because other pages link to it.
 12. Google sign-in on the live deployment: the localhost callback reported on 2026-11-10 is
     **resolved**. A full live registration has since succeeded (authorization → consent → callback
     → phone → OTP → account), which proves the callback URI, client and consent screen are all
@@ -257,6 +258,19 @@
    secret stored as `RAZORPAY_WEBHOOK_SECRET`, then send a test delivery and confirm 200.
 
 ## 7. Verification status
+
+- **Inventory add-form food type + nav rename (2026-12-11):** orchestrator `verify --full` →
+  **PASS** (`npm test` 869/869, 0 fail; syntax checks clean). Focused run:
+  `menu-food-type.test.js` 26/26 (four new cases: add-form radios, create with `both`, create
+  without a type, invalid type rejected). The nav label "Shop Settings" has no test assertion,
+  so the rename could not break a test.
+
+- **Vendor menu page settings only (2026-12-11):** orchestrator `verify --full` → **PASS**
+  (`npm test` 865/865, 0 fail; syntax checks clean). Focused runs: `menu-food-type.test.js` 22/22,
+  `vendor-inventory.test.js` 23/23, `inventory.test.js` 21/21. Two tests that drove the removed
+  vendor-page inventory panel were replaced: the mobile/desktop overflow check now covers the
+  settings cards, and the panel stepper autosave test was dropped because that UI no longer exists
+  (Inventory's own steppers are covered in `vendor-inventory.test.js`).
 
 - **Global vendor new-order redirect (2026-12-11):** orchestrator `verify --full` → **PASS**
   (`npm test` 866/866, 0 fail; syntax checks clean). Focused reruns: `fcm.test.js` 17/17,

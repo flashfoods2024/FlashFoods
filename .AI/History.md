@@ -878,3 +878,60 @@ path. One unit test added for the new no-op helper.
 **Tests.** Orchestrator `verify --full` PASS — `npm test` 866/866, syntax
 checks clean; focused `fcm.test.js` 17/17 and vendor order-page suite 63/63
 after a byte-exact line-ending fix. Not committed, pushed or deployed.
+
+## 2026-12-11 — Vendor "Manage menu" page reduced to shop settings
+
+**Problem.** `/vendor/menu` mixed shop settings with a full menu item manager
+(add-item form, item grid, availability pill, inventory toggles). Items are now
+owned by `/vendor/inventory`, so two editing surfaces disagreed over the same
+documents.
+
+**Change.** `views/vendor/menu.ejs` no longer passes `menuItems`, `createAction`,
+`foodTypeOptions`, `apiUrl` or `toggleApiUrl`, and the hero now says "Shop
+settings". The shared partial `views/partials/menu-manager.ejs` renders the
+add-item card, the item grid and the item script only when both `menuItems` and
+`createAction` are supplied, so the admin vendor menu page is unchanged.
+`GET /vendor/menu` in `routes/vendor.js` no longer queries `MenuItem` and passes
+no item locals; the now-unused `decorateMenuItem` and `FOOD_TYPE_OPTIONS` imports
+were dropped. `POST /vendor/menu` (create item via the removed form) was deleted;
+item creation continues on `/vendor/inventory` and `/admin/vendors/:id/menu`.
+No schema, model, inventory route or storefront change.
+
+**Tests.** `verify --full` PASS — `npm test` 865/865, 0 fail. `menu-food-type`
+now creates items through the admin menu route and checks preselect/edit on the
+Inventory page; the browser flow edits the classification from Inventory and
+asserts the settings page lists no items. `vendor-inventory` and `inventory`
+suites assert the settings page shows no item rows. One obsolete test for the
+removed vendor-page inventory panel was removed; its mobile overflow check was
+replaced with the settings-page equivalent.
+
+## 2026-12-11 — Inventory add form can classify food type; nav renamed
+
+**Problem.** Item creation moved to `/vendor/inventory`, but its add form had no
+food-type control, so every new item started as `unknown` and needed a second
+edit. The vendor nav still called `/vendor/menu` "Manage menu" after that page
+became shop settings only.
+
+**Change.** The add form in `views/partials/inventory-manager.ejs` now shows the
+same Veg / Egg / Non-Veg / Both pill selector as the edit form (`name="foodType"`,
+no default). The food-type CSS selectors now cover both `.inv-add` and
+`.inv-edit`. `createMenuItemFromForm` (`utils/menu-item-create.js`) validates the
+submitted value with `parseFoodType` and saves it; a blank value still stores
+`unknown`, and an invalid value is rejected before any write. `vendor-nav.ejs`
+now labels the link "Shop Settings". No route URL, model or schema change.
+
+**Tests.** `verify --full` PASS — `npm test` 869/869, 0 fail. Four new
+`menu-food-type` tests cover the four radio options, a create with `both`, a
+create without a type (stored `unknown`) and rejection of an invalid type. The
+nav text has no test assertion, so the rename broke nothing.
+
+## 2026-12-11 — Home page vendor button renamed; changes committed
+
+**Change.** The vendor button on `views/home.ejs` that links to `/vendor/menu` now
+reads "Shop Settings", matching the vendor nav. No URL or logic change.
+
+**Tests.** `verify --full` PASS — `npm test` 869/869, 0 fail. No test asserts that
+button text.
+
+**Commit.** The Inventory food-type add control, the nav/home renames and their
+docs were committed and pushed to `origin/main`.

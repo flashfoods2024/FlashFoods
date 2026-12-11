@@ -1093,11 +1093,10 @@ test("inventory edit saves every food type and both vendor and student menus fol
     assert.equal(await card.locator("[data-inv-edit-foodtype] input[value='veg']").isChecked(), true);
     await card.locator("[data-inv-cancel]").click();
 
-    // Manage Menu reads the same persisted field and label.
+    // Manage Menu is settings only: it no longer lists items, so Inventory is
+    // the single place that shows and edits the persisted classification.
     await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
-    const menuBadge = page.locator(`[data-item-row][data-item-id="${trackedItem._id}"] [data-view-foodtype]`);
-    assert.equal(await menuBadge.getAttribute("data-value"), "veg");
-    assert.match((await menuBadge.innerText()).trim(), /^veg$/i);
+    assert.equal(await page.locator("[data-item-row]").count(), 0);
 
     // Student storefront filters follow the same value.
     activeUser = student;
