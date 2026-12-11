@@ -35,6 +35,7 @@ import {
 import { recordShopAvailability } from "../utils/shop-availability.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
+import { getCategoryWindow, normalizeCategoryTimings } from "../utils/category-timings.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
 import { dailyBusinessDateFor, formatDailyNumber } from "../utils/daily-order-number.js";
 import { cancelOrderPaid, describeError } from "../utils/order-cancel.js";
@@ -255,6 +256,14 @@ vendorRouter.get(
       billingTemplate,
       billingTemplateAction: "/vendor/menu/billing-template/upload",
       billingTemplateResetAction: "/vendor/menu/billing-template/reset",
+      // One row per stored timing plus two blank rows for a new entry.
+      categoryTimings: (shop.categoryTimings || []).map((timing) => ({
+        category: timing.category || "",
+        startTime: timing.startTime || "",
+        endTime: timing.endTime || "",
+        window: getCategoryWindow(shop.categoryTimings, timing.category),
+      })),
+      categoryTimingsAction: "/vendor/menu/category-timings",
     });
   },
 );
@@ -376,6 +385,57 @@ vendorRouter.post(
     } catch (error) {
       console.error(error);
       req.flash("error", "Failed to save operating hours.");
+      return res.redirect("/vendor/menu");
+    }
+  },
+);
+
+// Save the shop's category time windows. Rows are posted as
+// timings[i][category] / [startTime] / [endTime]; a fully blank row is deleted
+// (an explicit timings[i][remove] checkbox does the same).
+vendorRouter.post(
+  "/vendor/menu/category-timings",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      const shop = await Shop.findById(req.vendorShopId);
+      if (!shop) {
+        req.flash("error", "Shop not found.");
+        return res.redirect("/vendor/menu");
+      }
+
+      const rows = Array.isArray(req.body?.timings)
+        ? req.body.timings
+        : req.body?.timings
+          ? [req.body.timings]
+          : [];
+      const kept = rows.filter((row) => {
+        const remove = row?.remove;
+        return !(remove === true || remove === "true" || remove === "on" || remove === "1");
+      });
+
+      const result = normalizeCategoryTimings(kept);
+      if (!result.ok) {
+        req.flash("error", result.error);
+        return res.redirect("/vendor/menu");
+      }
+
+      shop.categoryTimings = result.timings;
+      await shop.save();
+
+      req.flash(
+        "success",
+        result.timings.length
+          ? "Category timings saved."
+          : "Category timings cleared. Every category is always available.",
+      );
+      return res.redirect("/vendor/menu");
+    } catch (error) {
+      console.error(error);
+      req.flash("error", "Failed to save category timings.");
       return res.redirect("/vendor/menu");
     }
   },

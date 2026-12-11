@@ -3141,5 +3141,278 @@
     "command": "report",
     "plan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
     "report": ".AI/reports/implementation/fix-home-page-button-text-and-commit-inventory-u-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T21:54:07.632Z",
+    "command": "plan",
+    "plan": "implement-per-shop-category-timings-and-student--2026-12-11",
+    "taskId": "T-20261211-20",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T22:06:23.690Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T22:06:55.364Z",
+    "command": "run",
+    "plan": "implement-per-shop-category-timings-and-student--2026-12-11",
+    "handoff": ".AI/plans/active/implement-per-shop-category-timings-and-student--2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Part B: Category Timings",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 17,
+      "untracked": 5,
+      "deleted": [
+        ".AI/Reports/implementation/add-food-type-to-inventory-add-form-and-safely-r-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/fix-home-page-button-text-and-commit-inventory-u-2026-12-11-2026-12-11.md",
+        ".AI/Reports/implementation/remove-menu-items-from-vendor-menu-page-keep-onl-2026-12-11-2026-12-11.md",
+        ".AI/Reports/testing/verify-2026-12-11-213052.md",
+        ".AI/Reports/testing/verify-2026-12-11-214659.md",
+        ".AI/Reports/testing/verify-2026-12-11-215229.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-11T22:06:59.347Z",
+    "command": "report",
+    "plan": "implement-per-shop-category-timings-and-student--2026-12-11",
+    "report": ".AI/reports/implementation/implement-per-shop-category-timings-and-student--2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T22:11:18.458Z",
+    "command": "plan",
+    "plan": "enforce-category-timings-on-cart-add-endpoint-2026-12-11",
+    "taskId": "T-20261211-21",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T22:14:13.933Z",
+    "command": "plan",
+    "plan": "audit-category-timings-diff-2026-12-11",
+    "taskId": "T-20261211-22",
+    "areas": []
+  },
+  {
+    "at": "2026-12-11T22:14:13.981Z",
+    "command": "run",
+    "plan": "audit-category-timings-diff-2026-12-11",
+    "handoff": ".AI/plans/active/audit-category-timings-diff-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Auditing changes",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 13,
+      "untracked": 11,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T22:16:58.295Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T22:17:24.567Z",
+    "command": "run",
+    "plan": "enforce-category-timings-on-cart-add-endpoint-2026-12-11",
+    "handoff": ".AI/plans/active/enforce-category-timings-on-cart-add-endpoint-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Fixing cart bypass and committing",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 13,
+      "untracked": 12,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T22:17:24.607Z",
+    "command": "report",
+    "plan": "enforce-category-timings-on-cart-add-endpoint-2026-12-11",
+    "report": ".AI/reports/implementation/enforce-category-timings-on-cart-add-endpoint-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T22:17:24.657Z",
+    "command": "report",
+    "plan": "audit-category-timings-diff-2026-12-11",
+    "report": ".AI/reports/implementation/audit-category-timings-diff-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T22:19:40.256Z",
+    "command": "plan",
+    "plan": "commit-and-push-category-timings-feature-2026-12-11",
+    "taskId": "T-20261211-23",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T22:19:40.307Z",
+    "command": "run",
+    "plan": "commit-and-push-category-timings-feature-2026-12-11",
+    "handoff": ".AI/plans/active/commit-and-push-category-timings-feature-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Committing category timings",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 13,
+      "untracked": 17,
+      "deleted": []
+    }
   }
 ]

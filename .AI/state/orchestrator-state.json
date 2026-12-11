@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-11T21:52:29.683Z",
+  "lastVerifyAt": "2026-12-11T22:16:58.292Z",
   "lastVerifyResult": "pass",
-  "activePlan": "fix-home-page-button-text-and-commit-inventory-u-2026-12-11",
+  "activePlan": "commit-and-push-category-timings-feature-2026-12-11",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -136,12 +136,36 @@
       "title": "Fix home page button text and commit inventory updates",
       "status": "in-progress",
       "created": "2026-12-11T21:50:45.485Z"
+    },
+    "implement-per-shop-category-timings-and-student--2026-12-11": {
+      "taskId": "T-20261211-20",
+      "title": "Implement per-shop Category Timings and student menu enforce",
+      "status": "in-progress",
+      "created": "2026-12-11T21:54:07.630Z"
+    },
+    "enforce-category-timings-on-cart-add-endpoint-2026-12-11": {
+      "taskId": "T-20261211-21",
+      "title": "Enforce category timings on cart-add endpoint",
+      "status": "in-progress",
+      "created": "2026-12-11T22:11:18.455Z"
+    },
+    "audit-category-timings-diff-2026-12-11": {
+      "taskId": "T-20261211-22",
+      "title": "Audit Category Timings diff",
+      "status": "in-progress",
+      "created": "2026-12-11T22:14:13.930Z"
+    },
+    "commit-and-push-category-timings-feature-2026-12-11": {
+      "taskId": "T-20261211-23",
+      "title": "Commit and push category timings feature",
+      "status": "in-progress",
+      "created": "2026-12-11T22:19:40.253Z"
     }
   },
   "blockers": [],
-  "rev": 64,
+  "rev": 74,
   "counters": {
-    "20261211": 19
+    "20261211": 23
   },
   "lastVerifyMode": "full"
 }

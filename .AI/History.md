@@ -935,3 +935,31 @@ button text.
 
 **Commit.** The Inventory food-type add control, the nav/home renames and their
 docs were committed and pushed to `origin/main`.
+
+## 2026-12-11 — Per-shop category timings
+
+**Problem.** Vendors need "Breakfast" or "Snacks" to accept orders only in a
+daily window. The menu had no category-level time control.
+
+**Change.** `Shop.categoryTimings` is a new additive array of
+`{ category, startTime, endTime }` ("HH:MM" in IST). `utils/category-timings.js`
+validates rows (`normalizeCategoryTimings`), matches categories
+case-insensitively, and evaluates same-day and overnight windows with the
+existing IST helpers. The Shop settings page renders one row per timing plus two
+blank rows; a blank row or the Remove checkbox deletes, and
+`POST /vendor/menu/category-timings` saves the list. `decorateMenuItem(item,
+{ categoryTimings, now })` sets `categoryWindow` and `categoryTimedOut`, so
+`isMenuItemOrderable` returns false outside the window without touching stock.
+`/shops/:slug` decorates before any sort, so the price / best-seller /
+availability partitions and filter chips keep working; a timed-out item shows
+"Unavailable" plus its window label.
+
+**Cart and checkout.** `POST /cart/add` loads the shop first and rejects a
+timed-out item with 403 JSON (or a flash message for the form path) before the
+cart changes. `buildOrderItemsFromCart` applies the same windows, so a cart
+filled inside the window cannot check out after it closes; the item is reported
+as unavailable. Items with no timing behave exactly as before.
+
+**Tests.** `verify --full` PASS — `npm test` 880/880, 0 fail. New
+`category-timings.test.js` (11) covers validation, both window shapes, the
+decorated marker, saves, rejection, removal and a price-sorted student render.

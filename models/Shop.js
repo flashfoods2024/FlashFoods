@@ -120,6 +120,20 @@ const shopSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Additive per-category daily time windows, e.g.
+    // [{ category: "Breakfast", startTime: "08:00", endTime: "11:00" }].
+    // Times are "HH:MM" in IST; an empty list means every category is always
+    // available. Enforced on the student menu, cart add and checkout
+    // (utils/category-timings.js).
+    categoryTimings: [
+      {
+        _id: false,
+        category: { type: String, trim: true },
+        startTime: { type: String, trim: true },
+        endTime: { type: String, trim: true },
+      },
+    ],
+
     parcelChargeEnabled: {
       type: Boolean,
       default: false,

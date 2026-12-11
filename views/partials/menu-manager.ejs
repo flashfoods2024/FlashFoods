@@ -598,6 +598,43 @@
 </div>
 <% } %>
 
+<% if (locals.categoryTimingsAction) { %>
+<% var timingRows = (locals.categoryTimings || []).slice(); %>
+<% timingRows.push({ category: "", startTime: "", endTime: "" }); %>
+<% timingRows.push({ category: "", startTime: "", endTime: "" }); %>
+<div class="card">
+  <h2 class="h2" style="margin-top:0;">Category Timings</h2>
+  <p class="muted small" style="margin-top:0;">Restrict a category to a daily window (IST). Items in a timed category show as unavailable outside it. Leave every row blank to remove all timings. Tick Remove to delete a row.</p>
+  <form method="post" action="<%= categoryTimingsAction %>" class="form">
+    <% timingRows.forEach(function (row, index) { %>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
+        <label>
+          <span>Category</span>
+          <input name="timings[<%= index %>][category]" type="text" maxlength="60" value="<%= row.category || "" %>" placeholder="e.g. Breakfast" />
+        </label>
+        <label>
+          <span>From</span>
+          <input name="timings[<%= index %>][startTime]" type="time" value="<%= row.startTime || "" %>" />
+        </label>
+        <label>
+          <span>To</span>
+          <input name="timings[<%= index %>][endTime]" type="time" value="<%= row.endTime || "" %>" />
+        </label>
+        <% if (row.category) { %>
+          <label class="inv-check" style="grid-column:1/-1;">
+            <input name="timings[<%= index %>][remove]" type="checkbox" value="true" />
+            <span>Remove this timing</span>
+          </label>
+        <% } %>
+      </div>
+    <% }) %>
+    <div style="display:flex;justify-content:flex-end;">
+      <button class="btn" type="submit">Save Timings</button>
+    </div>
+  </form>
+</div>
+<% } %>
+
 <% if (locals.parcelChargeAction) { %>
 <form method="post" action="<%= parcelChargeAction %>" class="shop-settings-card">
   <div class="shop-settings-card__head">

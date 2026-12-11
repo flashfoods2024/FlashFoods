@@ -62,6 +62,7 @@ import {
   createOrderWithInventory,
   confirmOrderWithInventory,
   isMenuItemOrderable,
+  decorateMenuItem,
   cancelPendingPaymentOrder,
 } from "../utils/inventory.js";
 export const ordersRouter = express.Router();
@@ -134,14 +135,19 @@ export async function buildOrderItemsFromCart(cart, shop, orderType) {
   }).lean();
   const byId = new Map(menuItems.map((m) => [String(m._id), m]));
 
+  // Category time windows are applied here too, so a cart built while the
+  // window was open cannot be checked out after it closes.
+  const categoryTimings = shop?.categoryTimings || [];
+  const now = new Date();
   const orderItems = [];
   const unavailableItems = [];
   const invalidQuantityItems = [];
   let foodTotalPaise = 0;
   for (const line of cart.items) {
-    const m = byId.get(String(line.menuItemId));
+    const storedItem = byId.get(String(line.menuItemId));
+    const m = storedItem ? decorateMenuItem(storedItem, { categoryTimings, now }) : null;
     if (!m || !isMenuItemOrderable(m)) {
-      unavailableItems.push(m?.name || "An item in your cart");
+      unavailableItems.push(storedItem?.name || "An item in your cart");
       continue;
     }
     const q = parseOrderQuantity(line.quantity);

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { getCategoryWindow } from "./category-timings.js";
 import { FOOD_TYPE_LABELS, FOOD_TYPE_UNKNOWN } from "./food-type.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Order } from "../models/Order.js";
@@ -133,8 +134,23 @@ export function getSellableQuantity(item) {
   return getPhysicalQuantity(item);
 }
 
-export function isMenuItemOrderable(item) {
+/**
+ * Can this item be ordered now?
+ *
+ * `options.categoryTimings` (Shop.categoryTimings) and `options.now` apply the
+ * shop's category time windows. A decorated item also carries
+ * `categoryTimedOut`, so later checks (menu sorting, templates) keep the same
+ * answer without repeating the shop context.
+ */
+export function isMenuItemOrderable(item, options = {}) {
   if (!item || !getManualAvailability(item)) return false;
+  if (item.categoryTimedOut === true) return false;
+  if (
+    options.categoryTimings &&
+    getCategoryWindow(options.categoryTimings, item.category, options.now)?.active === false
+  ) {
+    return false;
+  }
   if (item.inventoryEnabled === true) return getPhysicalQuantity(item) > 0;
   return true;
 }
@@ -221,12 +237,19 @@ export function inventorySummary(item) {
   };
 }
 
-/** Add effective inventory fields to a lean menu item for templates and APIs. */
-export function decorateMenuItem(item) {
+/**
+ * Add effective inventory fields to a lean menu item for templates and APIs.
+ * `options.categoryTimings` applies the shop's category windows to the copy.
+ */
+export function decorateMenuItem(item, options = {}) {
   if (!item) return item;
   const copy = { ...item };
   const manualAvailable = getManualAvailability(copy);
   copy.manualAvailable = manualAvailable;
+  copy.categoryWindow = options.categoryTimings
+    ? getCategoryWindow(options.categoryTimings, copy.category, options.now)
+    : null;
+  copy.categoryTimedOut = Boolean(copy.categoryWindow && !copy.categoryWindow.active);
   copy.available = isMenuItemOrderable(copy);
   copy.outOfStock = isOutOfStock(copy);
   copy.defaultStock = optionalQuantity(copy.defaultStock);

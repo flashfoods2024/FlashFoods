@@ -40,8 +40,13 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
   const sort = MENU_SORTS.includes(String(req.query.sort || "").trim())
     ? String(req.query.sort).trim()
     : "";
+  // Category time windows (Shop.categoryTimings) are applied while decorating,
+  // before any sort runs, so an out-of-window item is classified unavailable
+  // and keeps the price/best-seller partitions intact.
+  const now = new Date();
+  const categoryTimings = shop.categoryTimings || [];
   const nameOrderedItems = (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
-    .map(decorateMenuItem);
+    .map((item) => decorateMenuItem(item, { categoryTimings, now }));
   nameOrderedItems.forEach((item, index) => {
     item.menuOrder = index;
   });

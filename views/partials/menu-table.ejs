@@ -777,6 +777,9 @@ categories.sort();
         <span data-availability-badge class="avail-badge avail-badge--<%= item.available !== false && !item.outOfStock ? 'yes' : 'no' %> portal-pill<%= item.available !== false && !item.outOfStock ? ' portal-pill--ok' : '' %>">
           <%= item.outOfStock ? 'Out of Stock' : (item.available !== false ? 'Available' : 'Unavailable') %>
         </span>
+        <% if (item.categoryTimedOut && item.categoryWindow) { %>
+          <div class="cell--muted small" style="margin-top:4px;">Available <%= item.categoryWindow.label %></div>
+        <% } %>
         <div class="cell--muted small" data-stock-left style="margin-top:4px;" <%= item.inventory && item.inventory.enabled && item.inventory.quantity != null && !item.outOfStock ? '' : 'hidden' %>><%= item.inventory && item.inventory.enabled && item.inventory.quantity != null ? item.inventory.quantity + ' left' : '' %></div>
       </td>
       <td data-availability-action>

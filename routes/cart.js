@@ -211,14 +211,26 @@ cartRouter.post(
     }
 
     const storedItem = await MenuItem.findById(menuItemId).lean();
-    const item = decorateMenuItem(storedItem);
+    // The shop is loaded first so the category time windows can be applied
+    // before the orderability check below.
+    const shop = storedItem ? await Shop.findById(storedItem.shop).lean() : null;
+    const item = decorateMenuItem(storedItem, {
+      categoryTimings: shop?.categoryTimings || [],
+      now: new Date(),
+    });
+    const wantsJson = String(req.get("accept") || "").includes("application/json");
+    if (item?.categoryTimedOut) {
+      const error = `${item.name} is available only ${item.categoryWindow.label}.`;
+      if (wantsJson) return res.status(403).json({ error });
+      req.flash("error", error);
+      return res.redirect(safeRedirect(redirect, "/shops"));
+    }
     if (!item || !isMenuItemOrderable(item)) {
       req.flash("error", "That item is not available.");
       return res.redirect(safeRedirect(redirect, "/shops"));
     }
 
     const shopIdStr = String(item.shop);
-    const shop = await Shop.findById(item.shop).lean();
     if (!isShopAvailable(shop)) {
       req.flash("error", "This shop is currently closed.");
       return res.redirect(safeRedirect(redirect, "/shops"));
