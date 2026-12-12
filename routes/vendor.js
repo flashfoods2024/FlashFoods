@@ -247,6 +247,13 @@ vendorRouter.get(
       console.error("Billing template state failed:", err.message);
     }
 
+    // Fetch unique categories from this shop's menu items for the Category Timings dropdown
+    const categories = await MenuItem.distinct("category", {
+      shop: req.vendorShopId,
+      category: { $ne: "", $exists: true },
+    });
+    const shopCategories = categories.filter(Boolean).sort((a, b) => a.localeCompare(b));
+
     return res.render("vendor/menu", {
       pageTitle: "Vendor Dashboard",
       shop,
@@ -264,6 +271,7 @@ vendorRouter.get(
         window: getCategoryWindow(shop.categoryTimings, timing.category),
       })),
       categoryTimingsAction: "/vendor/menu/category-timings",
+      shopCategories,
     });
   },
 );

@@ -6,8 +6,8 @@
 ## 1. Runtime state
 
 - Express 5 (ES modules), MongoDB/Mongoose, EJS SSR, Socket.IO, FCM, PWA service worker.
-- Unit suite: `npm test` (Node test-runner concurrency capped at four; 53 files, 883 tests:
-  **883 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
+- Unit suite: `npm test` (Node test-runner concurrency capped at four; 54 files, 901 tests:
+  **901 pass, 0 fail**; isolated Mongo + Chromium checks inside unit files). E2E: four Playwright
   configs.
 - CI: `.github/workflows/playwright.yml`.
 - No rate limiting by product policy. No SPA, no bundler, no build step for client JS.
@@ -37,6 +37,7 @@
 | Menu food-type classification (Veg / Egg / Non-Veg / Both) | working; vendor + admin forms persist the canonical `MenuItem.foodType`; chips filter on it by exact value, so Both stays distinct | `utils/food-type.js`, `routes/vendor.js`, `routes/admin.js`, `tests/unit/menu-food-type.test.js` |
 | Admin menu import — Import All | working; `importMode=all` imports every submitted row, stores unpriced rows unavailable, reports a server-computed summary, and is single-flight per staged session | `routes/admin.js`, `menu-import/store.js`, `views/admin/vendors/menu-import-result.ejs`, `tests/unit/menu-import-all.test.js` |
 | Per-shop category timings (2026-12-11) | working; `Shop.categoryTimings` holds `{ category, startTime, endTime }` (IST `HH:MM`) and the Shop settings page adds/edits/removes rows. `/shops/:slug` decorates every item with its category window before sorting, so an out-of-window item is `Unavailable` (stock untouched) and the existing price / best-seller / availability sorts still apply. `POST /cart/add` rejects a timed-out item (403 JSON / flash + redirect) and `buildOrderItemsFromCart` refuses one already in the cart, so the window cannot be bypassed by a direct request | `models/Shop.js`, `utils/category-timings.js`, `utils/inventory.js`, `routes/shops.js`, `routes/vendor.js`, `views/partials/menu-manager.ejs`, `views/partials/menu-table.ejs`, `tests/unit/category-timings.test.js` |
+| Admin promotional carousel (2026-12-11) | working; admin-only `Promotion` rows with a Cloudinary banner (`fast-food/promotions`, 1200×600), optional IST start/end window, link + button label, display order and active toggle. The student home page loads live slides (`activePromotionQuery`) into a scroll-snap carousel with dots; `GET /promotions/:id/click` re-checks liveness, increments `clicks` atomically and redirects only to a validated path or http(s) URL | `models/Promotion.js`, `utils/promotions.js`, `config/cloudinary.js`, `middleware/upload.js`, `routes/admin.js`, `routes/promotions.js`, `views/admin/promotions/`, `views/partials/promo-carousel.ejs`, `public/js/promo-carousel.js`, `tests/unit/promotion.test.js` |
 | Vendor Inventory page (stock, default stock, prep time, daily reset) | working; isolated backend + browser tests. The add form also offers the food type (Veg / Egg / Non-Veg / Both) and `POST /vendor/inventory/items` saves it through `parseFoodType`; a blank choice stores `unknown` | `views/vendor/inventory.ejs`, `views/partials/inventory-manager.ejs`, `routes/vendor-inventory.js`, `utils/menu-item-create.js`, `utils/inventory-reset.js`, `tests/unit/vendor-inventory.test.js`, `tests/unit/menu-food-type.test.js` |
 | Item prep priority + student descriptions | working; effective prep = item ?? shop global, order lead = MAX across DB lines, enforced for slot and free-form checkout; menu renders stored descriptions and omits blanks | `utils/prep-time.js`, `utils/pickup-slots.js`, `routes/orders.js`, `routes/cart.js`, `views/partials/menu-table.ejs`, `tests/unit/item-prep-time.test.js` |
 | Vendor Discount + Parcel Packaging cards | working; compact shared `.shop-settings-card` UI, header toggles, responsive 320–1280. Order Automation shows persisted/unsaved state and warns before leaving dirty | `views/partials/menu-manager.ejs`, `tests/unit/discount.test.js`, browser check |
@@ -259,6 +260,13 @@
    secret stored as `RAZORPAY_WEBHOOK_SECRET`, then send a test delivery and confirm 200.
 
 ## 7. Verification status
+
+- **Admin promotional carousel (2026-12-11):** orchestrator `verify --full` → **PASS**
+  (`npm test` 901/901, 0 fail). `promotion.test.js` 18/18 covers input validation, IST parsing,
+  link guards, liveness, admin CRUD (list, form, edit, reject, toggle, delete, student 403),
+  click counting and 404s for scheduled-off rows, the carousel partial markup, and the home
+  liveness query. Image upload itself needs Cloudinary credentials, so only its unconfigured
+  failure path is tested.
 
 - **Category timings cart enforcement (2026-12-11):** orchestrator `verify --full` → **PASS**
   (`npm test` 883/883, 0 fail). `category-timings.test.js` 14/14: the three new cases cover a

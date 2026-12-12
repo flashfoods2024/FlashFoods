@@ -1,0 +1,43 @@
+<% if (typeof promotions !== "undefined" && promotions && promotions.length) { %>
+<%# Admin-managed promotional carousel. Renders nothing when no slide is live. %>
+<section class="promo-carousel" aria-label="Offers and announcements" data-promo-carousel>
+  <div class="promo-carousel__track" data-promo-track>
+    <% promotions.forEach(function(promo, index) { %>
+      <a
+        class="promo-slide"
+        href="/promotions/<%= promo._id %>/click"
+        <% if (/^https?:\/\//i.test(String(promo.linkUrl || ""))) { %>target="_blank" rel="noopener"<% } %>
+      >
+        <img
+          class="promo-slide__img"
+          src="<%= promo.imageUrl %>"
+          alt="<%= promo.title %>"
+          width="1200"
+          height="600"
+          loading="<%= index === 0 ? "eager" : "lazy" %>"
+        />
+        <span class="promo-slide__body">
+          <span class="promo-slide__title"><%= promo.title %></span>
+          <% if (promo.subtitle) { %>
+            <span class="promo-slide__sub"><%= promo.subtitle %></span>
+          <% } %>
+          <span class="promo-slide__cta"><%= promo.ctaLabel || "Order now" %> &rarr;</span>
+        </span>
+      </a>
+    <% }); %>
+  </div>
+  <% if (promotions.length > 1) { %>
+    <div class="promo-carousel__dots" aria-label="Choose a slide">
+      <% promotions.forEach(function(promo, index) { %>
+        <button
+          type="button"
+          class="promo-carousel__dot<%= index === 0 ? " is-active" : "" %>"
+          data-promo-dot="<%= index %>"
+          aria-label="Slide <%= index + 1 %>: <%= promo.title %>"
+        ></button>
+      <% }); %>
+    </div>
+  <% } %>
+</section>
+<script src="/js/promo-carousel.js" defer></script>
+<% } %>

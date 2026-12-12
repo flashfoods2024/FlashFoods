@@ -1,0 +1,66 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow"><%= mode === "edit" ? "Edit promotion" : "Create promotion" %></p>
+    <h1><%= mode === "edit" ? "Update banner" : "New promotion" %></h1>
+    <p class="muted">Wide banners (1200x600) work best in the student carousel.</p>
+  </div>
+</section>
+
+<div class="card admin-panel">
+  <form method="post" action="<%= mode === "edit" ? `/admin/promotions/${promotion._id}/edit` : "/admin/promotions" %>" class="form" enctype="multipart/form-data">
+    <label>
+      <span>Title</span>
+      <input name="title" type="text" maxlength="120" required value="<%= promotion?.title || "" %>" />
+    </label>
+    <label>
+      <span>Subtitle</span>
+      <input name="subtitle" type="text" maxlength="160" value="<%= promotion?.subtitle || "" %>" />
+    </label>
+    <label>
+      <span>Banner image<%= mode === "create" ? " (required)" : "" %></span>
+      <input name="image" type="file" accept="image/*" <%= mode === "create" ? "required" : "" %> />
+    </label>
+    <% if (promotion?.imageUrl) { %>
+      <img class="admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="max-width:320px;border-radius:8px;" />
+    <% } %>
+    <label>
+      <span>Link</span>
+      <input name="linkUrl" type="text" maxlength="500" placeholder="/shops or https://example.com" value="<%= promotion?.linkUrl || "" %>" />
+      <span class="muted small">A path like /shops or a full http(s) URL. Leave blank to send students to /shops.</span>
+    </label>
+    <label>
+      <span>Button label</span>
+      <input name="ctaLabel" type="text" maxlength="40" value="<%= promotion?.ctaLabel || "Order now" %>" />
+    </label>
+    <label>
+      <span>Display order</span>
+      <input name="sortOrder" type="number" min="0" max="999" value="<%= promotion?.sortOrder ?? 0 %>" />
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;">
+      <input type="checkbox" name="isActive" value="true" <%= !promotion || promotion.isActive !== false ? "checked" : "" %> />
+      Show this promotion
+    </label>
+    <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
+      <legend><strong>Schedule (IST)</strong></legend>
+      <label>
+        <span>Starts at</span>
+        <input name="startsAt" type="datetime-local" value="<%= startsAtInput %>" />
+      </label>
+      <label>
+        <span>Ends at</span>
+        <input name="endsAt" type="datetime-local" value="<%= endsAtInput %>" />
+      </label>
+      <p class="muted small" style="margin-top:4px;">Leave blank for no limit. End must be after start.</p>
+    </fieldset>
+    <div class="row">
+      <button class="btn" type="submit"><%= mode === "edit" ? "Save changes" : "Create promotion" %></button>
+      <a class="btn btn--outline" href="/admin/promotions">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

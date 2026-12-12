@@ -599,40 +599,129 @@
 <% } %>
 
 <% if (locals.categoryTimingsAction) { %>
-<% var timingRows = (locals.categoryTimings || []).slice(); %>
-<% timingRows.push({ category: "", startTime: "", endTime: "" }); %>
-<% timingRows.push({ category: "", startTime: "", endTime: "" }); %>
+<%
+  var existingTimings = (locals.categoryTimings || []);
+  var shopCategories = (locals.shopCategories || []);
+  var MAX_TIMINGS = 20;
+%>
 <div class="card">
   <h2 class="h2" style="margin-top:0;">Category Timings</h2>
-  <p class="muted small" style="margin-top:0;">Restrict a category to a daily window (IST). Items in a timed category show as unavailable outside it. Leave every row blank to remove all timings. Tick Remove to delete a row.</p>
+  <p class="muted small" style="margin-top:0;">Restrict a category to a daily window (IST). Items in a timed category show as unavailable outside it. Leave every row blank to remove all timings. Click the remove button to delete a row.</p>
   <form method="post" action="<%= categoryTimingsAction %>" class="form">
-    <% timingRows.forEach(function (row, index) { %>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
+    <div id="category-timings-container"
+         data-category-timings-container
+         data-shop-categories='<%= JSON.stringify(shopCategories) %>'
+         data-max-timings="<%= MAX_TIMINGS %>">
+      <% var totalRows = existingTimings.length; %>
+      <% var blankRowsNeeded = 3 - totalRows; %>
+      <% if (existingTimings.length > 0) { %>
+        <% existingTimings.forEach(function (timing, index) { %>
+          <div class="timing-row" data-timing-index="<%= index %>" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
+            <label>
+              <span>Category</span>
+              <select name="timings[<%= index %>][category]" class="timing-category-select">
+                <option value="">Select category</option>
+                <% shopCategories.forEach(function (cat) { %>
+                  <option value="<%= cat %>" <%= timing.category === cat ? "selected" : "" %>><%= cat %></option>
+                <% }) %>
+              </select>
+              <input type="hidden" value="<%= timing.category || "" %>" />
+            </label>
+            <label>
+              <span>From</span>
+              <input name="timings[<%= index %>][startTime]" type="time" value="<%= timing.startTime || "" %>" class="timing-time-input" />
+            </label>
+            <label>
+              <span>To</span>
+              <input name="timings[<%= index %>][endTime]" type="time" value="<%= timing.endTime || "" %>" class="timing-time-input" />
+            </label>
+            <button type="button" class="btn-remove btn btn--ghost btn--small" aria-label="Remove timing" style="height: 42px; align-self: end;">×</button>
+          </div>
+        <% }) %>
+        <% for (var i = 0; i < blankRowsNeeded; i++) { var idx = existingTimings.length + i; %>
+          <div class="timing-row" data-timing-index="<%= idx %>" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
+            <label>
+              <span>Category</span>
+              <select name="timings[<%= idx %>][category]" class="timing-category-select">
+                <option value="">Select category</option>
+                <% shopCategories.forEach(function (cat) { %>
+                  <option value="<%= cat %>"><%= cat %></option>
+                <% }) %>
+              </select>
+              <input type="hidden" value="" />
+            </label>
+            <label>
+              <span>From</span>
+              <input name="timings[<%= idx %>][startTime]" type="time" class="timing-time-input" />
+            </label>
+            <label>
+              <span>To</span>
+              <input name="timings[<%= idx %>][endTime]" type="time" class="timing-time-input" />
+            </label>
+            <button type="button" class="btn-remove btn btn--ghost btn--small" aria-label="Remove timing" style="height: 42px; align-self: end;">×</button>
+          </div>
+        <% } %>
+      <% } else { %>
+        <% for (var i = 0; i < 3; i++) { %>
+          <div class="timing-row" data-timing-index="<%= i %>" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
+            <label>
+              <span>Category</span>
+              <select name="timings[<%= i %>][category]" class="timing-category-select">
+                <option value="">Select category</option>
+                <% shopCategories.forEach(function (cat) { %>
+                  <option value="<%= cat %>"><%= cat %></option>
+                <% }) %>
+              </select>
+              <input type="hidden" value="" />
+            </label>
+            <label>
+              <span>From</span>
+              <input name="timings[<%= i %>][startTime]" type="time" class="timing-time-input" />
+            </label>
+            <label>
+              <span>To</span>
+              <input name="timings[<%= i %>][endTime]" type="time" class="timing-time-input" />
+            </label>
+            <button type="button" class="btn-remove btn btn--ghost btn--small" aria-label="Remove timing" style="height: 42px; align-self: end;">×</button>
+          </div>
+        <% } %>
+      <% } %>
+
+      <!-- Hidden template row for dynamic addition -->
+      <div class="timing-row timing-template" data-timing-template hidden style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
         <label>
           <span>Category</span>
-          <input name="timings[<%= index %>][category]" type="text" maxlength="60" value="<%= row.category || "" %>" placeholder="e.g. Breakfast" />
+          <select name="timings[__INDEX__][category]" class="timing-category-select">
+            <option value="">Select category</option>
+            <% shopCategories.forEach(function (cat) { %>
+              <option value="<%= cat %>"><%= cat %></option>
+            <% }) %>
+          </select>
         </label>
         <label>
           <span>From</span>
-          <input name="timings[<%= index %>][startTime]" type="time" value="<%= row.startTime || "" %>" />
+          <input name="timings[__INDEX__][startTime]" type="time" class="timing-time-input" />
         </label>
         <label>
           <span>To</span>
-          <input name="timings[<%= index %>][endTime]" type="time" value="<%= row.endTime || "" %>" />
+          <input name="timings[__INDEX__][endTime]" type="time" class="timing-time-input" />
         </label>
-        <% if (row.category) { %>
-          <label class="inv-check" style="grid-column:1/-1;">
-            <input name="timings[<%= index %>][remove]" type="checkbox" value="true" />
-            <span>Remove this timing</span>
-          </label>
-        <% } %>
+        <button type="button" class="btn-remove btn btn--ghost btn--small" aria-label="Remove timing" style="height: 42px; align-self: end;">×</button>
       </div>
-    <% }) %>
-    <div style="display:flex;justify-content:flex-end;">
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <button type="button" id="add-timing-btn" class="btn btn--secondary" style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Add Timing
+      </button>
+      <span id="timing-count-hint" class="muted small" hidden>Maximum of <%= MAX_TIMINGS %> timings reached.</span>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;">
       <button class="btn" type="submit">Save Timings</button>
     </div>
   </form>
 </div>
+<script src="/js/category-timings.js"></script>
 <% } %>
 
 <% if (locals.parcelChargeAction) { %>

@@ -963,3 +963,50 @@ as unavailable. Items with no timing behave exactly as before.
 **Tests.** `verify --full` PASS — `npm test` 880/880, 0 fail. New
 `category-timings.test.js` (11) covers validation, both window shapes, the
 decorated marker, saves, rejection, removal and a price-sorted student render.
+## 2026-12-11 — Admin promotional carousel on the student home page
+
+**What.** Admins can create banner promotions for the student landing page:
+title, subtitle, Cloudinary image, link, button label, display order, active
+toggle, and an optional IST start/end window. The home page shows live slides in
+a scroll-snap carousel with dot navigation; each slide is a normal link to
+`/promotions/:id/click`.
+
+**Model and helpers.** `models/Promotion.js` stores the banner URL plus its
+Cloudinary public id, the schedule as absolute Dates (`null` = no boundary),
+`clicks`, and `createdBy`; one compound index covers the live query.
+`utils/promotions.js` validates the admin form (`normalizePromotionInput`),
+parses and formats `datetime-local` values as IST with the same fixed +330
+offset the admin date helpers use, mirrors the live filter
+(`activePromotionQuery` / `isPromotionLive`), and guards redirect targets
+(`isSafePromotionLink` / `safePromotionLink`). An unchecked checkbox means off.
+
+**Images.** `config/cloudinary.js` adds `promotionImageStorage` (folder
+`fast-food/promotions`, 1200x600 fill) and `destroyCloudinaryImage` (best-effort
+delete, never throws). `middleware/upload.js` adds `uploadPromotionImage` and
+`handlePromotionImageUpload`, reusing the existing 5 MB / image-only pipeline and
+its "Cloudinary not configured" flash. Replacing or deleting a promotion removes
+the old public id after the database write succeeds; a rejected form removes the
+just-uploaded orphan.
+
+**Admin UI.** `routes/admin.js` gains `/admin/promotions` list, new, edit,
+toggle and delete routes behind the existing admin guard, with
+`views/admin/promotions/{index,form}.ejs` and a sidebar link.
+
+**Student rendering.** The `/` route loads up to eight live promotions for
+signed-in users inside the existing try/catch, so a promotion failure cannot
+break the home page. `views/partials/promo-carousel.ejs` renders nothing when no
+slide is live, marks absolute links `target="_blank" rel="noopener"`, and
+`public/js/promo-carousel.js` adds dot navigation without a dependency.
+`public/styles.css` gains the carousel rules.
+
+**Click tracking.** `GET /promotions/:id/click` is public. It validates the id,
+runs one atomic `findOneAndUpdate` with the same live filter (so an expired or
+disabled slide never counts), and redirects 302 to `safePromotionLink`, falling
+back to `/shops` for unsafe stored values. Unknown or non-live ids return 404.
+
+**Tests.** `verify --full` PASS — `npm test` 901/901, 0 fail. New
+`promotion.test.js` (18) covers validation, IST round-trips, link guards,
+liveness, admin list/form/edit/reject/toggle/delete, the student 403, click
+counting, scheduled-off 404s, the carousel partial and the live query. The actual
+Cloudinary upload is not exercised without credentials; only its unconfigured
+failure path is tested.

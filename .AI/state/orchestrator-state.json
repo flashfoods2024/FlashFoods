@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-11T22:16:58.292Z",
+  "lastVerifyAt": "2026-12-11T23:56:02.287Z",
   "lastVerifyResult": "pass",
-  "activePlan": "commit-and-push-category-timings-feature-2026-12-11",
+  "activePlan": "implement-admin-managed-promotional-carousel-2026-12-11",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -160,12 +160,24 @@
       "title": "Commit and push category timings feature",
       "status": "in-progress",
       "created": "2026-12-11T22:19:40.253Z"
+    },
+    "discover-promotional-carousel-integration-points-2026-12-11": {
+      "taskId": "T-20261211-24",
+      "title": "Discover promotional carousel integration points",
+      "status": "in-progress",
+      "created": "2026-12-11T22:32:50.024Z"
+    },
+    "implement-admin-managed-promotional-carousel-2026-12-11": {
+      "taskId": "T-20261211-25",
+      "title": "Implement Admin-managed promotional carousel",
+      "status": "in-progress",
+      "created": "2026-12-11T22:40:46.965Z"
     }
   },
   "blockers": [],
-  "rev": 74,
+  "rev": 85,
   "counters": {
-    "20261211": 23
+    "20261211": 25
   },
-  "lastVerifyMode": "full"
+  "lastVerifyMode": "smoke"
 }

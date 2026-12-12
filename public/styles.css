@@ -4291,3 +4291,98 @@ html.liquidgl-pending .portal-nav {
   cursor: progress;
   text-decoration: none;
 }
+
+/* Promotional carousel (student home) */
+.promo-carousel {
+  margin: 18px 0 24px;
+}
+
+.promo-carousel__track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.promo-carousel__track::-webkit-scrollbar {
+  display: none;
+}
+
+.promo-slide {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  border-radius: 18px;
+  overflow: hidden;
+  display: block;
+  text-decoration: none;
+  color: #fff;
+  background: #1d1d1f;
+  min-height: 150px;
+}
+
+.promo-slide__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.promo-slide__body {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+}
+
+.promo-slide__title {
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.promo-slide__sub {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.promo-slide__cta {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffb066;
+}
+
+.promo-carousel__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.promo-carousel__dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.promo-carousel__dot.is-active {
+  background: #ff7a00;
+  width: 20px;
+  border-radius: 999px;
+}
+
+@media (min-width: 720px) {
+  .promo-slide {
+    flex-basis: calc(50% - 6px);
+  }
+}

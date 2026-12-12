@@ -6,9 +6,21 @@ import { Order } from "../models/Order.js";
 import { User } from "../models/User.js";
 import { Shop } from "../models/Shop.js";
 import { MenuItem } from "../models/MenuItem.js";
+import { Promotion } from "../models/Promotion.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, resolveAdminVendorShop } from "../middleware/auth.js";
-import { handleShopImageUpload, handleAdminMenuImageUpload } from "../middleware/upload.js";
+import {
+  handleShopImageUpload,
+  handleAdminMenuImageUpload,
+  handlePromotionImageUpload,
+} from "../middleware/upload.js";
+import { destroyCloudinaryImage } from "../config/cloudinary.js";
+import {
+  describePromotionWindow,
+  formatIstDateTimeInput,
+  isPromotionLive,
+  normalizePromotionInput,
+} from "../utils/promotions.js";
 import { uploadImportFile } from "../menu-import/upload.js";
 import { stageImport, markProcessing, markError, discardImport } from "../menu-import/importer.js";
 import {
@@ -1401,6 +1413,179 @@ adminRouter.post("/orders/:id/toggle-parcel", async (req, res) => {
     `Order type changed to ${updated.orderType === "parcel" ? "Parcel" : "Dine In"}.`,
   );
   return res.redirect(`/admin/orders/${id}`);
+});
+
+// ---------------------------------------------------------------------------
+// Promotional carousel – admin-only slides for the student home page
+// ---------------------------------------------------------------------------
+
+function promotionFormPath(promotion) {
+  return promotion ? `/admin/promotions/${promotion._id}/edit` : "/admin/promotions/new";
+}
+
+function promotionFormLocals({ mode, promotion = null }) {
+  return {
+    pageTitle: mode === "edit" ? "Edit promotion" : "New promotion",
+    activeSection: "promotions",
+    mode,
+    promotion,
+    startsAtInput: formatIstDateTimeInput(promotion?.startsAt),
+    endsAtInput: formatIstDateTimeInput(promotion?.endsAt),
+  };
+}
+
+adminRouter.get("/promotions", async (req, res) => {
+  const promotions = await Promotion.find()
+    .sort({ sortOrder: 1, createdAt: -1 })
+    .lean();
+  const now = new Date();
+  const rows = promotions.map((promotion) => ({
+    ...promotion,
+    isLive: isPromotionLive(promotion, now),
+    windowLabel: describePromotionWindow(promotion),
+  }));
+
+  return res.render("admin/promotions/index", {
+    pageTitle: "Promotions",
+    activeSection: "promotions",
+    promotions: rows,
+  });
+});
+
+adminRouter.get("/promotions/new", (req, res) => {
+  return res.render("admin/promotions/form", promotionFormLocals({ mode: "create" }));
+});
+
+adminRouter.post(
+  "/promotions",
+  handlePromotionImageUpload("/admin/promotions/new"),
+  async (req, res) => {
+    const parsed = normalizePromotionInput(req.body);
+    const reject = async (message) => {
+      if (req.file?.filename) await destroyCloudinaryImage(req.file.filename);
+      req.flash("error", message);
+      return res.redirect("/admin/promotions/new");
+    };
+
+    if (!parsed.ok) return reject(parsed.error);
+    if (!req.file?.path) return reject("A promotion image is required.");
+
+    await Promotion.create({
+      ...parsed.value,
+      imageUrl: req.file.path,
+      imagePublicId: req.file.filename || "",
+      createdBy: req.user?._id || null,
+    });
+
+    req.flash("success", "Promotion created.");
+    return res.redirect("/admin/promotions");
+  },
+);
+
+adminRouter.get("/promotions/:id/edit", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const promotion = await Promotion.findById(id).lean();
+  if (!promotion) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  return res.render(
+    "admin/promotions/form",
+    promotionFormLocals({ mode: "edit", promotion }),
+  );
+});
+
+adminRouter.post(
+  "/promotions/:id/edit",
+  handlePromotionImageUpload((req) => `/admin/promotions/${req.params.id}/edit`),
+  async (req, res) => {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      req.flash("error", "Promotion not found.");
+      return res.redirect("/admin/promotions");
+    }
+
+    const promotion = await Promotion.findById(id);
+    if (!promotion) {
+      if (req.file?.filename) await destroyCloudinaryImage(req.file.filename);
+      req.flash("error", "Promotion not found.");
+      return res.redirect("/admin/promotions");
+    }
+
+    const parsed = normalizePromotionInput(req.body);
+    if (!parsed.ok) {
+      if (req.file?.filename) await destroyCloudinaryImage(req.file.filename);
+      req.flash("error", parsed.error);
+      return res.redirect(`/admin/promotions/${id}/edit`);
+    }
+
+    const previousPublicId = promotion.imagePublicId;
+    Object.assign(promotion, parsed.value);
+    if (req.file?.path) {
+      promotion.imageUrl = req.file.path;
+      promotion.imagePublicId = req.file.filename || "";
+    }
+
+    await promotion.save();
+
+    if (req.file?.path && previousPublicId) {
+      await destroyCloudinaryImage(previousPublicId);
+    }
+
+    req.flash("success", "Promotion updated.");
+    return res.redirect("/admin/promotions");
+  },
+);
+
+adminRouter.post("/promotions/:id/toggle", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const promotion = await Promotion.findById(id);
+  if (!promotion) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  promotion.isActive = !promotion.isActive;
+  await promotion.save();
+
+  req.flash(
+    "success",
+    promotion.isActive ? "Promotion enabled." : "Promotion disabled.",
+  );
+  return res.redirect("/admin/promotions");
+});
+
+adminRouter.post("/promotions/:id/delete", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const promotion = await Promotion.findById(id).lean();
+  if (!promotion) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  await Promotion.deleteOne({ _id: promotion._id });
+  if (promotion.imagePublicId) {
+    await destroyCloudinaryImage(promotion.imagePublicId);
+  }
+
+  req.flash("success", "Promotion deleted.");
+  return res.redirect("/admin/promotions");
 });
 
 // ---------------------------------------------------------------------------

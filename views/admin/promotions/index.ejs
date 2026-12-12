@@ -1,0 +1,74 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Student home page</p>
+    <h1>Promotions</h1>
+    <p class="muted">Manage the carousel banners shown on the student landing page.</p>
+  </div>
+  <a class="btn" href="/admin/promotions/new">New promotion</a>
+</section>
+
+<div class="card admin-panel">
+  <% if (!promotions.length) { %>
+    <p class="muted">No promotions yet. Create one to fill the student carousel.</p>
+  <% } else { %>
+    <div style="overflow-x: auto;">
+      <table class="table admin-table">
+        <thead>
+          <tr>
+            <th>Banner</th>
+            <th>Title</th>
+            <th>Schedule (IST)</th>
+            <th>Order</th>
+            <th>Status</th>
+            <th>Clicks</th>
+            <th style="width: 1%; white-space: nowrap;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% promotions.forEach((promotion) => { %>
+            <tr>
+              <td>
+                <% if (promotion.imageUrl) { %>
+                  <img class="food-thumb admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="width:96px;height:48px;object-fit:cover;" />
+                <% } else { %>
+                  <span class="muted small">No image</span>
+                <% } %>
+              </td>
+              <td>
+                <strong><%= promotion.title %></strong>
+                <% if (promotion.subtitle) { %>
+                  <div class="muted small"><%= promotion.subtitle %></div>
+                <% } %>
+              </td>
+              <td class="small"><%= promotion.windowLabel %></td>
+              <td><%= promotion.sortOrder %></td>
+              <td>
+                <span class="tag tag--<%= promotion.isLive ? "ok" : promotion.isActive ? "warn" : "danger" %>">
+                  <%= promotion.isLive ? "Live" : promotion.isActive ? "Scheduled / expired" : "Off" %>
+                </span>
+              </td>
+              <td><%= promotion.clicks || 0 %></td>
+              <td>
+                <div class="admin-actions">
+                  <a class="btn btn--small btn--outline" href="/admin/promotions/<%= promotion._id %>/edit">Edit</a>
+                  <form method="post" action="/admin/promotions/<%= promotion._id %>/toggle" class="inline">
+                    <button class="btn btn--small btn--outline" type="submit"><%= promotion.isActive ? "Disable" : "Enable" %></button>
+                  </form>
+                  <form method="post" action="/admin/promotions/<%= promotion._id %>/delete" class="inline" onsubmit="return confirm('Delete this promotion?')">
+                    <button class="btn btn--small btn--outline" type="submit">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

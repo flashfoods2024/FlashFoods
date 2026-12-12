@@ -3420,5 +3420,523 @@
     "command": "report",
     "plan": "commit-and-push-category-timings-feature-2026-12-11",
     "report": ".AI/reports/implementation/commit-and-push-category-timings-feature-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T22:32:50.027Z",
+    "command": "plan",
+    "plan": "discover-promotional-carousel-integration-points-2026-12-11",
+    "taskId": "T-20261211-24",
+    "areas": []
+  },
+  {
+    "at": "2026-12-11T22:38:44.536Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T22:38:57.462Z",
+    "command": "run",
+    "plan": "discover-promotional-carousel-integration-points-2026-12-11",
+    "handoff": ".AI/plans/active/discover-promotional-carousel-integration-points-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Documenting carousel integration points",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 2,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T22:38:57.497Z",
+    "command": "report",
+    "plan": "discover-promotional-carousel-integration-points-2026-12-11",
+    "report": ".AI/reports/implementation/discover-promotional-carousel-integration-points-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T22:40:46.967Z",
+    "command": "plan",
+    "plan": "implement-admin-managed-promotional-carousel-2026-12-11",
+    "taskId": "T-20261211-25",
+    "areas": [
+      "routes/admin.js",
+      "utils/admin.js"
+    ]
+  },
+  {
+    "at": "2026-12-11T22:40:47.017Z",
+    "command": "run",
+    "plan": "implement-admin-managed-promotional-carousel-2026-12-11",
+    "handoff": ".AI/plans/active/implement-admin-managed-promotional-carousel-2026-12-11.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Building promotional carousel",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 6,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-11T23:00:04.819Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:03:19.346Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:03:27.140Z",
+    "command": "report",
+    "plan": "implement-admin-managed-promotional-carousel-2026-12-11",
+    "report": ".AI/reports/implementation/implement-admin-managed-promotional-carousel-2026-12-11-2026-12-11.md"
+  },
+  {
+    "at": "2026-12-11T23:35:49.283Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:36:54.746Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:38:40.187Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:56:02.290Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "middleware/upload.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-11T23:56:02.342Z",
+    "command": "report",
+    "plan": "emergency-flashfoods-data-integrity-and-refund-i-2026-12-11",
+    "report": ".AI/reports/implementation/emergency-flashfoods-data-integrity-and-refund-i-2026-12-11-2026-12-11.md"
   }
 ]

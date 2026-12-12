@@ -41,3 +41,31 @@ export const shopImageStorage = new CloudinaryStorage({
     ],
   },
 });
+
+// Wide banner for the home page promotional carousel.
+export const promotionImageStorage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "fast-food/promotions",
+    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+    resource_type: "image",
+    transformation: [
+      { width: 1200, height: 600, crop: "fill", gravity: "auto", quality: "auto", fetch_format: "auto" },
+    ],
+  },
+});
+
+/**
+ * Best-effort removal of a stored image. Never throws: a failed cleanup must
+ * not stop the admin action that triggered it.
+ */
+export async function destroyCloudinaryImage(publicId) {
+  if (!publicId || !isCloudinaryConfigured()) return false;
+  try {
+    await cloudinary.uploader.destroy(publicId);
+    return true;
+  } catch (error) {
+    console.warn(`[cloudinary] could not delete ${publicId}:`, error?.message || error);
+    return false;
+  }
+}

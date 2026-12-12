@@ -12,6 +12,8 @@ import { ensureCriticalIndexes } from "./utils/db-readiness.js";
 import { Shop } from "./models/Shop.js";
 import { MenuItem } from "./models/MenuItem.js";
 import { Order } from "./models/Order.js";
+import { Promotion } from "./models/Promotion.js";
+import { activePromotionQuery } from "./utils/promotions.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
 import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
 import {
@@ -36,6 +38,7 @@ import { webhooksRouter } from "./routes/webhooks.js";
 import { vendorRouter } from "./routes/vendor.js";
 import { vendorInventoryRouter } from "./routes/vendor-inventory.js";
 import { menuRouter } from "./routes/menu.js";
+import { promotionsRouter } from "./routes/promotions.js";
 import { adminRouter } from "./routes/admin.js";
 import { profileRouter } from "./routes/profile.js";
 import { vendorProfileRouter } from "./routes/vendor-profile.js";
@@ -283,8 +286,13 @@ app.get("/", async (req, res) => {
   // Guests and DB failures fall back to empty values; home never crashes.
   let featuredItems = [];
   let activeOrder = null;
+  let promotions = [];
   if (req.user) {
     try {
+      promotions = await Promotion.find(activePromotionQuery())
+        .sort({ sortOrder: 1, createdAt: -1 })
+        .limit(8)
+        .lean();
       const shops = await Shop.find({ isActive: { $ne: false } })
         .sort({ name: 1 })
         .lean();
@@ -314,9 +322,10 @@ app.get("/", async (req, res) => {
     } catch {
       featuredItems = [];
       activeOrder = null;
+      promotions = [];
     }
   }
-  res.render("home", { pageTitle: null, featuredItems, activeOrder });
+  res.render("home", { pageTitle: null, featuredItems, activeOrder, promotions });
 });
 
 app.use(authRouter);
@@ -325,6 +334,7 @@ app.use(shopsRouter);
 app.use(cartRouter);
 app.use(ordersRouter);
 app.use(menuRouter);
+app.use(promotionsRouter);
 app.use(vendorRouter);
 app.use(vendorInventoryRouter);
 app.use(billingRouter);

@@ -2,6 +2,7 @@ import multer from "multer";
 import {
   isCloudinaryConfigured,
   menuImageStorage,
+  promotionImageStorage,
   shopImageStorage,
 } from "../config/cloudinary.js";
 
@@ -24,6 +25,14 @@ export const uploadMenuImage = multer({
 
 export const uploadShopImage = multer({
   storage: shopImageStorage,
+  fileFilter: imageFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+});
+
+export const uploadPromotionImage = multer({
+  storage: promotionImageStorage,
   fileFilter: imageFileFilter,
   limits: {
     fileSize: 5 * 1024 * 1024,
@@ -86,5 +95,15 @@ export function handleShopImageUpload(redirectPath = "/admin/shops/new") {
     const resolvedPath =
       typeof redirectPath === "function" ? redirectPath(req) : redirectPath;
     return handleImageUpload(uploadShopImage, resolvedPath)(req, res, next);
+  };
+}
+
+export function handlePromotionImageUpload(
+  redirectPath = "/admin/promotions/new",
+) {
+  return function (req, res, next) {
+    const resolvedPath =
+      typeof redirectPath === "function" ? redirectPath(req) : redirectPath;
+    return handleImageUpload(uploadPromotionImage, resolvedPath)(req, res, next);
   };
 }
