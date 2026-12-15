@@ -1112,3 +1112,28 @@ byte-identical). Refund mechanics are unchanged.
 and the 2 failures are exactly the deferred `tests/unit/inventory.test.js:658`
 and `tests/unit/shop-hours.test.js:1621`. Phase 3 app/tests committed as
 `0bd835c`.
+
+**Deep verification and hardening (2026-12-15).** Added
+`tests/unit/delivery-browser-flow.test.js` (5 Playwright tests) covering the
+student delivery cart with geolocation checkout, server fee/invoice line,
+vendor accept → Out for Delivery → manual/OTP/QR handover with wrong-OTP and
+invalid-QR rejections, customer page OTP+QR rendering, cancel guard states,
+XSS escaping, long-address wrapping and no horizontal overflow at
+320/375/390/768. Exposed and fixed the delivery card OTP form posting to the
+JSON branch (now submits as JSON via the pending-page handler so wrong codes
+show inline without leaving the page). Added `tests/unit/delivery-hardening.test.js`
+(7 tests) for admin labels/filters, fee edges, address validation, invalid
+transitions, adjust rejection, mid-order delivery disable, concurrent
+completion race and zombie paid cancel refund total. Hardened customer order
+list/admin status labels plus global `.delivery-address-block` wrapping
+touched files committed as `12bfd62` and `94c1754`. Final verification:
+`node scripts/check-goal.mjs` → 13 pass / 0 fail, exit 0;
+`node scripts/orchestrator.mjs verify --full` → tests 956, pass 954, fail 2
+(exactly the deferred `tests/unit/inventory.test.js:658` and
+`tests/unit/shop-hours.test.js:1621`). Follow-ups logged, not changed per
+scope constraints: socket layer has no order-status broadcast (customer page
+polls `/api/orders/:id/status` every 5s and reloads); `utils/payment-confirmation.js`
+`CONFIRMED_STATUSES`/`describePaymentState` do not include `out_for_delivery`
+(payment/webhook logic intentionally untouched); stock is deducted at payment
+confirmation, not completion (existing pickup inventory semantics preserved);
+there is no customer-initiated cancel endpoint (vendor cancel route only).
