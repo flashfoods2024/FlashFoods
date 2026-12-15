@@ -1831,10 +1831,14 @@ ordersRouter.get(
       return res.redirect("/orders");
     }
 
-    // QR pickup is offered while the order awaits collection. The token is
-    // signed and shop-bound server-side; the QR only carries it to the vendor.
+    // QR pickup is offered while the order awaits collection. Delivery orders
+    // show it once they are out for delivery so the vendor can scan it too.
+    // The token is signed and shop-bound server-side; the QR only carries it to
+    // the vendor.
     let pickupQr = null;
-    if (order.status === "ready_for_pickup") {
+    const deliveryOutForDelivery =
+      order.status === "out_for_delivery" && order.fulfillmentType === "delivery";
+    if (order.status === "ready_for_pickup" || deliveryOutForDelivery) {
       const token = createPickupQr(order);
       if (token) {
         try {

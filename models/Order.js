@@ -145,6 +145,7 @@ const orderSchema = new mongoose.Schema(
         "paid",
         "accepted",
         "ready_for_pickup",
+        "out_for_delivery",
         "completed",
         "cancelled",
       ],

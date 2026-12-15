@@ -877,7 +877,14 @@ export async function completeOrderWithInventory({ orderId, shopId, completion =
   const normalizedShopId = String(shopId || "");
   if (!mongoose.isValidObjectId(normalizedOrderId) || !mongoose.isValidObjectId(normalizedShopId)) return null;
   return withMenuMutationLock(normalizedShopId, async () => Order.findOneAndUpdate(
-    { _id: normalizedOrderId, shop: normalizedShopId, status: "ready_for_pickup" },
+    {
+      _id: normalizedOrderId,
+      shop: normalizedShopId,
+      $or: [
+        { status: "ready_for_pickup" },
+        { status: "out_for_delivery", fulfillmentType: "delivery" },
+      ],
+    },
     { $set: completion },
     { new: true },
   ));

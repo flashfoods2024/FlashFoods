@@ -49,7 +49,15 @@ export async function markOrderReady({
     return null;
   }
 
-  const filter = { _id: orderId, shop: shopId, status: "accepted" };
+  // Delivery orders have their own accepted → out_for_delivery transition and
+  // must never enter the pickup ready state. Pickup orders (including legacy
+  // documents without the field) match through $ne.
+  const filter = {
+    _id: orderId,
+    shop: shopId,
+    status: "accepted",
+    fulfillmentType: { $ne: "delivery" },
+  };
   if (automatic) {
     filter["orderAutomation.autoReadyAtPickupTime"] = true;
     filter.pickupTime = { $type: "date", $lte: now };

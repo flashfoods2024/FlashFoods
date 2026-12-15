@@ -36,6 +36,7 @@
 
   <div class="vendor-order-grid">
     <% orders.forEach((order) => { %>
+      <% const isDeliveryOrder = order.fulfillmentType === "delivery"; %>
       <% const searchable = [order.studentName || "", order.pickupOtp || "", order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : "", ...(order.items || []).map((it) => it.name || "")].join(" ").toLowerCase(); %>
       <article class="card vendor-order-card" data-order-search="<%= searchable %>" data-order-status="<%= order.status %>">
         <a class="vendor-order-card__overlay" href="/vendor/orders/<%= order._id %>" aria-label="View order details for <%= order.studentName %>"></a>
@@ -63,12 +64,16 @@
             <% const statusLabel = order.status === "completed" ? "Completed" : order.status === "cancelled" ? "Cancelled" : order.status; %>
             <% const statusClass = order.status === "completed" ? "ok" : order.status === "cancelled" ? "warn" : "muted"; %>
             <span class="tag tag--<%= statusClass %>"><%= statusLabel %></span>
-            <% if ((order.orderType || 'dinein') === 'parcel') { %>
+            <% if (isDeliveryOrder) { %>
+              <span class="tag tag--warn">Delivery</span>
+            <% } else if ((order.orderType || 'dinein') === 'parcel') { %>
               <span class="tag tag--warn">Parcel</span>
             <% } else { %>
               <span class="order-type-badge order-type-badge--dinein">Dine In</span>
             <% } %>
-            <span class="tag tag--muted">Pickup: <%= formatPickupTime(order.pickupTime) %></span>
+            <% if (!isDeliveryOrder) { %>
+              <span class="tag tag--muted">Pickup: <%= formatPickupTime(order.pickupTime) %></span>
+            <% } %>
           </div>
         </div>
         <div class="vendor-order-card__student">
@@ -79,6 +84,14 @@
             <span class="vendor-order-card__student-phone vendor-order-card__student-phone--missing">Phone not available</span>
           <% } %>
         </div>
+        <% if (isDeliveryOrder) { %>
+          <div class="delivery-address-block" data-delivery-address>
+            <p class="muted small"><strong>Delivery address:</strong> <%= order.deliveryAddress?.landmark || "Not provided" %></p>
+            <% if (order.deliveryAddress?.lat != null && order.deliveryAddress?.lng != null) { %>
+              <a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= order.deliveryAddress.lat %>,<%= order.deliveryAddress.lng %>" target="_blank" rel="noopener">View Location</a>
+            <% } %>
+          </div>
+        <% } %>
         <ul class="vendor-order-card__items">
           <% order.items.forEach((item) => { %>
             <li>
@@ -93,6 +106,9 @@
         </ul>
         <% if (order.parcelCharge) { %>
           <p class="cart-total"><strong>Parcel Charge:</strong> &#8377;<%= Number(order.parcelCharge).toFixed(2) %></p>
+        <% } %>
+        <% if (isDeliveryOrder && Number(order.deliveryFeePaise) > 0) { %>
+          <p class="cart-total"><strong>Delivery Fee:</strong> &#8377;<%= (Number(order.deliveryFeePaise) / 100).toFixed(2) %></p>
         <% } %>
         <p class="cart-total"><strong>Total:</strong> &#8377;<%= Number(order.total).toFixed(2) %></p>
         <% if (order.status === "completed") { %>

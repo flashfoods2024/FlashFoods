@@ -6,6 +6,7 @@
   paid: "Paid",
   accepted: "Accepted",
   ready_for_pickup: "Ready for Pickup",
+  out_for_delivery: "Out for Delivery",
   completed: "Completed",
   cancelled: "Cancelled",
 }; %>
@@ -16,6 +17,7 @@
   failed: "Refund Failed",
 }; %>
 <% const isAdjusted = !!(order.adjustedAt); %>
+<% const isDeliveryOrder = order.fulfillmentType === "delivery"; %>
 <% const paymentStatus = order.status === "pending_payment"
   ? "Payment Pending"
   : order.status === "cancelled"
@@ -23,7 +25,9 @@
     : "Payment Confirmed"; %>
 <% const timelineStage = order.collectedAt
   ? 5
-  : order.status === "ready_for_pickup"
+  : order.status === "out_for_delivery"
+    ? 4
+    : order.status === "ready_for_pickup"
     ? 4
     : order.status === "accepted"
       ? 3
@@ -73,9 +77,28 @@
   <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
   <form method="post" action="/vendor/orders/<%= order._id %>/cancel" onsubmit="return confirm('Cancel this order and refund customer?')"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>
 <% } else if (order.status === "accepted") { %>
-  <form method="post" action="/vendor/orders/<%= order._id %>/ready"><button class="btn btn--wide" type="submit">Mark ready</button></form>
+  <% if (isDeliveryOrder) { %>
+    <form method="post" action="/vendor/orders/<%= order._id %>/out-for-delivery"><button class="btn btn--wide" type="submit">Out for Delivery</button></form>
+  <% } else { %>
+    <form method="post" action="/vendor/orders/<%= order._id %>/ready"><button class="btn btn--wide" type="submit">Mark ready</button></form>
+  <% } %>
   <a href="/vendor/orders/<%= order._id %>/adjust" class="btn btn--outline btn--wide">Adjust Order</a>
   <form method="post" action="/vendor/orders/<%= order._id %>/cancel" onsubmit="return confirm('Cancel this order and refund customer?')"><button class="btn btn--danger btn--wide" type="submit">Cancel</button></form>
+<% } else if (order.status === "out_for_delivery") { %>
+  <form method="post" action="/vendor/orders/<%= order._id %>/complete">
+    <button class="btn btn--wide" type="submit">Complete Order</button>
+  </form>
+  <details class="verify-disclosure">
+    <summary>More verification options</summary>
+    <form method="post" action="/vendor/verify" class="form verify-form verify-form--inline">
+      <label>
+        <span>Pickup code</span>
+        <input name="otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="12" autocomplete="one-time-code" placeholder="000000" required />
+      </label>
+      <button class="btn btn--outline" type="submit">Verify OTP</button>
+    </form>
+  </details>
+  <a class="btn btn--outline btn--wide" href="/vendor/orders/pending#pickup-verification">Scan QR</a>
 <% } else if (order.status === "ready_for_pickup") { %>
   <form method="post" action="/vendor/orders/<%= order._id %>/complete">
     <button class="btn btn--wide" type="submit">Complete Order</button>
@@ -134,7 +157,7 @@
     </div>
     <div>
       <span>Order Type</span>
-      <strong><%= (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong>
+      <strong><%= isDeliveryOrder ? "Delivery" : (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong>
     </div>
     <div>
       <span>Order Status</span>
@@ -157,6 +180,22 @@
       <span>Parcel Charge</span>
       <strong>&#8377;<%= Number(order.parcelCharge).toFixed(2) %></strong>
     </div>
+    <% } %>
+    <% if (isDeliveryOrder) { %>
+    <div>
+      <span>Delivery Fee</span>
+      <strong>&#8377;<%= (Number(order.deliveryFeePaise || 0) / 100).toFixed(2) %></strong>
+    </div>
+    <div>
+      <span>Delivery Address</span>
+      <strong><%= order.deliveryAddress?.landmark || "Not provided" %></strong>
+    </div>
+    <% if (order.deliveryAddress?.lat != null && order.deliveryAddress?.lng != null) { %>
+    <div>
+      <span>Delivery Location</span>
+      <strong><a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= order.deliveryAddress.lat %>,<%= order.deliveryAddress.lng %>" target="_blank" rel="noopener">View Location</a></strong>
+    </div>
+    <% } %>
     <% } %>
     <div>
       <span>Payment Status</span>

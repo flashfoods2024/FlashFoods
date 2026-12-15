@@ -779,7 +779,7 @@ async function getPendingOrders(shopId) {
     {
       $match: {
         shop: shopId,
-        status: { $in: ["paid", "accepted", "ready_for_pickup"] },
+        status: { $in: ["paid", "accepted", "ready_for_pickup", "out_for_delivery"] },
       },
     },
     {
@@ -872,6 +872,17 @@ vendorRouter.get(
         customerName: order.customerName || null,
         customerPhone: order.customerPhone || null,
         orderType: order.orderType || "dinein",
+        fulfillmentType: order.fulfillmentType || "pickup",
+        deliveryFeePaise: Number(order.deliveryFeePaise) || 0,
+        deliveryAddress: order.deliveryAddress
+          ? {
+              lat: order.deliveryAddress.lat ?? null,
+              lng: order.deliveryAddress.lng ?? null,
+              landmark: order.deliveryAddress.landmark || "",
+              addressLabel: order.deliveryAddress.addressLabel || "",
+              source: order.deliveryAddress.source || "text",
+            }
+          : null,
         status: order.status,
         refundStatus: order.refundStatus || "none",
         refundError: order.paymentRecovery?.lastError || "",
@@ -947,11 +958,15 @@ vendorRouter.post(
         _id: id,
         shop: req.vendorShopId,
       })
-        .select("status")
+        .select("status fulfillmentType")
         .lean();
       req.flash(
         "error",
-        existing ? "That order is not awaiting confirmation." : "Order not found.",
+        existing
+          ? existing.fulfillmentType === "delivery"
+            ? "Delivery orders must be marked out for delivery."
+            : "That order is not awaiting confirmation."
+          : "Order not found.",
       );
       return res.redirect("/vendor/orders/pending");
     }
@@ -1022,6 +1037,66 @@ vendorRouter.post(
   },
 );
 
+// Atomic delivery dispatch: accepted → out_for_delivery for this vendor's
+// delivery order only. Pickup orders never enter this status.
+vendorRouter.post(
+  "/vendor/orders/:id/out-for-delivery",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    const wantsJson = req.accepts(["json", "html"]) === "json";
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      if (wantsJson) return res.status(400).json({ error: "Invalid order." });
+      req.flash("error", "Invalid order.");
+      return res.redirect("/vendor/orders/pending");
+    }
+
+    try {
+      const updated = await Order.findOneAndUpdate(
+        {
+          _id: id,
+          shop: req.vendorShopId,
+          status: "accepted",
+          fulfillmentType: "delivery",
+        },
+        { $set: { status: "out_for_delivery" } },
+        { new: true },
+      );
+
+      if (!updated) {
+        const existing = await Order.findOne({ _id: id, shop: req.vendorShopId })
+          .select("status fulfillmentType")
+          .lean();
+        const message = existing
+          ? existing.fulfillmentType !== "delivery"
+            ? "Only delivery orders can be marked out for delivery."
+            : "Only accepted orders can be marked out for delivery."
+          : "Order not found.";
+        if (wantsJson) {
+          return res.status(existing ? 409 : 404).json({ error: message });
+        }
+        req.flash("error", message);
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      emitPendingCount(updated.shop);
+      const message = "Order is out for delivery.";
+      if (wantsJson) return res.json({ success: true, status: updated.status, message });
+      req.flash("success", message);
+      return res.redirect("/vendor/orders/pending");
+    } catch (error) {
+      console.error("Failed to mark order out for delivery:", error);
+      const message = "Could not mark this order out for delivery. Please try again.";
+      if (wantsJson) return res.status(500).json({ error: message });
+      req.flash("error", message);
+      return res.redirect("/vendor/orders/pending");
+    }
+  },
+);
+
 vendorRouter.post(
   "/vendor/orders/:id/cancel",
   requireDb,
@@ -1032,6 +1107,25 @@ vendorRouter.post(
     try {
       if (!mongoose.isValidObjectId(req.params.id)) {
         req.flash("error", "Order not found.");
+        return res.redirect("/vendor/orders/pending");
+      }
+
+      const existing = await Order.findOne({
+        _id: req.params.id,
+        shop: req.vendorShopId,
+      })
+        .select("status fulfillmentType")
+        .lean();
+
+      if (
+        existing &&
+        existing.fulfillmentType === "delivery" &&
+        existing.status === "out_for_delivery"
+      ) {
+        req.flash(
+          "error",
+          "Delivery order is out for delivery and cannot be cancelled.",
+        );
         return res.redirect("/vendor/orders/pending");
       }
 
@@ -1050,11 +1144,17 @@ vendorRouter.post(
         orderId: req.params.id,
         shopId: req.vendorShopId,
         refundFn,
+        allowAcceptedDelivery: true,
       });
 
       if (!result.ok) {
         if (result.reason === "not_found") {
           req.flash("error", "Order not found.");
+        } else if (result.reason === "out_for_delivery") {
+          req.flash(
+            "error",
+            "Delivery order is out for delivery and cannot be cancelled.",
+          );
         } else if (result.reason === "invalid_status") {
           req.flash("error", "Only paid orders can be cancelled.");
         } else if (result.reason === "conflict") {
@@ -1116,6 +1216,25 @@ vendorRouter.post(
         return res.redirect("/vendor/orders/pending");
       }
 
+      const existing = await Order.findOne({
+        _id: req.params.id,
+        shop: req.vendorShopId,
+      })
+        .select("status fulfillmentType")
+        .lean();
+
+      if (
+        existing &&
+        existing.fulfillmentType === "delivery" &&
+        existing.status === "out_for_delivery"
+      ) {
+        req.flash(
+          "error",
+          "Delivery order is out for delivery and cannot be cancelled.",
+        );
+        return res.redirect("/vendor/orders/pending");
+      }
+
       const shop = await Shop.findById(req.vendorShopId)
         .select("paymentGateway paymentConfigured paymentSettings")
         .lean();
@@ -1128,11 +1247,17 @@ vendorRouter.post(
         shopId: req.vendorShopId,
         refundFn,
         retry: true,
+        allowAcceptedDelivery: true,
       });
 
       if (!result.ok) {
         if (result.reason === "not_found") {
           req.flash("error", "Order not found.");
+        } else if (result.reason === "out_for_delivery") {
+          req.flash(
+            "error",
+            "Delivery order is out for delivery and cannot be cancelled.",
+          );
         } else if (result.reason === "invalid_status") {
           req.flash("error", "This order is not in a refundable state.");
         } else if (result.reason === "conflict") {
@@ -1311,6 +1436,7 @@ vendorRouter.post(
         dailyOrderDate: dailyBusinessDateFor(now),
         dailyOrderNumber: Number(raw),
         status: "ready_for_pickup",
+        fulfillmentType: { $ne: "delivery" },
       }).populate("customer", "name email");
 
       if (!candidate) {
@@ -1391,7 +1517,10 @@ vendorRouter.post(
     const candidate = await Order.findOne({
       shop: req.vendorShopId,
       pickupOtp: otp,
-      status: "ready_for_pickup",
+      $or: [
+        { status: "ready_for_pickup" },
+        { status: "out_for_delivery", fulfillmentType: "delivery" },
+      ],
     }).populate("customer", "name email");
 
     if (!candidate) {
