@@ -281,7 +281,7 @@ async function loadAdminOrderList(orderMatch = {}) {
     .lean();
 }
 
-function buildOrderFilterQuery(filterValue) {
+export function buildOrderFilterQuery(filterValue) {
   if (filterValue === "today") {
     return { createdAt: { $gte: startOfIstDay() } };
   }
@@ -292,7 +292,7 @@ function buildOrderFilterQuery(filterValue) {
     return { status: "paid" };
   }
   if (filterValue === "preparing") {
-    return { status: { $in: ["paid", "accepted"] } };
+    return { status: { $in: ["paid", "accepted", "out_for_delivery"] } };
   }
   if (filterValue === "ready") {
     return { status: "ready_for_pickup" };
@@ -380,7 +380,7 @@ adminRouter.get("/", async (req, res) => {
     Order.countDocuments({ status: "completed" }),
     Order.countDocuments({ status: "completed", createdAt: { $gte: startOfIstDay() } }),
     Order.countDocuments({ status: "completed" }),
-    Order.countDocuments({ status: { $in: ["paid", "accepted"] } }),
+    Order.countDocuments({ status: { $in: ["paid", "accepted", "out_for_delivery"] } }),
     Order.find()
       .sort({ createdAt: -1 })
       .limit(8)
@@ -2401,7 +2401,7 @@ adminRouter.get("/analytics/data", async (req, res) => {
             totalOrders: { $sum: 1 },
             successfulOrders: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } },
             confirmedRevenue: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, "$total", 0] } },
-            pendingOrders: { $sum: { $cond: [{ $in: ["$status", ["paid", "accepted", "ready_for_pickup"]] }, 1, 0] } },
+            pendingOrders: { $sum: { $cond: [{ $in: ["$status", ["paid", "accepted", "ready_for_pickup", "out_for_delivery"]] }, 1, 0] } },
             cancelledOrders: { $sum: { $cond: [{ $eq: ["$status", "cancelled"] }, 1, 0] } },
             paymentFailedOrders: { $sum: { $cond: [{ $eq: ["$status", "pending_payment"] }, 1, 0] } },
           },
@@ -2571,6 +2571,7 @@ adminRouter.get("/analytics/data", async (req, res) => {
       paid: "Paid",
       accepted: "Accepted",
       ready_for_pickup: "Ready",
+      out_for_delivery: "Out for delivery",
       completed: "Completed",
       cancelled: "Cancelled",
     };

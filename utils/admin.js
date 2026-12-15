@@ -71,6 +71,7 @@ export function formatOrderStatus(status) {
     paid: "Paid / Preparing",
     accepted: "Accepted",
     ready_for_pickup: "Ready for pickup",
+    out_for_delivery: "Out for delivery",
     completed: "Completed",
     cancelled: "Cancelled",
   };

@@ -36,7 +36,7 @@
 }) %></p>
   <p class="pickup-meta"><strong><%= order.fulfillmentType === "delivery" ? "Delivery" : (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong><%= order.fulfillmentType === "delivery" ? "Delivery time:" : "Pickup time:" %></strong> <%= formatPickupTime(order.pickupTime) %></p>
   <% if (order.fulfillmentType === "delivery" && order.deliveryAddress && order.deliveryAddress.landmark) { %>
-    <p class="muted"><strong>Delivery address:</strong> <%= order.deliveryAddress.landmark %></p>
+    <p class="muted delivery-address-block"><strong>Delivery address:</strong> <%= order.deliveryAddress.landmark %></p>
   <% } %>
 
   <%- include("../partials/vendor-contact", { vendorContact: order.vendorContact }) %>
@@ -101,7 +101,9 @@
       </div>
     <% } %>
   <% } else if (order.status === "completed") { %>
-    <% if (order.pickupMethod === "manual") { %>
+    <% if (isDeliveryOrder) { %>
+      <p class="muted">This delivery order was completed.</p>
+    <% } else if (order.pickupMethod === "manual") { %>
       <p class="muted">This order was picked up and the vendor confirmed collection.</p>
     <% } else if (order.pickupMethod === "daily_number") { %>
       <p class="muted">This order was picked up. Counter number used: <strong class="mono"><%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : "—" %></strong>.</p>

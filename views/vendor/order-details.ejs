@@ -188,7 +188,7 @@
     </div>
     <div>
       <span>Delivery Address</span>
-      <strong><%= order.deliveryAddress?.landmark || "Not provided" %></strong>
+      <strong class="delivery-address-block"><%= order.deliveryAddress?.landmark || "Not provided" %></strong>
     </div>
     <% if (order.deliveryAddress?.lat != null && order.deliveryAddress?.lng != null) { %>
     <div>

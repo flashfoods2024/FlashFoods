@@ -4386,3 +4386,8 @@ html.liquidgl-pending .portal-nav {
     flex-basis: calc(50% - 6px);
   }
 }
+
+/* Delivery address wraps long landmarks on all order surfaces. */
+.delivery-address-block {
+  overflow-wrap: anywhere;
+}

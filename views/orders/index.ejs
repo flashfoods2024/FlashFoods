@@ -24,8 +24,8 @@
   <ul class="order-list">
     <% orders.forEach((o) => { %>
       <% const isAdjusted = !!(o.adjustedAt); %>
-      <% const label = o.status === "completed" ? "Completed" : o.status === "cancelled" ? "Cancelled" : isAdjusted ? "Order Updated" : o.status === "paid" ? "Paid — waiting for canteen" : o.status === "accepted" ? "Order Accepted" : o.status === "ready_for_pickup" ? "Ready for pickup" : o.status; %>
-      <% const tagClass = o.status === "completed" ? "ok" : o.status === "cancelled" ? "warn" : isAdjusted ? "warn" : o.status === "ready_for_pickup" || o.status === "accepted" || o.status === "paid" ? "pending" : "muted"; %>
+      <% const label = o.status === "completed" ? "Completed" : o.status === "cancelled" ? "Cancelled" : isAdjusted ? "Order Updated" : o.status === "paid" ? "Paid — waiting for canteen" : o.status === "accepted" ? "Order Accepted" : o.status === "out_for_delivery" ? "Out for Delivery" : o.status === "ready_for_pickup" ? "Ready for pickup" : o.status; %>
+      <% const tagClass = o.status === "completed" ? "ok" : o.status === "cancelled" ? "warn" : isAdjusted ? "warn" : o.status === "ready_for_pickup" || o.status === "out_for_delivery" || o.status === "accepted" || o.status === "paid" ? "pending" : "muted"; %>
       <li class="card order-list__item portal-card student-order-card" data-order-search="<%= [o.shop?.name || "Canteen", o.pickupOtp || "", ...o.items.map((it) => it.name)].join(" ").toLowerCase() %>">
         <div class="student-order-card__head">
           <div class="student-order-card__identity">
