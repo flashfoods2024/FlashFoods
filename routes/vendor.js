@@ -734,6 +734,42 @@ vendorRouter.post(
   },
 );
 
+// Save off-campus delivery settings. The form posts the fee in rupees; it is
+// stored in integer paise. Invalid or negative fees never overwrite the
+// stored fee, and disabling delivery keeps the saved fee for later reuse.
+vendorRouter.post(
+  "/vendor/menu/delivery",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      const shop = await Shop.findById(req.vendorShopId);
+      if (!shop) {
+        req.flash("error", "Shop not found.");
+        return res.redirect("/vendor/menu");
+      }
+
+      shop.deliveryEnabled = req.body.deliveryEnabled === "true";
+
+      const feePaise = toPaise(req.body.deliveryFee);
+      if (feePaise !== null && feePaise >= 0) {
+        shop.deliveryFeePaise = feePaise;
+      }
+
+      await shop.save();
+
+      req.flash("success", "Delivery settings saved.");
+      return res.redirect("/vendor/menu");
+    } catch (err) {
+      console.error("Error saving delivery settings:", err);
+      req.flash("error", "Failed to save delivery settings.");
+      return res.redirect("/vendor/menu");
+    }
+  },
+);
+
 // Shared query for vendor pending orders. Used by both the HTML route and the
 // JSON polling endpoint so the match/sort logic stays in one place.
 // Matches paid & accepted orders for the shop and orders them by pickup priority

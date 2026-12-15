@@ -422,9 +422,10 @@ test("vendor menu page renders all compact settings cards", async () => {
   const res = await request("/vendor/menu", { user: vendorA, accept: "text/html" });
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.equal((html.match(/class="shop-settings-card"/g) || []).length, 3);
+  assert.equal((html.match(/class="shop-settings-card"/g) || []).length, 4);
   assert.ok(html.includes("<h2>Discount</h2>"));
   assert.ok(html.includes("<h2>Parcel Packaging</h2>"));
+  assert.ok(html.includes("<h2>Delivery</h2>"));
   assert.ok(html.includes("<h2>Order Automation</h2>"));
   assert.ok(html.includes('action="/vendor/shop/order-automation"'));
   assert.ok(html.includes('name="autoReadyAtPickupTime"'));

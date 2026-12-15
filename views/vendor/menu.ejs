@@ -2,7 +2,7 @@
 
 <section class="hero hero--compact">
   <h1>Shop settings</h1>
-  <p class="muted">Open or close your shop, set operating hours, pickup slots, discounts, parcel packaging and order automation. Menu items are managed on the Inventory page.</p>
+  <p class="muted">Open or close your shop, set operating hours, pickup slots, discounts, parcel packaging, delivery and order automation. Menu items are managed on the Inventory page.</p>
 </section>
 
 <%- include("../partials/menu-manager", {
@@ -16,6 +16,7 @@
   orderAutomationAction: "/vendor/shop/order-automation",
   discountAction: "/vendor/shop/discount",
   parcelChargeAction: "/vendor/menu/parcel-charge",
+  deliveryAction: "/vendor/menu/delivery",
 }) %>
 
 <%- include("../partials/footer") %>

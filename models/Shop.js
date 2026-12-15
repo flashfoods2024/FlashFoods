@@ -143,6 +143,17 @@ const shopSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Off-campus delivery settings. `deliveryFeePaise` is stored in integer
+    // paise; the vendor form accepts rupees and converts with utils/money.js.
+    deliveryEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    deliveryFeePaise: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   { timestamps: true },
 );

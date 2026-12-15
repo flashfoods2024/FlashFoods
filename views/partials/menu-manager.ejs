@@ -16,6 +16,7 @@
     shopToggleAction – POST URL for the shop toggle form (required when showShopToggle is true)
     orderAutomationAction – POST URL for order automation settings (vendor menu only)
     parcelChargeAction – POST URL for the parcel settings form (optional). When provided, renders the Parcel Packaging card between Shop Status and Add New Item.
+    deliveryAction – POST URL for the delivery settings form (optional). When provided, renders the Delivery card after the Parcel Packaging card.
 %>
 <% var shopAvailability = locals.availability || { available: !!shop.isOpen && shop.isActive !== false, configured: false, withinHours: true, openingTime: shop.openingTime || "", closingTime: shop.closingTime || "", hoursLabel: "Hours not set", label: shop.isOpen ? "Shop Open" : "Shop Closed" }; %>
 
@@ -774,6 +775,66 @@
     <div>
       <strong>How it works</strong>
       <p>When a customer selects Parcel, the specified charge will be added to their order. If parcel orders are disabled, customers will only have the option to dine-in/pickup.</p>
+    </div>
+  </div>
+
+  <div class="shop-settings-card__footer">
+    <button class="btn" type="submit">Save Settings</button>
+  </div>
+</form>
+<% } %>
+
+<% if (locals.deliveryAction) { %>
+<form method="post" action="<%= deliveryAction %>" class="shop-settings-card">
+  <div class="shop-settings-card__head">
+    <span class="shop-settings-card__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7h11v9H3z"></path>
+        <path d="M14 10h4l3 3v3h-7z"></path>
+        <circle cx="7" cy="18" r="2"></circle>
+        <circle cx="17.5" cy="18" r="2"></circle>
+      </svg>
+    </span>
+    <div class="shop-settings-card__heading">
+      <h2>Delivery</h2>
+      <p>Configure off-campus delivery for this shop.</p>
+    </div>
+    <label class="shop-settings-card__toggle" title="Enable Delivery">
+      <input name="deliveryEnabled" type="checkbox" value="true" aria-label="Enable Delivery" <%= shop.deliveryEnabled ? "checked" : "" %> />
+      <span class="shop-settings-card__track" aria-hidden="true"></span>
+    </label>
+  </div>
+
+  <div class="shop-settings-card__divider" role="presentation"></div>
+
+  <div class="shop-settings-card__row">
+    <div class="shop-settings-field">
+      <label for="shop-delivery-fee">Delivery Fee (&#8377;)</label>
+      <div class="shop-settings-input shop-settings-input--prefix">
+        <span class="shop-settings-prefix" aria-hidden="true">&#8377;</span>
+        <input id="shop-delivery-fee" name="deliveryFee" type="number" min="0" step="0.50"
+          value="<%= (Number(shop.deliveryFeePaise || 0) / 100).toFixed(2) %>" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="shop-settings-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <line x1="12" y1="11" x2="12" y2="16"></line>
+        <line x1="12" y1="8" x2="12" y2="8.01"></line>
+      </svg>
+      <span>Customers selecting Delivery will automatically be charged this amount. Historical orders are unaffected.</span>
+    </div>
+  </div>
+
+  <div class="shop-settings-info">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <line x1="12" y1="11" x2="12" y2="16"></line>
+      <line x1="12" y1="8" x2="12" y2="8.01"></line>
+    </svg>
+    <div>
+      <strong>How it works</strong>
+      <p>When a customer selects Delivery, the specified fee will be added to their order. If delivery is disabled, customers will only have the option to choose Pickup.</p>
     </div>
   </div>
 
