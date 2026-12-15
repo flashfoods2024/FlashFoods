@@ -742,6 +742,45 @@
 
     region.addEventListener("submit", async function (e) {
       var form = e.target;
+      if (form.hasAttribute("data-delivery-otp-form")) {
+        e.preventDefault();
+        if (otpVerificationsInFlight) return;
+        var otpInput = form.querySelector("input");
+        var code = otpInput ? otpInput.value.trim() : "";
+        if (!/^\d{6}$/.test(code)) {
+          setGlobalStatus("Enter the 6-digit pickup code.", "error");
+          if (otpInput) otpInput.focus();
+          return;
+        }
+        var otpButton = form.querySelector("button[type=submit]");
+        if (otpButton) otpButton.disabled = true;
+        setGlobalStatus("", "");
+        otpVerificationsInFlight += 1;
+        try {
+          var response = await fetch(form.action, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ otp: code }),
+          });
+          var payload = await response.json().catch(function () { return {}; });
+          if (!response.ok) {
+            throw new Error(payload.error || "Verification failed");
+          }
+          if (payload.handover) showHandover(payload.handover);
+          setGlobalStatus(payload.message || "Pickup verified.", "success");
+          if (otpInput) otpInput.value = "";
+          refreshOrdersAfterAction();
+        } catch (err) {
+          setGlobalStatus(err && err.message ? err.message : "Verification failed", "error");
+          if (otpInput) otpInput.focus();
+        } finally {
+          otpVerificationsInFlight -= 1;
+          if (otpButton) otpButton.disabled = false;
+          flushDeferredRender();
+        }
+        return;
+      }
       if (!form.hasAttribute("data-complete-order-form")) return;
       e.preventDefault();
 
