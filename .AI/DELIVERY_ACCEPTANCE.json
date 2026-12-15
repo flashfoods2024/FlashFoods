@@ -1,0 +1,114 @@
+{
+  "goal": "Delivery Pipeline v1 (parallel branch to takeaway)",
+  "goalDoc": ".AI/GOAL.md",
+  "deferredFailures": [
+    "tests/unit/inventory.test.js:658",
+    "tests/unit/shop-hours.test.js:1621"
+  ],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Phase 1: vendor delivery settings schema, card, save/disable/reject tests all pass.",
+      "command": "node --test tests/unit/delivery-settings.test.js",
+      "phase": 1,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C2",
+      "description": "Cart selector: pickup default; Delivery option renders only when shop.deliveryEnabled === true and is hidden when false.",
+      "command": "node --test --test-name-pattern \"cart (hides|renders) the delivery option\" tests/unit/delivery-checkout.test.js",
+      "phase": 2,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C3",
+      "description": "Address module: coords + landmark order succeeds; no coords and no address text rejected; text-only fallback accepted; address stored server-side.",
+      "command": "node --test --test-name-pattern \"delivery order stores server fee|text-only delivery fallback|direct API rejects delivery without coords\" tests/unit/delivery-checkout.test.js",
+      "phase": 2,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C4",
+      "description": "Fee + invoice: fee is server-derived in paise, client fee ignored, total includes fee, invoice has delivery fee line, pickup order has zero fee and no delivery line.",
+      "command": "node --test tests/unit/delivery-checkout.test.js",
+      "phase": 2,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C5",
+      "description": "pickupOtp invariance: delivery order has pickupOtp set; pickup flow and validation unchanged.",
+      "command": "node --test tests/unit/discount.test.js tests/unit/delivery-checkout.test.js",
+      "phase": 2,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C6",
+      "description": "Disabled shop rejection: delivery order API fails with clear error and creates no order when shop.deliveryEnabled=false.",
+      "command": "node --test --test-name-pattern \"direct API rejects delivery when shop.deliveryEnabled is false\" tests/unit/delivery-checkout.test.js",
+      "phase": 2,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C7",
+      "description": "Status transitions: out_for_delivery in Order.status enum; atomic accepted->out_for_delivery and out_for_delivery->completed; direct accepted->completed for delivery rejected.",
+      "command": "node --test tests/unit/delivery-lifecycle.test.js",
+      "phase": 3,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C8",
+      "description": "Vendor card + 3 completion methods: out_for_delivery card shows address + View Location; manual, OTP and QR completion render and behave correctly.",
+      "command": "node --test tests/unit/delivery-vendor-handover.test.js",
+      "phase": 3,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C9",
+      "description": "Customer view: student order page shows \"Out for Delivery\" for out_for_delivery orders.",
+      "command": "node --test tests/unit/delivery-customer-view.test.js",
+      "phase": 3,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C10",
+      "description": "Completed recovery: completed delivery card retains address and View Location URL.",
+      "command": "node --test tests/unit/delivery-vendor-handover.test.js",
+      "phase": 3,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C11",
+      "description": "Cancel guard: cancel/refund rejects delivery orders in out_for_delivery; paid/accepted delivery orders still cancel and refund.",
+      "command": "node --test tests/unit/delivery-cancel-guard.test.js",
+      "phase": 3,
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C12",
+      "description": "Takeaway invariance: pickup end-to-end flow, pickupTime selector, pickup refund and pickup invoice without delivery line remain intact.",
+      "command": "node --test tests/unit/discount.test.js tests/unit/delivery-checkout.test.js",
+      "phase": "final",
+      "deferred": false,
+      "expectedPassSignal": "fail 0"
+    },
+    {
+      "id": "C13",
+      "description": "Full suite gate: verify --full reports fail 2 and both failures are exactly the 2 deferred Category Timings overflow tests; any other failure identity or count is a BLOCKER.",
+      "command": "node scripts/orchestrator.mjs verify --full",
+      "phase": "final",
+      "deferred": false,
+      "expectedPassSignal": "fail 2"
+    }
+  ]
+}

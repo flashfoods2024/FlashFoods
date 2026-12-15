@@ -137,3 +137,29 @@ Report blocked checks explicitly, with the blocker and the exact command to unbl
 - Do not modify unrelated modules, tests or views.
 - Do not delete tests or weaken assertions to make a suite pass.
 - Do not "improve" copy, styling or layout that the task did not request.
+
+## 15. No hallucination
+
+- Report only what a command in this session actually printed. Never invent
+  output, counts, file paths, commit hashes or test results.
+- A pass claim needs the raw command output that shows it. If a check was not
+  run, say "not run" and name the command.
+- Do not call a phase, task or acceptance criterion complete based on a plan,
+  a summary, a previous session's memory or a passing subset of tests.
+- If an expected command fails or a file is missing, report the exact failure.
+  Never weaken assertions, delete tests or hide errors to make a check pass.
+
+## 16. Loop until green
+
+- For the Delivery Pipeline mission, `.AI/GOAL.md` holds the mission and
+  criteria. `.AI/DELIVERY_ACCEPTANCE.json` holds the machine-checkable list.
+- Run `node scripts/check-goal.mjs` (or with `--phase <n>` / `--id C1,C2`).
+  Each criterion runs its command, prints RAW output and PASS/FAIL.
+- Keep looping plan → run → verify → fix until every non-deferred criterion
+  shows PASS with raw evidence. A summary is never evidence.
+- Known deferred failures must stay deferred: never fix
+  `tests/unit/inventory.test.js:658` or `tests/unit/shop-hours.test.js:1621`
+  as part of this mission.
+- For the full-suite gate C13 the ONLY accepted result is `fail 2` with exactly
+  those two failing test locations. Any other failure count or identity is a
+  BLOCKER: stop and report it.
