@@ -355,6 +355,9 @@ test("browser: delivery cart with geolocation places order, manual handover comp
     assert.ok(cardText.includes("130.50"));
     assert.ok(cardText.includes("Delivery Fee"));
     assert.ok(cardText.includes(DELIVERY_ADDRESS.landmark));
+    assert.equal(await card.locator(".delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await card.locator(".delivery-landmark__value").innerText(), DELIVERY_ADDRESS.landmark);
+    assert.equal(await card.locator(".delivery-landmark__icon").count(), 1);
     assert.ok(await card.locator(`form[action="/vendor/orders/${order._id}/accept"]`).count() === 1);
 
     await clickAndNavigate(
@@ -390,6 +393,20 @@ test("browser: delivery cart with geolocation places order, manual handover comp
     );
     assert.equal(await card.locator('[data-delivery-otp-form] input[name="otp"]').count(), 1);
     assert.equal(await card.locator("[data-scan-qr-btn]").count(), 1);
+    assert.equal(await card.locator(".delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await card.locator(".delivery-landmark__value").innerText(), DELIVERY_ADDRESS.landmark);
+    assert.equal(
+      await card.locator(".delivery-address-block").evaluate((el) => {
+        const landmark = el.querySelector(".delivery-landmark");
+        const mapLink = el.querySelector(".delivery-view-location");
+        return Boolean(
+          landmark &&
+            mapLink &&
+            (landmark.compareDocumentPosition(mapLink) & Node.DOCUMENT_POSITION_FOLLOWING),
+        );
+      }),
+      true,
+    );
     await assertNoOverflow(page, [320, 375, 390, 768], "vendor out_for_delivery card");
 
     setUser(student);
@@ -397,6 +414,8 @@ test("browser: delivery cart with geolocation places order, manual handover comp
     const customerHtml = await page.content();
     assert.ok(customerHtml.includes("Out for Delivery"));
     assert.ok(customerHtml.includes(order.pickupOtp));
+    assert.equal(await page.locator(".delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await page.locator(".delivery-landmark__value").innerText(), DELIVERY_ADDRESS.landmark);
     const qrImage = page.locator('img[alt="Delivery QR code"]');
     assert.equal(await qrImage.count(), 1);
     assert.match(await qrImage.getAttribute("src"), /^data:image\/png;base64,/);
@@ -424,6 +443,10 @@ test("browser: delivery cart with geolocation places order, manual handover comp
     assert.ok(completedHtml.includes(DELIVERY_ADDRESS.landmark));
     assert.ok(completedHtml.includes("https://maps.google.com/?q=28.6139,77.209"));
     assert.ok(completedHtml.includes("View Location"));
+    const completedCard = page.locator(".vendor-order-card").first();
+    assert.equal(await completedCard.locator(".delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await completedCard.locator(".delivery-landmark__value").innerText(), DELIVERY_ADDRESS.landmark);
+    assert.equal(await completedCard.locator(".delivery-view-location").count(), 1);
     await assertNoOverflow(page, [320, 375, 390, 768], "vendor completed delivery card");
 
     const invoiceAfter = invoiceFor(completed);
@@ -522,6 +545,8 @@ test("browser: delivery landmark HTML is escaped and long addresses wrap at 320p
     assert.ok(!vendorHtml.includes('<img src=x onerror="window.__xss=2">'));
     assert.ok(vendorHtml.includes("&lt;script&gt;window.__xss=1&lt;/script&gt;"));
     assert.equal(await page.evaluate(() => window.__xss), undefined);
+    assert.equal(await page.locator(".vendor-order-card .delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await page.locator(".vendor-order-card .delivery-landmark__value").innerText(), xssLandmark);
     await assertNoOverflow(page, [320, 375, 390, 768], "vendor card with XSS landmark");
 
     setUser(student);
@@ -530,6 +555,8 @@ test("browser: delivery landmark HTML is escaped and long addresses wrap at 320p
     assert.ok(!customerHtml.includes("<script>window.__xss=1</script>"));
     assert.ok(!customerHtml.includes('<img src=x onerror="window.__xss=2">'));
     assert.equal(await page.evaluate(() => window.__xss), undefined);
+    assert.equal(await page.locator(".delivery-landmark__label").innerText(), "DELIVERY LANDMARK");
+    assert.equal(await page.locator(".delivery-landmark__value").innerText(), xssLandmark);
     await assertNoOverflow(page, [320, 375, 390, 768], "customer page with XSS landmark");
 
     const longLandmark = "A".repeat(280);
@@ -540,11 +567,13 @@ test("browser: delivery landmark HTML is escaped and long addresses wrap at 320p
     setUser(vendor);
     await page.goto(`${baseUrl}/vendor/orders/pending`, { waitUntil: "load" });
     assert.ok((await page.innerText(`.vendor-order-card[data-order-id="${order._id}"]`)).includes(longLandmark));
+    assert.equal(await page.locator(".vendor-order-card .delivery-landmark__value").innerText(), longLandmark);
     await assertNoOverflow(page, [320, 375, 390, 768], "vendor card with 280-char landmark");
 
     setUser(student);
     await page.goto(`${baseUrl}/orders/${order._id}`, { waitUntil: "load" });
     assert.ok((await page.innerText("body")).includes(longLandmark));
+    assert.equal(await page.locator(".delivery-landmark__value").innerText(), longLandmark);
     await assertNoOverflow(page, [320, 375, 390, 768], "customer page with 280-char landmark");
   } finally {
     await context.close();
@@ -586,6 +615,175 @@ test("browser: cancel in paid cancels and refunds, cancel in out_for_delivery is
     const after = await Order.findById(moving._id).lean();
     assert.equal(after.status, "out_for_delivery");
     assert.equal(after.refundStatus, "none");
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: delivery map uses CARTO tiles, draggable pin and tileerror fallback", async () => {
+  const { context, page } = await newPage(
+    { width: 390, height: 844 },
+    {
+      geolocation: { latitude: DELIVERY_ADDRESS.lat, longitude: DELIVERY_ADDRESS.lng },
+      permissions: ["geolocation"],
+    },
+  );
+  try {
+    await page.addInitScript(() => {
+      var tileError = null;
+      var markerHandlers = {};
+      var marker = {
+        _latlng: null,
+        addTo: function () { return this; },
+        on: function (name, fn) { markerHandlers[name] = fn; return this; },
+        setLatLng: function (value) { this._latlng = value; return this; },
+        getLatLng: function () { return this._latlng; },
+      };
+      window.L = {
+        map: function (el) {
+          window.__deliveryMapElId = el && el.id;
+          return {
+            setView: function () { return this; },
+            invalidateSize: function () {},
+          };
+        },
+        tileLayer: function (url, options) {
+          window.__tileConfig = { url: url, options: options };
+          return {
+            addTo: function () { return this; },
+            on: function (name, fn) {
+              if (name === "tileerror") tileError = fn;
+              return this;
+            },
+          };
+        },
+        marker: function (latlng, options) {
+          window.__markerConfig = { latlng: latlng, options: options };
+          marker._latlng = latlng;
+          window.__deliveryMarker = marker;
+          return marker;
+        },
+      };
+      window.__fireTileError = function () { if (tileError) tileError(); };
+      window.__dragMarker = function (lat, lng) {
+        marker._latlng = { lat: lat, lng: lng };
+        if (markerHandlers.dragend) markerHandlers.dragend();
+      };
+    });
+    setUser(student);
+    await page.goto(`${baseUrl}/cart`, { waitUntil: "load" });
+    await page.locator('.fulfillment-option[data-value="delivery"]').click();
+    await page.locator("#use-location-btn").click();
+    await page.waitForFunction(() => document.getElementById("delivery-lat").value !== "");
+    const config = await page.evaluate(() => ({
+      mapId: window.__deliveryMapElId,
+      tile: window.__tileConfig,
+      marker: window.__markerConfig,
+    }));
+    assert.equal(config.mapId, "delivery-map");
+    assert.equal(
+      config.tile.url,
+      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    );
+    assert.equal(
+      config.tile.options.attribution,
+      "&copy; OpenStreetMap contributors &copy; CARTO",
+    );
+    assert.equal(config.marker.options.draggable, true);
+
+    await page.evaluate(() => window.__dragMarker(28.62, 77.22));
+    const dragged = await page.evaluate(() => ({
+      lat: document.getElementById("delivery-lat").value,
+      lng: document.getElementById("delivery-lng").value,
+      source: document.getElementById("delivery-source").value,
+      status: document.getElementById("delivery-location-status").textContent,
+    }));
+    assert.equal(dragged.lat, "28.62");
+    assert.equal(dragged.lng, "77.22");
+    assert.equal(dragged.source, "pin");
+    assert.match(dragged.status, /Pin moved/);
+
+    await page.evaluate(() => window.__fireTileError());
+    assert.match(
+      await page.locator("#delivery-location-status").textContent(),
+      /Map tiles could not load/,
+    );
+    assert.equal(await page.locator("#delivery-landmark").isVisible(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: one click on View Location opens maps in a new tab from pending and completed cards", async () => {
+  const order = await seedPaidDeliveryOrder();
+  const { context, page } = await newPage({ width: 393, height: 852 });
+  try {
+    await context.route("https://maps.google.com/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<title>maps</title>" }),
+    );
+    async function assertStyledViewLocation(link) {
+      const view = await link.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        const parentRect = el.parentElement.getBoundingClientRect();
+        return {
+          icon: Boolean(el.querySelector(".delivery-view-location__icon")),
+          label: el.querySelector(".delivery-view-location__label")?.textContent.trim(),
+          chevron: Boolean(el.querySelector(".delivery-view-location__chevron")),
+          text: el.textContent,
+          backgroundImage: style.backgroundImage,
+          boxShadow: style.boxShadow,
+          width: rect.width,
+          parentWidth: parentRect.width,
+          overflow: el.scrollWidth > el.clientWidth + 1,
+        };
+      });
+      assert.equal(view.icon, true);
+      assert.equal(view.label, "View Location");
+      assert.equal(view.chevron, true);
+      assert.ok(view.text.includes("View Location"));
+      assert.match(view.backgroundImage, /linear-gradient/);
+      assert.notEqual(view.boxShadow, "none");
+      assert.ok(Math.abs(view.width - view.parentWidth) <= 1);
+      assert.equal(view.overflow, false);
+    }
+
+    setUser(vendor);
+    await Order.updateOne({ _id: order._id }, { $set: { status: "out_for_delivery" } });
+    await page.goto(`${baseUrl}/vendor/orders/pending`, { waitUntil: "load" });
+    let link = page.locator(".vendor-order-card a.delivery-view-location").first();
+    await link.waitFor({ state: "visible" });
+    await assertStyledViewLocation(link);
+    await assertNoOverflow(page, [320, 393], "pending View Location button");
+    const pendingUrl = page.url();
+    let popupPromise = page.waitForEvent("popup");
+    await link.click();
+    let popup = await popupPromise;
+    await popup.waitForLoadState("domcontentloaded").catch(() => {});
+    assert.equal(
+      popup.url(),
+      `https://maps.google.com/?q=${DELIVERY_ADDRESS.lat},${DELIVERY_ADDRESS.lng}`,
+    );
+    assert.equal(page.url(), pendingUrl);
+    await popup.close();
+
+    await Order.updateOne({ _id: order._id }, { $set: { status: "completed" } });
+    await page.goto(`${baseUrl}/vendor/orders/completed`, { waitUntil: "load" });
+    link = page.locator(".vendor-order-card a.delivery-view-location").first();
+    await link.waitFor({ state: "visible" });
+    await assertStyledViewLocation(link);
+    await assertNoOverflow(page, [320, 393], "completed View Location button");
+    const completedUrl = page.url();
+    popupPromise = page.waitForEvent("popup");
+    await link.click();
+    popup = await popupPromise;
+    await popup.waitForLoadState("domcontentloaded").catch(() => {});
+    assert.equal(
+      popup.url(),
+      `https://maps.google.com/?q=${DELIVERY_ADDRESS.lat},${DELIVERY_ADDRESS.lng}`,
+    );
+    assert.equal(page.url(), completedUrl);
+    await popup.close();
   } finally {
     await context.close();
   }

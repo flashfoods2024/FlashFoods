@@ -1,8 +1,8 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-15T11:46:00.654Z",
-  "lastVerifyResult": "fail",
+  "lastVerifyAt": "2026-12-15T15:21:35.307Z",
+  "lastVerifyResult": "pass",
   "activePlan": "phase-3-delivery-lifecycle-vendor-handover-custo-2026-12-15",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
@@ -193,10 +193,10 @@
     }
   },
   "blockers": [],
-  "rev": 106,
+  "rev": 113,
   "counters": {
     "20261211": 25,
     "20261215": 3
   },
-  "lastVerifyMode": "full"
+  "lastVerifyMode": "smoke"
 }

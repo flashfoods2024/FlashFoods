@@ -36,7 +36,13 @@
 }) %></p>
   <p class="pickup-meta"><strong><%= order.fulfillmentType === "delivery" ? "Delivery" : (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong><%= order.fulfillmentType === "delivery" ? "Delivery time:" : "Pickup time:" %></strong> <%= formatPickupTime(order.pickupTime) %></p>
   <% if (order.fulfillmentType === "delivery" && order.deliveryAddress && order.deliveryAddress.landmark) { %>
-    <p class="muted delivery-address-block"><strong>Delivery address:</strong> <%= order.deliveryAddress.landmark %></p>
+    <div class="delivery-landmark">
+      <span class="delivery-landmark__icon" aria-hidden="true">📍</span>
+      <span class="delivery-landmark__body">
+        <span class="delivery-landmark__label">DELIVERY LANDMARK</span>
+        <span class="delivery-landmark__value"><%= order.deliveryAddress.landmark %></span>
+      </span>
+    </div>
   <% } %>
 
   <%- include("../partials/vendor-contact", { vendorContact: order.vendorContact }) %>

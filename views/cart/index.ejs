@@ -443,10 +443,16 @@
       if (!window.L) return;
       if (!deliveryMap) {
         deliveryMap = window.L.map(deliveryMapEl).setView([lat, lng], 16);
-        window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap",
-        }).addTo(deliveryMap);
+        var deliveryTiles = window.L.tileLayer(
+          "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+          {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+          },
+        ).addTo(deliveryMap);
+        deliveryTiles.on("tileerror", function () {
+          setDeliveryStatus("Map tiles could not load. You can still order with a text-only address.");
+        });
       } else {
         deliveryMap.setView([lat, lng], 16);
       }

@@ -323,9 +323,15 @@
           <% const deliveryAddress = order.deliveryAddress || {}; %>
           <% const hasDeliveryCoords = deliveryAddress.lat != null && deliveryAddress.lng != null; %>
           <div class="delivery-address-block" data-delivery-address>
-            <p class="muted small"><strong>Delivery address:</strong> <%= deliveryAddress.landmark || "Not provided" %></p>
+            <div class="delivery-landmark">
+              <span class="delivery-landmark__icon" aria-hidden="true">📍</span>
+              <span class="delivery-landmark__body">
+                <span class="delivery-landmark__label">DELIVERY LANDMARK</span>
+                <span class="delivery-landmark__value"><%= deliveryAddress.landmark || "Not provided" %></span>
+              </span>
+            </div>
             <% if (hasDeliveryCoords) { %>
-              <a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= deliveryAddress.lat %>,<%= deliveryAddress.lng %>" target="_blank" rel="noopener">View Location</a>
+              <a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= deliveryAddress.lat %>,<%= deliveryAddress.lng %>" target="_blank" rel="noopener"><span class="delivery-view-location__icon" aria-hidden="true">📍</span><span class="delivery-view-location__label">View Location</span><span class="delivery-view-location__chevron" aria-hidden="true">›</span></a>
             <% } %>
           </div>
         <% } %>
@@ -519,9 +525,15 @@
         var hasCoords = deliveryAddress && deliveryAddress.lat != null && deliveryAddress.lng != null;
         deliveryHtml =
           '<div class="delivery-address-block" data-delivery-address>' +
-          '<p class="muted small"><strong>Delivery address:</strong> ' + addressText + '</p>' +
+          '<div class="delivery-landmark">' +
+          '<span class="delivery-landmark__icon" aria-hidden="true">📍</span>' +
+          '<span class="delivery-landmark__body">' +
+          '<span class="delivery-landmark__label">DELIVERY LANDMARK</span>' +
+          '<span class="delivery-landmark__value">' + addressText + '</span>' +
+          '</span>' +
+          '</div>' +
           (hasCoords
-            ? '<a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=' + encodeURIComponent(deliveryAddress.lat) + ',' + encodeURIComponent(deliveryAddress.lng) + '" target="_blank" rel="noopener">View Location</a>'
+            ? '<a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=' + encodeURIComponent(deliveryAddress.lat) + ',' + encodeURIComponent(deliveryAddress.lng) + '" target="_blank" rel="noopener"><span class="delivery-view-location__icon" aria-hidden="true">📍</span><span class="delivery-view-location__label">View Location</span><span class="delivery-view-location__chevron" aria-hidden="true">›</span></a>'
             : '') +
           '</div>';
       }
@@ -1048,6 +1060,10 @@
 
     // Order type toggle — one tap to switch Parcel / Dine In
     region.addEventListener("click", function (e) {
+      if (e.target.closest(".delivery-view-location")) {
+        e.stopPropagation();
+        return;
+      }
       var scanBtn = e.target.closest("[data-scan-qr-btn]");
       if (scanBtn) {
         if (globalQrScanBtn) {

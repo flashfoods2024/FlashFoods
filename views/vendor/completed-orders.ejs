@@ -86,9 +86,15 @@
         </div>
         <% if (isDeliveryOrder) { %>
           <div class="delivery-address-block" data-delivery-address>
-            <p class="muted small"><strong>Delivery address:</strong> <%= order.deliveryAddress?.landmark || "Not provided" %></p>
+            <div class="delivery-landmark">
+              <span class="delivery-landmark__icon" aria-hidden="true">📍</span>
+              <span class="delivery-landmark__body">
+                <span class="delivery-landmark__label">DELIVERY LANDMARK</span>
+                <span class="delivery-landmark__value"><%= order.deliveryAddress?.landmark || "Not provided" %></span>
+              </span>
+            </div>
             <% if (order.deliveryAddress?.lat != null && order.deliveryAddress?.lng != null) { %>
-              <a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= order.deliveryAddress.lat %>,<%= order.deliveryAddress.lng %>" target="_blank" rel="noopener">View Location</a>
+              <a class="btn btn--small btn--outline delivery-view-location" href="https://maps.google.com/?q=<%= order.deliveryAddress.lat %>,<%= order.deliveryAddress.lng %>" target="_blank" rel="noopener"><span class="delivery-view-location__icon" aria-hidden="true">📍</span><span class="delivery-view-location__label">View Location</span><span class="delivery-view-location__chevron" aria-hidden="true">›</span></a>
             <% } %>
           </div>
         <% } %>
@@ -133,6 +139,9 @@
     // authorized completed/cancelled history (rendered server-side). No request
     // per keystroke; OTP and item names are matched as strings.
     (function () {
+      document.addEventListener("click", function (e) {
+        if (e.target.closest(".delivery-view-location")) e.stopPropagation();
+      });
       var input = document.getElementById("vendor-order-search-input");
       var empty = document.getElementById("vendor-order-search-empty");
       var clear = document.getElementById("vendor-order-search-clear");
