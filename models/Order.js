@@ -68,6 +68,21 @@ const inventoryDeductionSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const deliveryAddressSchema = new mongoose.Schema(
+  {
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
+    landmark: { type: String, default: "" },
+    addressLabel: { type: String, default: "" },
+    source: {
+      type: String,
+      enum: ["pin", "geolocation", "text"],
+      default: "text",
+    },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     customer: {
@@ -83,6 +98,16 @@ const orderSchema = new mongoose.Schema(
       default: "dinein",
     },
     parcelCharge: { type: Number, default: 0, min: 0 },
+    // Fulfillment: pickup at the counter (default, all historical orders) or
+    // off-campus delivery. Additive fields: historical documents read as
+    // pickup with a zero delivery fee and no address.
+    fulfillmentType: {
+      type: String,
+      enum: ["pickup", "delivery"],
+      default: "pickup",
+    },
+    deliveryFeePaise: { type: Number, default: 0, min: 0 },
+    deliveryAddress: { type: deliveryAddressSchema },
     // Snapshot of the vendor discount applied at order time (food subtotal only).
     discountPercent: { type: Number, default: 0, min: 0, max: 100 },
     discountAmountPaise: { type: Number, default: 0, min: 0 },

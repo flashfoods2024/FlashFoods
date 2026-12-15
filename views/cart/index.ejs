@@ -16,6 +16,9 @@
 .qty-status[data-state="saving"] { color:#9a3412; }
 .qty-status[data-state="error"] { color:#b91c1c; }
 .btn:disabled { opacity:0.5; cursor:not-allowed; }
+.fulfillment-option { cursor:pointer; padding:6px 16px; }
+.delivery-address-section { border:1px solid #fed7aa;border-radius:12px;padding:12px;margin:0 0 14px;background:#fff7ed; }
+#delivery-map { z-index:1; }
 
 @media (max-width: 768px) {
   #cart-table { min-width: 0; width: 100%; }
@@ -147,6 +150,9 @@
     <p class="cart-total" id="parcel-charge-row" style="display:none;">
       <strong>Parcel Charge:</strong> ₹<span id="parcel-charge-amount"><%= Number(parcelCharge).toFixed(2) %></span>
     </p>
+    <p class="cart-total" id="delivery-fee-row" style="display:none;">
+      <strong>Delivery Fee:</strong> ₹<span id="delivery-fee-amount"><%= ((Number(typeof deliveryFeePaise !== 'undefined' ? deliveryFeePaise : 0) || 0) / 100).toFixed(2) %></span>
+    </p>
     <p class="cart-total portal-ink" id="total-row">
       <strong>Total:</strong> ₹<span id="cart-total"><%= subtotal.toFixed(2) %></span>
     </p>
@@ -178,7 +184,46 @@
       </p>
     </div>
 
-    <div class="pickup-time-section">
+    <div class="fulfillment-section" style="margin-bottom:14px;">
+      <label><strong>Fulfillment</strong></label>
+      <div style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;">
+        <label class="btn btn--filled fulfillment-option" data-value="pickup">
+          <input type="radio" name="fulfillmentType" value="pickup" checked style="display:none;" /> Pickup
+        </label>
+        <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+        <label class="btn btn--outline fulfillment-option" data-value="delivery">
+          <input type="radio" name="fulfillmentType" value="delivery" style="display:none;" /> Delivery
+        </label>
+        <% } %>
+      </div>
+      <p class="muted small" style="margin-top:4px;">
+        <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+          Choose Delivery to get your order delivered for a ₹<%= ((Number(deliveryFeePaise) || 0) / 100).toFixed(2) %> delivery fee.
+        <% } else { %>
+          Pickup at the canteen counter.
+        <% } %>
+      </p>
+    </div>
+
+    <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+    <div id="delivery-address-section" class="delivery-address-section" style="display:none;">
+      <h2 class="h2 portal-ink" style="margin-top:0;">Delivery address</h2>
+      <p class="muted small" style="margin-top:0;">Drop a pin or use your location. If GPS is denied, type your address and continue.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="btn btn--small" id="use-location-btn">📍 Use my location</button>
+        <button type="button" class="btn btn--ghost" id="delivery-manual-btn">Enter address manually</button>
+      </div>
+      <p id="delivery-location-status" class="muted small" role="status" aria-live="polite"></p>
+      <div id="delivery-map" style="display:none;height:220px;width:100%;margin-top:8px;border-radius:10px;"></div>
+      <input type="hidden" id="delivery-lat" value="" />
+      <input type="hidden" id="delivery-lng" value="" />
+      <input type="hidden" id="delivery-source" value="text" />
+      <label for="delivery-landmark" style="display:block;margin-top:8px;"><strong>House / Flat / Landmark (required)</strong></label>
+      <input type="text" id="delivery-landmark" class="input" maxlength="300" placeholder="e.g. Hostel B, Room 12, near main gate" autocomplete="off" />
+    </div>
+    <% } %>
+
+    <div class="pickup-time-section" id="pickup-time-section">
       <% var slotsEnabled = !!(slotAvailability && slotAvailability.enabled); %>
       <label for="pickupTime">
         <strong><%= slotsEnabled ? "Pickup Slot" : "Pickup Time" %></strong>
@@ -259,6 +304,8 @@
   parcelChargeEnabled: shop?.parcelChargeEnabled === true,
   slotsFromServer: Boolean(slotAvailability && slotAvailability.enabled),
   minPrepMinutes: typeof effectivePrepMinutes === "number" && effectivePrepMinutes > 0 ? effectivePrepMinutes : 0,
+  deliveryEnabled: typeof deliveryEnabled !== "undefined" ? deliveryEnabled === true : false,
+  deliveryFeePaise: typeof deliveryFeePaise !== "undefined" ? Number(deliveryFeePaise) || 0 : 0,
 }).replace(/</g, "\\u003c") %></script>
 
 <script>
@@ -275,8 +322,12 @@
   var cartDiscountPercent = cartInitialState.discountPercent;
   var cartDiscountPaise = cartInitialState.discountPaise;
   var parcelChargePaise = cartInitialState.parcelChargePaise;
+  var deliveryEnabled = cartInitialState.deliveryEnabled === true;
+  var deliveryFeePaise = Number(cartInitialState.deliveryFeePaise) || 0;
   var parcelRow = document.getElementById("parcel-charge-row");
   var parcelAmountEl = document.getElementById("parcel-charge-amount");
+  var deliveryRow = document.getElementById("delivery-fee-row");
+  var deliveryAmountEl = document.getElementById("delivery-fee-amount");
   var subtotalEl = document.getElementById("cart-subtotal");
   var totalEl = document.getElementById("cart-total");
 
@@ -284,18 +335,28 @@
     return (Number(paise) / 100).toFixed(2);
   }
 
+  function getFulfillmentType() {
+    var checked = document.querySelector('input[name="fulfillmentType"]:checked');
+    return checked && checked.value === "delivery" && deliveryEnabled ? "delivery" : "pickup";
+  }
+
   function updateParcelDisplay() {
     var isParcel = getOrderType() === "parcel" && parcelChargeEnabled;
+    var isDelivery = getFulfillmentType() === "delivery";
     if (parcelRow) {
       parcelRow.style.display = isParcel ? "" : "none";
+    }
+    if (deliveryRow) {
+      deliveryRow.style.display = isDelivery ? "" : "none";
     }
     if (subtotalEl) subtotalEl.textContent = rupees(cartSubtotalPaise);
     var discountEl = document.getElementById("discount-amount");
     if (discountEl) discountEl.textContent = rupees(cartDiscountPaise);
     if (parcelAmountEl) parcelAmountEl.textContent = rupees(parcelChargePaise);
+    if (deliveryAmountEl) deliveryAmountEl.textContent = rupees(deliveryFeePaise);
     if (totalEl) {
       totalEl.textContent = rupees(
-        cartSubtotalPaise - cartDiscountPaise + (isParcel ? parcelChargePaise : 0),
+        cartSubtotalPaise - cartDiscountPaise + (isParcel ? parcelChargePaise : 0) + (isDelivery ? deliveryFeePaise : 0),
       );
     }
   }
@@ -323,7 +384,169 @@
     });
   });
 
-  updateParcelDisplay();
+  // ── FULFILLMENT + DELIVERY ADDRESS MODULE ──
+  // Leaflet is loaded lazily from the CDN only when the shop offers delivery
+  // and the customer selects Delivery. A text-only address is always valid.
+  var deliverySection = document.getElementById("delivery-address-section");
+  var pickupSection = document.getElementById("pickup-time-section");
+  var deliveryStatusEl = document.getElementById("delivery-location-status");
+  var deliveryLatEl = document.getElementById("delivery-lat");
+  var deliveryLngEl = document.getElementById("delivery-lng");
+  var deliverySourceEl = document.getElementById("delivery-source");
+  var deliveryLandmarkEl = document.getElementById("delivery-landmark");
+  var deliveryMapEl = document.getElementById("delivery-map");
+  var leafletPromise = null;
+  var deliveryMap = null;
+  var deliveryMarker = null;
+
+  function setDeliveryStatus(text) {
+    if (deliveryStatusEl) deliveryStatusEl.textContent = text || "";
+  }
+
+  function setDeliveryCoords(lat, lng, source) {
+    if (deliveryLatEl) deliveryLatEl.value = String(lat);
+    if (deliveryLngEl) deliveryLngEl.value = String(lng);
+    if (deliverySourceEl) deliverySourceEl.value = source || "pin";
+  }
+
+  function clearDeliveryCoords() {
+    if (deliveryLatEl) deliveryLatEl.value = "";
+    if (deliveryLngEl) deliveryLngEl.value = "";
+    if (deliverySourceEl) deliverySourceEl.value = "text";
+  }
+
+  function loadLeaflet(done) {
+    if (window.L) { done(); return; }
+    if (!leafletPromise) {
+      leafletPromise = new Promise(function (resolve, reject) {
+        var css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        document.head.appendChild(css);
+        var script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+        script.async = true;
+        script.onload = function () { resolve(); };
+        script.onerror = function () { leafletPromise = null; reject(new Error("leaflet_failed")); };
+        document.head.appendChild(script);
+      });
+    }
+    leafletPromise.then(done).catch(function () {
+      setDeliveryStatus("The map could not load. You can still order with a text-only address.");
+    });
+  }
+
+  function showDeliveryMap(lat, lng) {
+    if (!deliveryEnabled || !deliveryMapEl) return;
+    deliveryMapEl.style.display = "";
+    loadLeaflet(function () {
+      if (!window.L) return;
+      if (!deliveryMap) {
+        deliveryMap = window.L.map(deliveryMapEl).setView([lat, lng], 16);
+        window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap",
+        }).addTo(deliveryMap);
+      } else {
+        deliveryMap.setView([lat, lng], 16);
+      }
+      if (deliveryMarker) {
+        deliveryMarker.setLatLng([lat, lng]);
+      } else {
+        deliveryMarker = window.L.marker([lat, lng], { draggable: true }).addTo(deliveryMap);
+        deliveryMarker.on("dragend", function () {
+          var pos = deliveryMarker.getLatLng();
+          setDeliveryCoords(pos.lat, pos.lng, "pin");
+          setDeliveryStatus("Pin moved. Add a landmark so the delivery partner can find you.");
+        });
+      }
+      setTimeout(function () { if (deliveryMap) deliveryMap.invalidateSize(); }, 50);
+    });
+  }
+
+  function applyFulfillment() {
+    var isDelivery = getFulfillmentType() === "delivery";
+    if (deliverySection) deliverySection.style.display = isDelivery ? "" : "none";
+    if (pickupSection) pickupSection.style.display = isDelivery ? "none" : "";
+    updateParcelDisplay();
+  }
+
+  function collectDeliveryAddress() {
+    var rawLat = deliveryLatEl && deliveryLatEl.value !== "" ? Number(deliveryLatEl.value) : null;
+    var rawLng = deliveryLngEl && deliveryLngEl.value !== "" ? Number(deliveryLngEl.value) : null;
+    var hasCoords =
+      rawLat != null && rawLng != null && Number.isFinite(rawLat) && Number.isFinite(rawLng);
+    return {
+      lat: hasCoords ? rawLat : null,
+      lng: hasCoords ? rawLng : null,
+      landmark: deliveryLandmarkEl ? String(deliveryLandmarkEl.value || "").trim() : "",
+      source: hasCoords
+        ? (deliverySourceEl && deliverySourceEl.value === "geolocation" ? "geolocation" : "pin")
+        : "text",
+    };
+  }
+
+  function validateFulfillment() {
+    if (getFulfillmentType() !== "delivery") return null;
+    var address = collectDeliveryAddress();
+    if (!address.landmark) {
+      if (deliveryLandmarkEl) deliveryLandmarkEl.focus();
+      return "Please enter your house, flat or landmark for delivery.";
+    }
+    return null;
+  }
+
+  var useLocationBtn = document.getElementById("use-location-btn");
+  if (useLocationBtn) {
+    useLocationBtn.addEventListener("click", function () {
+      if (!navigator.geolocation) {
+        setDeliveryStatus("Location is not available in this browser. Type your house / flat / landmark instead.");
+        return;
+      }
+      setDeliveryStatus("Getting your location…");
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          var lat = Number(pos.coords.latitude.toFixed(6));
+          var lng = Number(pos.coords.longitude.toFixed(6));
+          setDeliveryCoords(lat, lng, "geolocation");
+          showDeliveryMap(lat, lng);
+          setDeliveryStatus("Location pinned. Drag the pin to adjust it if needed.");
+        },
+        function () {
+          clearDeliveryCoords();
+          if (deliveryMapEl) deliveryMapEl.style.display = "none";
+          setDeliveryStatus("Location access was denied. Type your house / flat / landmark below to order without a map pin.");
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      );
+    });
+  }
+
+  var deliveryManualBtn = document.getElementById("delivery-manual-btn");
+  if (deliveryManualBtn) {
+    deliveryManualBtn.addEventListener("click", function () {
+      clearDeliveryCoords();
+      if (deliveryMapEl) deliveryMapEl.style.display = "none";
+      setDeliveryStatus("Enter your address manually. A map pin is optional.");
+      if (deliveryLandmarkEl) deliveryLandmarkEl.focus();
+    });
+  }
+
+  var fulfillmentOptions = document.querySelectorAll(".fulfillment-option");
+  fulfillmentOptions.forEach(function (label) {
+    label.addEventListener("click", function () {
+      if (label.getAttribute("data-value") === "delivery" && !deliveryEnabled) return;
+      fulfillmentOptions.forEach(function (l) {
+        l.className = l.className.replace(/btn--filled|btn--outline/g, "").trim() + " btn btn--outline";
+      });
+      label.className = label.className.replace(/btn--filled|btn--outline/g, "").trim() + " btn btn--filled";
+      var radio = label.querySelector("input");
+      if (radio) radio.checked = true;
+      applyFulfillment();
+    });
+  });
+
+  applyFulfillment();
 
   // ── PICKUP TIME OPTIONS ──
   var pickupSelect = document.getElementById("pickupTime");
@@ -996,15 +1219,22 @@
   if (rzpButton) {
     rzpButton.addEventListener("click", async function() {
       if (!allVariantsSelected) { alert("Please select a variant for all items before paying."); return; }
+      var fulfillmentType = getFulfillmentType();
       var pickupTime = pickupSelect ? pickupSelect.value : '';
-      if (!pickupTime) { alert("Please select a pickup time."); return; }
+      var deliveryAddress = null;
+      if (fulfillmentType === "delivery") {
+        var fulfillmentError = validateFulfillment();
+        if (fulfillmentError) { alert(fulfillmentError); return; }
+        deliveryAddress = collectDeliveryAddress();
+        pickupTime = "";
+      } else if (!pickupTime) { alert("Please select a pickup time."); return; }
       setRzpStatus("", "info");
       setPayButton("Processing...", true);
       try {
         var response = await fetch("/create-razorpay-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: Number("<%= subtotal %>"), pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
+          body: JSON.stringify({ amount: Number("<%= subtotal %>"), pickupTime: pickupTime, orderType: getOrderType(), fulfillmentType: fulfillmentType, deliveryAddress: deliveryAddress, checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
         if (!response.ok) {
@@ -1048,15 +1278,22 @@
   if (easebuzzButton) {
     easebuzzButton.addEventListener("click", async function() {
       if (!allVariantsSelected) { alert("Please select a variant for all items before paying."); return; }
+      var fulfillmentType = getFulfillmentType();
       var pickupTime = pickupSelect ? pickupSelect.value : '';
-      if (!pickupTime) { alert("Please select a pickup time."); return; }
+      var deliveryAddress = null;
+      if (fulfillmentType === "delivery") {
+        var fulfillmentError = validateFulfillment();
+        if (fulfillmentError) { alert(fulfillmentError); return; }
+        deliveryAddress = collectDeliveryAddress();
+        pickupTime = "";
+      } else if (!pickupTime) { alert("Please select a pickup time."); return; }
       easebuzzButton.disabled = true;
       easebuzzButton.textContent = "Processing...";
       try {
         var response = await fetch("/easebuzz/initiate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
+          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), fulfillmentType: fulfillmentType, deliveryAddress: deliveryAddress, checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
         if (data && data.code === "CHECKOUT_IN_PROGRESS" && data.orderId) {
@@ -1086,15 +1323,22 @@
   if (phonepeButton) {
     phonepeButton.addEventListener("click", async function() {
       if (!allVariantsSelected) { alert("Please select a variant for all items before paying."); return; }
+      var fulfillmentType = getFulfillmentType();
       var pickupTime = pickupSelect ? pickupSelect.value : '';
-      if (!pickupTime) { alert("Please select a pickup time."); return; }
+      var deliveryAddress = null;
+      if (fulfillmentType === "delivery") {
+        var fulfillmentError = validateFulfillment();
+        if (fulfillmentError) { alert(fulfillmentError); return; }
+        deliveryAddress = collectDeliveryAddress();
+        pickupTime = "";
+      } else if (!pickupTime) { alert("Please select a pickup time."); return; }
       phonepeButton.disabled = true;
       phonepeButton.textContent = "Processing...";
       try {
         var response = await fetch("/phonepe/initiate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), checkoutAttemptId: getCheckoutAttemptId() }),
+          body: JSON.stringify({ pickupTime: pickupTime, orderType: getOrderType(), fulfillmentType: fulfillmentType, deliveryAddress: deliveryAddress, checkoutAttemptId: getCheckoutAttemptId() }),
         });
         var data = await response.json();
         if (data && data.code === "CHECKOUT_IN_PROGRESS" && data.orderId) {

@@ -28,7 +28,10 @@
   <p class="muted portal-soft"><%= order.shop?.name || "Canteen" %> &middot; <%= new Date(order.createdAt).toLocaleString("en-IN", {
   timeZone: "Asia/Kolkata"
 }) %></p>
-  <p class="pickup-meta"><strong><%= (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong>Pickup time:</strong> <%= formatPickupTime(order.pickupTime) %></p>
+  <p class="pickup-meta"><strong><%= order.fulfillmentType === "delivery" ? "Delivery" : (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong><%= order.fulfillmentType === "delivery" ? "Delivery time:" : "Pickup time:" %></strong> <%= formatPickupTime(order.pickupTime) %></p>
+  <% if (order.fulfillmentType === "delivery" && order.deliveryAddress && order.deliveryAddress.landmark) { %>
+    <p class="muted"><strong>Delivery address:</strong> <%= order.deliveryAddress.landmark %></p>
+  <% } %>
 
   <%- include("../partials/vendor-contact", { vendorContact: order.vendorContact }) %>
 
@@ -126,6 +129,9 @@
   </ul>
   <% if (order.parcelCharge) { %>
     <p class="cart-total portal-ink"><strong>Parcel Charge:</strong> &#8377;<%= Number(order.parcelCharge).toFixed(2) %></p>
+  <% } %>
+  <% if (order.deliveryFeePaise > 0) { %>
+    <p class="cart-total portal-ink"><strong>Delivery Fee:</strong> &#8377;<%= (Number(order.deliveryFeePaise) / 100).toFixed(2) %></p>
   <% } %>
   <p class="cart-total portal-ink"><strong>Total:</strong> &#8377;<%= (order.updatedTotal || order.total).toFixed(2) %></p>
   <% if (typeof customInvoice !== "undefined" && customInvoice) { %>

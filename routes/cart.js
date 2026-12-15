@@ -187,6 +187,8 @@ cartRouter.get(
       razorpayKeyId,
       slotAvailability,
       effectivePrepMinutes,
+      deliveryEnabled: shop?.deliveryEnabled === true,
+      deliveryFeePaise: Math.max(0, Math.round(Number(shop?.deliveryFeePaise) || 0)),
     });
   },
 );

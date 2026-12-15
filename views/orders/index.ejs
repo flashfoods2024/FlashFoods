@@ -37,7 +37,9 @@
           </div>
           <div class="student-order-card__status">
             <span class="tag tag--<%= tagClass %> portal-pill<%= tagClass === "ok" ? " portal-pill--ok" : "" %>"><%= label %></span>
-            <% if ((o.orderType || "dinein") === "parcel") { %>
+            <% if (o.fulfillmentType === "delivery") { %>
+              <span class="tag tag--warn">Delivery</span>
+            <% } else if ((o.orderType || "dinein") === "parcel") { %>
               <span class="tag tag--warn">Parcel</span>
             <% } else { %>
               <span class="order-type-badge order-type-badge--dinein">Dine In</span>
@@ -64,6 +66,9 @@
         </ul>
         <% if (o.parcelCharge) { %>
           <p class="student-order-card__line"><strong>Parcel Charge:</strong> &#8377;<%= Number(o.parcelCharge).toFixed(2) %></p>
+        <% } %>
+        <% if (o.deliveryFeePaise > 0) { %>
+          <p class="student-order-card__line"><strong>Delivery Fee:</strong> &#8377;<%= (Number(o.deliveryFeePaise) / 100).toFixed(2) %></p>
         <% } %>
         <% if (isAdjusted) { %>
           <p class="student-order-card__line muted small"><strong>Refund:</strong> &#8377;<%= (o.refundAmount || 0).toFixed(2) %></p>
