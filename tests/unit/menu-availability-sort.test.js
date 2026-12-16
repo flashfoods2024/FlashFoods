@@ -187,7 +187,7 @@ test("3-tier availability order: available -> unavailable today -> permanently u
   assert.equal(getMenuItemAvailabilityTier(items[7]), 2);
 });
 
-test("monthlySales sorts only tier 0 by quantity desc, ties and zero-sales keep base order, tiers 1-2 stay pinned", () => {
+test("monthlySales sorts tiers 0 and 1 by quantity desc, ties/zero keep base order, tier 2 stays pinned/unchanged", () => {
   const items = [
     tierItem("Permanent Manual", { manualAvailable: false }),
     tierItem("Closed High", { categoryClosed: true }),
@@ -203,8 +203,8 @@ test("monthlySales sorts only tier 0 by quantity desc, ties and zero-sales keep 
     ["Top Seller", 10],
     ["Tie A", 4],
     ["Tie B", 4],
-    ["Closed High", 999],
-    ["Closed Low", 500],
+    ["Closed High", 500],
+    ["Closed Low", 999],
     ["Permanent Manual", 999],
     ["Permanent Stock", 999],
     ["Zero B", 0],
@@ -216,8 +216,8 @@ test("monthlySales sorts only tier 0 by quantity desc, ties and zero-sales keep 
     "Tie B",
     "Zero B",
     "Zero A",
-    "Closed High",
     "Closed Low",
+    "Closed High",
     "Permanent Manual",
     "Permanent Stock",
   ]);
@@ -241,6 +241,42 @@ test("monthlySales sorts only tier 0 by quantity desc, ties and zero-sales keep 
     "Tie B",
     "Zero A",
     "Permanent Stock",
+  ]);
+});
+
+test("monthlySales tier 1 tiebreak keeps input order and tier 2 is unchanged", () => {
+  const items = [
+    tierItem("Tier2 First", { manualAvailable: false }),
+    tierItem("Closed Low", { categoryClosed: true }),
+    tierItem("Closed Tie A", { categoryClosed: true }),
+    tierItem("Closed High", { categoryClosed: true }),
+    tierItem("Closed Tie B", { categoryClosed: true }),
+    tierItem("Tier2 Second", { stock: 0 }),
+  ];
+  const monthlySales = new Map([
+    ["Closed Low", 1],
+    ["Closed Tie A", 5],
+    ["Closed High", 50],
+    ["Closed Tie B", 5],
+    ["Tier2 First", 999],
+    ["Tier2 Second", 999],
+  ]);
+  assert.deepEqual(names(sortMenuItemsByAvailability(items, { monthlySales })), [
+    "Closed High",
+    "Closed Tie A",
+    "Closed Tie B",
+    "Closed Low",
+    "Tier2 First",
+    "Tier2 Second",
+  ]);
+  // No monthlySales -> byte-identical existing availability order.
+  assert.deepEqual(names(sortMenuItemsByAvailability(items)), [
+    "Closed Low",
+    "Closed Tie A",
+    "Closed High",
+    "Closed Tie B",
+    "Tier2 First",
+    "Tier2 Second",
   ]);
 });
 

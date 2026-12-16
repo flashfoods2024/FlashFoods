@@ -8,8 +8,10 @@ export const MENU_SORTS = ["price_asc", "price_desc", "bestsellers"];
  *
  * Tier 0 = orderable now, tier 1 = category-closed ("unavailable today"),
  * tier 2 = permanently unavailable (manual off / out of stock). Relative
- * order inside each tier is preserved (name / menuOrder). The input array
- * is never mutated.
+ * order inside each tier is preserved (name / menuOrder). When
+ * `options.monthlySales` is provided, tiers 0 and 1 are stably sorted by
+ * monthly quantity desc (input order tiebreak); tier 2 keeps its order.
+ * The input array is never mutated.
  */
 export function sortMenuItemsByAvailability(items = [], options = {}) {
   if (!Array.isArray(items)) return [];
@@ -25,10 +27,13 @@ export function sortMenuItemsByAvailability(items = [], options = {}) {
         typeof monthlySales.get === "function" ? monthlySales.get(key) : monthlySales[key];
       return Number(value) || 0;
     };
-    tiers[0] = tiers[0]
-      .map((item, index) => ({ item, index }))
-      .sort((a, b) => quantityFor(b.item) - quantityFor(a.item) || a.index - b.index)
-      .map((entry) => entry.item);
+    const sortByMonthly = (list) =>
+      list
+        .map((item, index) => ({ item, index }))
+        .sort((a, b) => quantityFor(b.item) - quantityFor(a.item) || a.index - b.index)
+        .map((entry) => entry.item);
+    tiers[0] = sortByMonthly(tiers[0]);
+    tiers[1] = sortByMonthly(tiers[1]);
   }
   return [...tiers[0], ...tiers[1], ...tiers[2]];
 }

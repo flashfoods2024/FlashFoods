@@ -158,13 +158,6 @@
       return isNaN(index) ? 0 : index;
     }
 
-    function menuOrder(row) {
-      var order = parseInt(row.getAttribute('data-menu-order'), 10);
-      if (!isNaN(order)) return order;
-      var index = parseInt(row.getAttribute('data-index'), 10);
-      return isNaN(index) ? 0 : index;
-    }
-
     function monthlyRank(row) {
       var rank = parseInt(row.getAttribute('data-monthly-rank'), 10);
       return isNaN(rank) ? menuOrder(row) : rank;
@@ -186,7 +179,7 @@
       return monthlyRank(a) - monthlyRank(b) || menuOrder(a) - menuOrder(b);
     });
     tiers[1].sort(function(a, b) {
-      return menuOrder(a) - menuOrder(b);
+      return monthlyRank(a) - monthlyRank(b) || menuOrder(a) - menuOrder(b);
     });
     tiers[2].sort(function(a, b) {
       return menuOrder(a) - menuOrder(b);

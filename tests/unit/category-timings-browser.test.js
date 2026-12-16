@@ -683,12 +683,13 @@ test("browser: monthly best-seller order survives search, chips, category filter
       variants: [{ label: "Regular", price: 30 }],
       ...data,
     });
-  const [alpha, beta, gamma, zeta, delta, epsilon] = await Promise.all([
+  const [alpha, beta, gamma, zeta, delta, omega, epsilon] = await Promise.all([
     make({ name: "Alpha Available", category: "OpenGroup", foodType: "veg" }),
     make({ name: "Beta Available", category: "OpenGroup", foodType: "non-veg" }),
     make({ name: "Gamma Available", category: "OpenGroup", foodType: "veg" }),
     make({ name: "Zeta Zero", category: "OpenGroup", foodType: "non-veg" }),
     make({ name: "Delta Today", category: "ClosedGroup", foodType: "veg" }),
+    make({ name: "Omega Today", category: "ClosedGroup", foodType: "veg" }),
     make({ name: "Epsilon Off", category: "OpenGroup", foodType: "veg", manualAvailable: false, available: false }),
   ]);
   const now = new Date();
@@ -705,6 +706,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
     order({ createdAt: thisMonth, items: [["Alpha Available", 5]] }),
     order({ createdAt: thisMonth, items: [["Beta Available", 2]] }),
     order({ createdAt: thisMonth, items: [["Delta Today", 9]] }),
+    order({ createdAt: thisMonth, items: [["Omega Today", 12]] }),
     order({ createdAt: thisMonth, items: [["Epsilon Off", 9]] }),
     order({ createdAt: lastMonth, items: [["Gamma Available", 9]] }),
   ]);
@@ -714,6 +716,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
     "beta available",
     "gamma available",
     "zeta zero",
+    "omega today",
     "delta today",
     "epsilon off",
   ];
@@ -752,11 +755,15 @@ test("browser: monthly best-seller order survives search, chips, category filter
     assert.deepEqual(await allNames(), expectedAll);
     assert.equal(
       await page.locator(`tr[data-item-id="${alpha._id}"]`).getAttribute("data-monthly-rank"),
-      "2",
+      "3",
+    );
+    assert.equal(
+      await page.locator(`tr[data-item-id="${omega._id}"]`).getAttribute("data-monthly-rank"),
+      "0",
     );
     assert.equal(
       await page.locator(`tr[data-item-id="${delta._id}"]`).getAttribute("data-monthly-rank"),
-      "0",
+      "1",
     );
 
     await page.fill("[data-menu-search]", "a");
@@ -765,6 +772,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
       "beta available",
       "gamma available",
       "zeta zero",
+      "omega today",
       "delta today",
     ]);
     await page.click("[data-search-clear]");
@@ -773,6 +781,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
     assert.deepEqual(await visibleNames(), [
       "alpha available",
       "gamma available",
+      "omega today",
       "delta today",
       "epsilon off",
     ]);
@@ -797,6 +806,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
           { id: ids.gamma, available: true, outOfStock: false, quantity: 5 },
           { id: ids.zeta, available: true, outOfStock: false, quantity: 5 },
           { id: ids.delta, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.omega, available: true, outOfStock: false, quantity: 5 },
           { id: ids.epsilon, available: false, outOfStock: false, quantity: 5 },
         ]);
       },
@@ -807,6 +817,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
           gamma: String(gamma._id),
           zeta: String(zeta._id),
           delta: String(delta._id),
+          omega: String(omega._id),
           epsilon: String(epsilon._id),
         },
       },
@@ -827,11 +838,12 @@ test("browser: monthly best-seller order survives search, chips, category filter
       "beta available",
       "gamma available",
       "zeta zero",
+      "omega today",
       "delta today",
     ]);
     assert.equal(
       await page.locator(`tr[data-item-id="${epsilon._id}"]`).getAttribute("data-monthly-rank"),
-      "1",
+      "2",
     );
     await page.evaluate(
       (id) => {
