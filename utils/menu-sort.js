@@ -11,11 +11,24 @@ export const MENU_SORTS = ["price_asc", "price_desc", "bestsellers"];
  * order inside each tier is preserved (name / menuOrder). The input array
  * is never mutated.
  */
-export function sortMenuItemsByAvailability(items = []) {
+export function sortMenuItemsByAvailability(items = [], options = {}) {
   if (!Array.isArray(items)) return [];
   const tiers = [[], [], []];
   for (const item of items) {
     tiers[getMenuItemAvailabilityTier(item)].push(item);
+  }
+  const monthlySales = options?.monthlySales;
+  if (monthlySales) {
+    const quantityFor = (item) => {
+      const key = String(item?.name || "");
+      const value =
+        typeof monthlySales.get === "function" ? monthlySales.get(key) : monthlySales[key];
+      return Number(value) || 0;
+    };
+    tiers[0] = tiers[0]
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => quantityFor(b.item) - quantityFor(a.item) || a.index - b.index)
+      .map((entry) => entry.item);
   }
   return [...tiers[0], ...tiers[1], ...tiers[2]];
 }

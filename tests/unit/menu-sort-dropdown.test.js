@@ -14,6 +14,7 @@ import { MenuItem } from "../../models/MenuItem.js";
 import { User } from "../../models/User.js";
 import { Order } from "../../models/Order.js";
 import { shopsRouter } from "../../routes/shops.js";
+import { startOfIstMonth } from "../../utils/admin.js";
 import {
   MENU_SORTS,
   filterMenuItemsByBestSellerRank,
@@ -288,6 +289,102 @@ test("price_desc renders available high-first with unavailable pinned bottom", a
     "epsilon",
     "delta",
   ]);
+});
+
+test("default and invalid sorts use current IST-month sales with tiebreak and zero-sales fallback", async () => {
+  const now = new Date();
+  const monthStart = startOfIstMonth(now);
+  const thisMonth = new Date((monthStart.getTime() + now.getTime()) / 2);
+  const lastMonth = new Date(monthStart.getTime() - 60 * 1000);
+  const future = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const order = ({ createdAt, items, status = "completed", shopId: orderShop = shop._id }) => ({
+    shop: orderShop,
+    status,
+    createdAt,
+    items: items.map(([name, quantity, itemStatus = "active"]) => ({
+      name,
+      price: 10,
+      quantity,
+      status: itemStatus,
+    })),
+  });
+  await Order.collection.insertMany([
+    order({ createdAt: thisMonth, items: [["Zeta", 5]] }),
+    order({ createdAt: thisMonth, items: [["Alpha", 3]] }),
+    order({ createdAt: thisMonth, items: [["Alpha", 2]] }),
+    order({ createdAt: thisMonth, items: [["Beta", 2]] }),
+    order({ createdAt: thisMonth, items: [["Epsilon", 9, "removed"]] }),
+    order({ createdAt: lastMonth, items: [["Gamma", 9]] }),
+    order({ createdAt: thisMonth, items: [["Eta", 9]], status: "paid" }),
+    order({ createdAt: future, items: [["Beta", 9]] }),
+  ]);
+
+  const defaultRes = await fetch(`${baseUrl}/shops/${shop.slug}`);
+  assert.equal(defaultRes.status, 200);
+  const expectedDefault = ["alpha", "zeta", "beta", "epsilon", "eta", "gamma", "delta"];
+  assert.deepEqual(rowNames(await defaultRes.text()), expectedDefault);
+
+  const invalidRes = await fetch(`${baseUrl}/shops/${shop.slug}?sort=not-a-sort`);
+  assert.equal(invalidRes.status, 200);
+  assert.deepEqual(rowNames(await invalidRes.text()), expectedDefault);
+});
+
+test("price sorts and ?sort=bestsellers are unchanged when monthly sales exist", async () => {
+  const now = new Date();
+  const monthStart = startOfIstMonth(now);
+  const thisMonth = new Date((monthStart.getTime() + now.getTime()) / 2);
+  const lastMonth = new Date(monthStart.getTime() - 60 * 1000);
+  const future = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const order = ({ createdAt, items, status = "completed" }) => ({
+    shop: shop._id,
+    status,
+    createdAt,
+    items: items.map(([name, quantity, itemStatus = "active"]) => ({
+      name,
+      price: 10,
+      quantity,
+      status: itemStatus,
+    })),
+  });
+  await Order.collection.insertMany([
+    order({ createdAt: thisMonth, items: [["Zeta", 5]] }),
+    order({ createdAt: thisMonth, items: [["Alpha", 3]] }),
+    order({ createdAt: thisMonth, items: [["Alpha", 2]] }),
+    order({ createdAt: thisMonth, items: [["Beta", 2]] }),
+    order({ createdAt: lastMonth, items: [["Gamma", 9]] }),
+    order({ createdAt: thisMonth, items: [["Eta", 9]], status: "paid" }),
+    order({ createdAt: future, items: [["Beta", 9]] }),
+  ]);
+
+  const asc = await fetch(`${baseUrl}/shops/${shop.slug}?sort=price_asc`);
+  assert.equal(asc.status, 200);
+  assert.deepEqual(rowNames(await asc.text()), [
+    "epsilon",
+    "beta",
+    "gamma",
+    "alpha",
+    "eta",
+    "zeta",
+    "delta",
+  ]);
+
+  const desc = await fetch(`${baseUrl}/shops/${shop.slug}?sort=price_desc`);
+  assert.equal(desc.status, 200);
+  assert.deepEqual(rowNames(await desc.text()), [
+    "zeta",
+    "eta",
+    "alpha",
+    "gamma",
+    "beta",
+    "epsilon",
+    "delta",
+  ]);
+
+  const best = await fetch(`${baseUrl}/shops/${shop.slug}?sort=bestsellers`);
+  assert.equal(best.status, 200);
+  // All-time completed totals: Gamma 9 (last month counts here), Alpha 5,
+  // Zeta 5, Beta 2; non-completed and future orders excluded.
+  assert.deepEqual(rowNames(await best.text()), ["gamma", "alpha", "zeta", "beta"]);
 });
 
 test("unknown sort falls back to the default availability order", async () => {

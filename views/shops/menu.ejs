@@ -183,6 +183,9 @@
       availabilityTier = state === "closed" ? 1 : 0;
     }
     row.setAttribute("data-availability-tier", String(availabilityTier));
+    if (!row.hasAttribute("data-monthly-rank")) {
+      row.setAttribute("data-monthly-rank", row.getAttribute("data-menu-order") || "0");
+    }
 
     renderBadge(row, update);
 

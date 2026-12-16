@@ -158,9 +158,17 @@
       return isNaN(index) ? 0 : index;
     }
 
-    rows.sort(function(a, b) {
-      return menuOrder(a) - menuOrder(b);
-    });
+    function menuOrder(row) {
+      var order = parseInt(row.getAttribute('data-menu-order'), 10);
+      if (!isNaN(order)) return order;
+      var index = parseInt(row.getAttribute('data-index'), 10);
+      return isNaN(index) ? 0 : index;
+    }
+
+    function monthlyRank(row) {
+      var rank = parseInt(row.getAttribute('data-monthly-rank'), 10);
+      return isNaN(rank) ? menuOrder(row) : rank;
+    }
 
     function rowTier(row) {
       var attr = parseInt(row.getAttribute("data-availability-tier"), 10);
@@ -173,6 +181,15 @@
     var tiers = [[], [], []];
     rows.forEach(function(row) {
       tiers[rowTier(row)].push(row);
+    });
+    tiers[0].sort(function(a, b) {
+      return monthlyRank(a) - monthlyRank(b) || menuOrder(a) - menuOrder(b);
+    });
+    tiers[1].sort(function(a, b) {
+      return menuOrder(a) - menuOrder(b);
+    });
+    tiers[2].sort(function(a, b) {
+      return menuOrder(a) - menuOrder(b);
     });
     tiers[0].concat(tiers[1], tiers[2]).forEach(function(row) {
       tbody.appendChild(row);

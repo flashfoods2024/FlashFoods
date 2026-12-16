@@ -22,6 +22,7 @@ import { ordersRouter } from "../../routes/orders.js";
 import { attachUser } from "../../middleware/auth.js";
 import { formatTimeLabel, istMinutesOfDay } from "../../utils/shop-hours.js";
 import { categoryTimingState } from "../../utils/category-timings.js";
+import { startOfIstMonth } from "../../utils/admin.js";
 import {
   formatLocalDateTime,
   formatPickupTime,
@@ -661,6 +662,186 @@ test("browser: 3-tier ordering holds under search, filter chips, category filter
       await page.locator(`tr[data-item-id="${gamma._id}"]`).innerText(),
       /Unavailable today/,
     );
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: monthly best-seller order survives search, chips, category filter and socket repaint", async () => {
+  await MenuItem.deleteOne({ _id: item._id });
+  const closed = closedWindowNow();
+  await Shop.updateOne(
+    { _id: shop._id },
+    { $set: { categoryTimings: [{ category: "ClosedGroup", startTime: closed.startTime, endTime: closed.endTime }] } },
+  );
+  const make = (data) =>
+    MenuItem.create({
+      shop: shop._id,
+      price: 30,
+      available: true,
+      manualAvailable: true,
+      variants: [{ label: "Regular", price: 30 }],
+      ...data,
+    });
+  const [alpha, beta, gamma, zeta, delta, epsilon] = await Promise.all([
+    make({ name: "Alpha Available", category: "OpenGroup", foodType: "veg" }),
+    make({ name: "Beta Available", category: "OpenGroup", foodType: "non-veg" }),
+    make({ name: "Gamma Available", category: "OpenGroup", foodType: "veg" }),
+    make({ name: "Zeta Zero", category: "OpenGroup", foodType: "non-veg" }),
+    make({ name: "Delta Today", category: "ClosedGroup", foodType: "veg" }),
+    make({ name: "Epsilon Off", category: "OpenGroup", foodType: "veg", manualAvailable: false, available: false }),
+  ]);
+  const now = new Date();
+  const monthStart = startOfIstMonth(now);
+  const thisMonth = new Date((monthStart.getTime() + now.getTime()) / 2);
+  const lastMonth = new Date(monthStart.getTime() - 60 * 1000);
+  const order = ({ createdAt, items }) => ({
+    shop: shop._id,
+    status: "completed",
+    createdAt,
+    items: items.map(([name, quantity]) => ({ name, price: 30, quantity, status: "active" })),
+  });
+  await Order.collection.insertMany([
+    order({ createdAt: thisMonth, items: [["Alpha Available", 5]] }),
+    order({ createdAt: thisMonth, items: [["Beta Available", 2]] }),
+    order({ createdAt: thisMonth, items: [["Delta Today", 9]] }),
+    order({ createdAt: thisMonth, items: [["Epsilon Off", 9]] }),
+    order({ createdAt: lastMonth, items: [["Gamma Available", 9]] }),
+  ]);
+
+  const expectedAll = [
+    "alpha available",
+    "beta available",
+    "gamma available",
+    "zeta zero",
+    "delta today",
+    "epsilon off",
+  ];
+  const visibleNames = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr"))
+        .filter((row) => !row.classList.contains("is-hidden"))
+        .map((row) => row.getAttribute("data-name")),
+    );
+  const allNames = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("#import-table tbody tr")).map((row) =>
+        row.getAttribute("data-name"),
+      ),
+    );
+
+  const { context, page } = await newContextPage();
+  try {
+    await context.addInitScript(() => {
+      window.__socketHandlers = {};
+      window.io = function () {
+        return {
+          on: function (event, handler) {
+            window.__socketHandlers[event] = handler;
+          },
+          emit: function () {},
+        };
+      };
+    });
+    await login(page, student.email, STUDENT_PASSWORD);
+    await page.goto(`${baseUrl}/shops/testing`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(
+      () => Boolean(window.__socketHandlers && window.__socketHandlers["menu:availability"]),
+    );
+
+    assert.deepEqual(await allNames(), expectedAll);
+    assert.equal(
+      await page.locator(`tr[data-item-id="${alpha._id}"]`).getAttribute("data-monthly-rank"),
+      "2",
+    );
+    assert.equal(
+      await page.locator(`tr[data-item-id="${delta._id}"]`).getAttribute("data-monthly-rank"),
+      "0",
+    );
+
+    await page.fill("[data-menu-search]", "a");
+    assert.deepEqual(await visibleNames(), [
+      "alpha available",
+      "beta available",
+      "gamma available",
+      "zeta zero",
+      "delta today",
+    ]);
+    await page.click("[data-search-clear]");
+
+    await page.click('.filter-btn[data-filter="veg"]');
+    assert.deepEqual(await visibleNames(), [
+      "alpha available",
+      "gamma available",
+      "delta today",
+      "epsilon off",
+    ]);
+    await page.click('.filter-btn[data-filter="non-veg"]');
+    assert.deepEqual(await visibleNames(), ["beta available", "zeta zero"]);
+    await page.click('.filter-btn[data-filter="all"]');
+    await page.selectOption("#cat-filter", "OpenGroup");
+    assert.deepEqual(await visibleNames(), [
+      "alpha available",
+      "beta available",
+      "gamma available",
+      "zeta zero",
+      "epsilon off",
+    ]);
+    await page.selectOption("#cat-filter", "");
+
+    await page.evaluate(
+      ({ ids }) => {
+        window.__socketHandlers["menu:availability"]([
+          { id: ids.alpha, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.beta, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.gamma, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.zeta, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.delta, available: true, outOfStock: false, quantity: 5 },
+          { id: ids.epsilon, available: false, outOfStock: false, quantity: 5 },
+        ]);
+      },
+      {
+        ids: {
+          alpha: String(alpha._id),
+          beta: String(beta._id),
+          gamma: String(gamma._id),
+          zeta: String(zeta._id),
+          delta: String(delta._id),
+          epsilon: String(epsilon._id),
+        },
+      },
+    );
+    assert.deepEqual(await allNames(), expectedAll);
+
+    await page.evaluate(
+      (id) => {
+        window.__socketHandlers["menu:availability"]([
+          { id, available: true, outOfStock: false, quantity: 5 },
+        ]);
+      },
+      String(epsilon._id),
+    );
+    assert.deepEqual(await allNames(), [
+      "epsilon off",
+      "alpha available",
+      "beta available",
+      "gamma available",
+      "zeta zero",
+      "delta today",
+    ]);
+    assert.equal(
+      await page.locator(`tr[data-item-id="${epsilon._id}"]`).getAttribute("data-monthly-rank"),
+      "1",
+    );
+    await page.evaluate(
+      (id) => {
+        window.__socketHandlers["menu:availability"]([
+          { id, available: false, outOfStock: false, quantity: 5 },
+        ]);
+      },
+      String(epsilon._id),
+    );
+    assert.deepEqual(await allNames(), expectedAll);
   } finally {
     await context.close();
   }

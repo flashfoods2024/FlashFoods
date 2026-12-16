@@ -187,6 +187,63 @@ test("3-tier availability order: available -> unavailable today -> permanently u
   assert.equal(getMenuItemAvailabilityTier(items[7]), 2);
 });
 
+test("monthlySales sorts only tier 0 by quantity desc, ties and zero-sales keep base order, tiers 1-2 stay pinned", () => {
+  const items = [
+    tierItem("Permanent Manual", { manualAvailable: false }),
+    tierItem("Closed High", { categoryClosed: true }),
+    tierItem("Zero B"),
+    tierItem("Top Seller"),
+    tierItem("Closed Low", { categoryClosed: true }),
+    tierItem("Tie A"),
+    tierItem("Tie B"),
+    tierItem("Zero A"),
+    tierItem("Permanent Stock", { stock: 0 }),
+  ];
+  const monthlySales = new Map([
+    ["Top Seller", 10],
+    ["Tie A", 4],
+    ["Tie B", 4],
+    ["Closed High", 999],
+    ["Closed Low", 500],
+    ["Permanent Manual", 999],
+    ["Permanent Stock", 999],
+    ["Zero B", 0],
+  ]);
+  const sorted = sortMenuItemsByAvailability(items, { monthlySales });
+  assert.deepEqual(names(sorted), [
+    "Top Seller",
+    "Tie A",
+    "Tie B",
+    "Zero B",
+    "Zero A",
+    "Closed High",
+    "Closed Low",
+    "Permanent Manual",
+    "Permanent Stock",
+  ]);
+  // Plain-object maps are accepted too; input order remains untouched.
+  assert.deepEqual(
+    names(
+      sortMenuItemsByAvailability(
+        [tierItem("No Sales B"), tierItem("Seller A"), tierItem("No Sales A")],
+        { monthlySales: { "Seller A": 3 } },
+      ),
+    ),
+    ["Seller A", "No Sales B", "No Sales A"],
+  );
+  assert.deepEqual(names(items), [
+    "Permanent Manual",
+    "Closed High",
+    "Zero B",
+    "Top Seller",
+    "Closed Low",
+    "Tie A",
+    "Tie B",
+    "Zero A",
+    "Permanent Stock",
+  ]);
+});
+
 test("decorateMenuItem exposes availabilityTier without changing existing flags", () => {
   const timings = [{ category: "Breakfast", startTime: "09:00", endTime: "11:00" }];
   const base = {
