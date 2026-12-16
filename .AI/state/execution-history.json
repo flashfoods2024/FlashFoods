@@ -7948,5 +7948,577 @@
     "command": "report",
     "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
     "report": ".AI/reports/implementation/menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16-2026-12-16-131456.md"
+  },
+  {
+    "at": "2026-12-16T13:32:51.772Z",
+    "command": "plan",
+    "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
+    "taskId": "T-20261216-08",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "models/MenuItem.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T13:34:58.418Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:37:53.334Z",
+    "command": "run",
+    "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
+    "handoff": ".AI/plans/active/default-menu-order-monthly-best-sellers-first-av-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Build monthly best-sellers default order",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 2,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-16T13:43:18.558Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-analytics.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:45:33.023Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-analytics.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:47:42.424Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-analytics.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:47:51.524Z",
+    "command": "report",
+    "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
+    "report": ".AI/reports/implementation/default-menu-order-monthly-best-sellers-first-av-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T14:03:15.986Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-analytics.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:05:14.252Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-analytics.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/vendor-analytics.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:05:23.089Z",
+    "command": "run",
+    "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
+    "handoff": ".AI/plans/active/default-menu-order-monthly-best-sellers-first-av-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Commit + push delivery branch features and .AI artifacts",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 12,
+      "untracked": 9,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-16T14:05:23.131Z",
+    "command": "report",
+    "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
+    "report": ".AI/reports/implementation/default-menu-order-monthly-best-sellers-first-av-2026-12-16-2026-12-16-140523.md"
   }
 ]

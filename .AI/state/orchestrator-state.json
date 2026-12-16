@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-16T13:14:33.819Z",
+  "lastVerifyAt": "2026-12-16T14:05:14.244Z",
   "lastVerifyResult": "fail",
-  "activePlan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+  "activePlan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -232,14 +232,20 @@
       "title": "Menu UI: hide native search clear X + 3-tier availability or",
       "status": "in-progress",
       "created": "2026-12-16T13:00:20.366Z"
+    },
+    "default-menu-order-monthly-best-sellers-first-av-2026-12-16": {
+      "taskId": "T-20261216-08",
+      "title": "Default menu order: monthly best-sellers first (available ti",
+      "status": "in-progress",
+      "created": "2026-12-16T13:32:51.765Z"
     }
   },
   "blockers": [],
-  "rev": 151,
+  "rev": 160,
   "counters": {
     "20261211": 25,
     "20261215": 3,
-    "20261216": 7
+    "20261216": 8
   },
   "lastVerifyMode": "full"
 }
