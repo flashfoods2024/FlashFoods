@@ -134,10 +134,12 @@ async function request(pathname, { method = "GET", user = null, form, accept } =
 // Schema defaults
 // ---------------------------------------------------------------------------
 
-test("new shops default to delivery disabled with a zero fee", async () => {
+test("new shops default to delivery disabled with a zero fee and no window", async () => {
   const shop = await Shop.findById(shopA._id).lean();
   assert.equal(shop.deliveryEnabled, false);
   assert.equal(shop.deliveryFeePaise, 0);
+  assert.equal(shop.deliveryStartTime, "");
+  assert.equal(shop.deliveryEndTime, "");
 });
 
 // ---------------------------------------------------------------------------
@@ -152,6 +154,8 @@ test("vendor menu page renders the Delivery settings card", async () => {
   assert.ok(html.includes("<h2>Delivery</h2>"));
   assert.ok(html.includes('name="deliveryEnabled"'));
   assert.ok(html.includes('name="deliveryFee"'));
+  assert.ok(html.includes('name="deliveryStartTime"'));
+  assert.ok(html.includes('name="deliveryEndTime"'));
   assert.ok(html.includes('value="0.00"'));
   assert.ok(!/name="deliveryEnabled"[^>]*checked/.test(html));
 });
@@ -266,4 +270,151 @@ test("one vendor's save only changes their own shop", async () => {
   const bAfter = await Shop.findById(shopB._id).lean();
   assert.equal(aAfter.deliveryFeePaise, 1250);
   assert.equal(bAfter.deliveryFeePaise, 700);
+});
+
+// ---------------------------------------------------------------------------
+// Delivery window
+// ---------------------------------------------------------------------------
+
+test("vendor can save and reload both delivery window times", async () => {
+  const res = await request("/vendor/menu/delivery", {
+    method: "POST",
+    user: vendorA,
+    form: {
+      deliveryEnabled: "true",
+      deliveryFee: "25.50",
+      deliveryStartTime: "18:00",
+      deliveryEndTime: "22:00",
+    },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(lastFlash?.type, "success");
+
+  const shop = await Shop.findById(shopA._id).lean();
+  assert.equal(shop.deliveryStartTime, "18:00");
+  assert.equal(shop.deliveryEndTime, "22:00");
+
+  const page = await request("/vendor/menu", { user: vendorA, accept: "text/html" });
+  const html = await page.text();
+  assert.match(html, /name="deliveryStartTime"[^>]*value="18:00"/);
+  assert.match(html, /name="deliveryEndTime"[^>]*value="22:00"/);
+});
+
+test("vendor can save a past-midnight delivery window", async () => {
+  const res = await request("/vendor/menu/delivery", {
+    method: "POST",
+    user: vendorA,
+    form: {
+      deliveryEnabled: "true",
+      deliveryFee: "25.50",
+      deliveryStartTime: "22:00",
+      deliveryEndTime: "02:00",
+    },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(lastFlash?.type, "success");
+  const shop = await Shop.findById(shopA._id).lean();
+  assert.equal(shop.deliveryStartTime, "22:00");
+  assert.equal(shop.deliveryEndTime, "02:00");
+});
+
+test("both blank delivery times clear the window to unrestricted", async () => {
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { deliveryStartTime: "18:00", deliveryEndTime: "22:00" } },
+  );
+  const res = await request("/vendor/menu/delivery", {
+    method: "POST",
+    user: vendorA,
+    form: {
+      deliveryEnabled: "true",
+      deliveryFee: "25.50",
+      deliveryStartTime: "",
+      deliveryEndTime: "",
+    },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(lastFlash?.type, "success");
+  const shop = await Shop.findById(shopA._id).lean();
+  assert.equal(shop.deliveryStartTime, "");
+  assert.equal(shop.deliveryEndTime, "");
+});
+
+test("one delivery time without the other is rejected and nothing is saved", async () => {
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { deliveryEnabled: false, deliveryFeePaise: 2550, deliveryStartTime: "18:00", deliveryEndTime: "22:00" } },
+  );
+  const res = await request("/vendor/menu/delivery", {
+    method: "POST",
+    user: vendorA,
+    form: {
+      deliveryEnabled: "true",
+      deliveryFee: "99.00",
+      deliveryStartTime: "18:00",
+      deliveryEndTime: "",
+    },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(lastFlash?.type, "error");
+  assert.match(lastFlash?.message, /Set both delivery start and end time/i);
+  const shop = await Shop.findById(shopA._id).lean();
+  assert.equal(shop.deliveryEnabled, false);
+  assert.equal(shop.deliveryFeePaise, 2550);
+  assert.equal(shop.deliveryStartTime, "18:00");
+  assert.equal(shop.deliveryEndTime, "22:00");
+});
+
+test("invalid or identical delivery times are rejected with a flash and nothing is saved", async () => {
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { deliveryEnabled: false, deliveryFeePaise: 2550, deliveryStartTime: "18:00", deliveryEndTime: "22:00" } },
+  );
+  for (const [start, end, pattern] of [
+    ["25:00", "22:00", /start time must be a valid time/i],
+    ["18:00", "abc", /end time must be a valid time/i],
+    ["18:00", "18:00", /cannot be the same/i],
+  ]) {
+    const res = await request("/vendor/menu/delivery", {
+      method: "POST",
+      user: vendorA,
+      form: {
+        deliveryEnabled: "true",
+        deliveryFee: "99.00",
+        deliveryStartTime: start,
+        deliveryEndTime: end,
+      },
+    });
+    assert.equal(res.status, 302);
+    assert.equal(lastFlash?.type, "error");
+    assert.match(lastFlash?.message, pattern);
+    const shop = await Shop.findById(shopA._id).lean();
+    assert.equal(shop.deliveryEnabled, false);
+    assert.equal(shop.deliveryFeePaise, 2550);
+    assert.equal(shop.deliveryStartTime, "18:00");
+    assert.equal(shop.deliveryEndTime, "22:00");
+  }
+});
+
+test("disabling delivery keeps the saved delivery window times", async () => {
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { deliveryEnabled: true, deliveryFeePaise: 2550, deliveryStartTime: "18:00", deliveryEndTime: "22:00" } },
+  );
+  const res = await request("/vendor/menu/delivery", {
+    method: "POST",
+    user: vendorA,
+    form: {
+      deliveryFee: "25.50",
+      deliveryStartTime: "18:00",
+      deliveryEndTime: "22:00",
+    },
+  });
+  assert.equal(res.status, 302);
+  assert.equal(lastFlash?.type, "success");
+  const shop = await Shop.findById(shopA._id).lean();
+  assert.equal(shop.deliveryEnabled, false);
+  assert.equal(shop.deliveryFeePaise, 2550);
+  assert.equal(shop.deliveryStartTime, "18:00");
+  assert.equal(shop.deliveryEndTime, "22:00");
 });

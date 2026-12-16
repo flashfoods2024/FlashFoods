@@ -2864,6 +2864,20 @@ body.student-portal::before {
   outline: none;
 }
 .canteen-search input::placeholder { color: #6b7280; }
+/* Hide the browser's native search clear X; the custom clear button below
+   stays the single clear affordance for menu search inputs. */
+.canteen-search--menu input[type="search"]::-webkit-search-cancel-button,
+.canteen-search--menu input[type="search"]::-webkit-search-decoration,
+.canteen-search--menu input[type="search"]::-ms-clear,
+.canteen-search--menu input[type="search"]::-ms-reveal,
+.import-search-wrap input[type="search"]::-webkit-search-cancel-button,
+.import-search-wrap input[type="search"]::-webkit-search-decoration,
+.import-search-wrap input[type="search"]::-ms-clear,
+.import-search-wrap input[type="search"]::-ms-reveal {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
 .canteen-search__clear {
   display: inline-flex;
   align-items: center;
@@ -3728,6 +3742,13 @@ html.liquidgl-pending .portal-nav {
     padding: 1px 8px;
     font-size: 10px;
   }
+  body.student-mobile-shell .import-table tbody tr[data-available] .category-pickup-chip {
+
+    min-height: 26px;
+    padding: 4px 9px;
+    font-size: 11px;
+    white-space: normal;
+  }
   body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(7) {
 
     flex: 0 0 auto;
@@ -4295,6 +4316,7 @@ html.liquidgl-pending .portal-nav {
 /* Promotional carousel (student home) */
 .promo-carousel {
   margin: 18px 0 24px;
+  min-width: 0;
 }
 
 .promo-carousel__track {
@@ -4313,49 +4335,79 @@ html.liquidgl-pending .portal-nav {
 .promo-slide {
   position: relative;
   flex: 0 0 100%;
+  min-width: 0;
   scroll-snap-align: start;
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
-  display: block;
+  display: flex;
+  align-items: stretch;
   text-decoration: none;
+  color: var(--text);
+  background: var(--orange-soft);
+  border: 1px solid rgba(255, 122, 0, 0.13);
+  box-shadow: 0 10px 26px rgba(31, 31, 31, 0.1);
+  min-height: 170px;
+}
+
+.promo-slide__body {
+  flex: 0 0 55%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 20px 22px;
+  background: linear-gradient(135deg, #fff8f0 0%, var(--orange-soft) 100%);
+  overflow-wrap: anywhere;
+}
+
+.promo-slide__title {
+  font-weight: 800;
+  font-size: clamp(1.1rem, 2.2vw, 1.3rem);
+  line-height: 1.22;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.promo-slide__sub {
+  font-size: 0.9rem;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.promo-slide__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--orange) 0%, var(--orange-hover) 100%);
   color: #fff;
-  background: #1d1d1f;
-  min-height: 150px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgba(255, 122, 0, 0.28);
+}
+
+.promo-slide__media {
+  flex: 1 1 45%;
+  min-width: 0;
+  display: block;
 }
 
 .promo-slide__img {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  height: 100%;
+  min-height: 170px;
   object-fit: cover;
-}
-
-.promo-slide__body {
-  position: absolute;
-  inset: auto 0 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
-}
-
-.promo-slide__title {
-  font-weight: 800;
-  font-size: 1.05rem;
-  line-height: 1.25;
-}
-
-.promo-slide__sub {
-  font-size: 0.85rem;
-  opacity: 0.9;
-}
-
-.promo-slide__cta {
-  margin-top: 2px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #ffb066;
 }
 
 .promo-carousel__dots {
@@ -4376,14 +4428,28 @@ html.liquidgl-pending .portal-nav {
 }
 
 .promo-carousel__dot.is-active {
-  background: #ff7a00;
+  background: var(--orange);
   width: 20px;
   border-radius: 999px;
 }
 
-@media (min-width: 720px) {
+@media (max-width: 480px) {
   .promo-slide {
-    flex-basis: calc(50% - 6px);
+    flex-direction: column;
+    min-height: 0;
+  }
+  .promo-slide__body {
+    flex: 1 1 auto;
+    width: 100%;
+    padding: 16px;
+  }
+  .promo-slide__media {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .promo-slide__img {
+    height: 150px;
+    min-height: 150px;
   }
 }
 

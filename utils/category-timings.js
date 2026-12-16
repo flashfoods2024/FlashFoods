@@ -45,6 +45,12 @@ export function normalizeCategoryTimings(input = []) {
     if (!category) {
       return { ok: false, error: "Every category timing needs a category name." };
     }
+    if (!rawStart || !rawEnd) {
+      return {
+        ok: false,
+        error: `"${category}": both start and end times are required.`,
+      };
+    }
     const startTime = normalizeTime(rawStart);
     if (startTime === null) {
       return {
@@ -112,6 +118,37 @@ export function findCategoryTiming(categoryTimings, category) {
 }
 
 /**
+ * Where is `now` relative to a daily timing window?
+ *
+ * Same-day (`start < end`): `before` before start, `open` in
+ * `[start, end)`, `closed` at/after end. Past-midnight (`start > end`):
+ * `open` in `[start, 1440) ∪ [0, end)`; the gap `[end, start)` is split at its
+ * midpoint — first half `closed`, second half `before`. Invalid/missing
+ * timing returns `none` (never restricts).
+ */
+export function categoryTimingState(timing, now = new Date()) {
+  if (!timing) return "none";
+  const start =
+    typeof timing.start === "number" && Number.isFinite(timing.start)
+      ? timing.start
+      : parseTimeToMinutes(timing.startTime);
+  const end =
+    typeof timing.end === "number" && Number.isFinite(timing.end)
+      ? timing.end
+      : parseTimeToMinutes(timing.endTime);
+  if (start === null || end === null || start === end) return "none";
+  const minutes = istMinutesOfDay(now);
+  if (start < end) {
+    if (minutes < start) return "before";
+    if (minutes < end) return "open";
+    return "closed";
+  }
+  if (minutes >= start || minutes < end) return "open";
+  const midpoint = end + (start - end) / 2;
+  return minutes < midpoint ? "closed" : "before";
+}
+
+/**
  * Is `now` inside a timing window?
  *
  * `start < end` is a same-day window (inclusive start, exclusive end);
@@ -126,18 +163,17 @@ export function isWithinCategoryWindow(timing, now = new Date()) {
 
 /**
  * View/API summary for one category, or null when the category is untimed.
- * `active` is the only field the availability logic needs; `label` is for the
- * student-facing hint ("12:00 PM – 3:00 PM").
+ * `state` drives availability (`closed` only); `label` is for the student
+ * pickup chip ("12:00 PM – 3:00 PM").
  */
 export function getCategoryWindow(categoryTimings, category, now = new Date()) {
   const timing = findCategoryTiming(categoryTimings, category);
   if (!timing) return null;
-  const active = isWithinCategoryWindow(timing, now);
   return {
     category: timing.category,
     startTime: timing.startTime,
     endTime: timing.endTime,
-    active,
+    state: categoryTimingState(timing, now),
     label: `${formatTimeLabel(timing.startTime)} – ${formatTimeLabel(timing.endTime)}`,
   };
 }

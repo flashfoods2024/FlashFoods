@@ -36,6 +36,7 @@ import { recordShopAvailability } from "../utils/shop-availability.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
 import { getCategoryWindow, normalizeCategoryTimings } from "../utils/category-timings.js";
+import { validateDeliveryWindow } from "../utils/delivery.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
 import { dailyBusinessDateFor, formatDailyNumber } from "../utils/daily-order-number.js";
 import { cancelOrderPaid, describeError } from "../utils/order-cancel.js";
@@ -751,12 +752,36 @@ vendorRouter.post(
         return res.redirect("/vendor/menu");
       }
 
+      // Validate the delivery window first so an invalid or partial window
+      // rejects the whole save without changing toggle, fee or saved times.
+      const hasStartField =
+        req.body && Object.prototype.hasOwnProperty.call(req.body, "deliveryStartTime");
+      const hasEndField =
+        req.body && Object.prototype.hasOwnProperty.call(req.body, "deliveryEndTime");
+      const windowResult =
+        !hasStartField && !hasEndField
+          ? {
+              ok: true,
+              deliveryStartTime: shop.deliveryStartTime || "",
+              deliveryEndTime: shop.deliveryEndTime || "",
+            }
+          : validateDeliveryWindow(
+              req.body?.deliveryStartTime,
+              req.body?.deliveryEndTime,
+            );
+      if (!windowResult.ok) {
+        req.flash("error", windowResult.error);
+        return res.redirect("/vendor/menu");
+      }
+
       shop.deliveryEnabled = req.body.deliveryEnabled === "true";
 
       const feePaise = toPaise(req.body.deliveryFee);
       if (feePaise !== null && feePaise >= 0) {
         shop.deliveryFeePaise = feePaise;
       }
+      shop.deliveryStartTime = windowResult.deliveryStartTime;
+      shop.deliveryEndTime = windowResult.deliveryEndTime;
 
       await shop.save();
 

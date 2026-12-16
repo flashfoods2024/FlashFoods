@@ -1,29 +1,23 @@
-import { isMenuItemOrderable } from "./inventory.js";
+import { getMenuItemAvailabilityTier } from "./inventory.js";
 import { toPaise } from "./money.js";
 
 export const MENU_SORTS = ["price_asc", "price_desc", "bestsellers"];
 
 /**
- * Stable availability-first ordering for the student menu.
+ * Stable 3-tier availability ordering for the student menu.
  *
- * Available (orderable) items come first, unavailable items after. The
- * relative order inside each group is preserved, so the menu's existing
- * ordering (name, category, vendor intent) is never reshuffled. The input
- * array is never mutated.
- *
- * Availability is delegated to `isMenuItemOrderable`, the same predicate that
- * produces `MenuItem.available` in `decorateMenuItem`, so ordering and the
- * rendered badge can never disagree.
+ * Tier 0 = orderable now, tier 1 = category-closed ("unavailable today"),
+ * tier 2 = permanently unavailable (manual off / out of stock). Relative
+ * order inside each tier is preserved (name / menuOrder). The input array
+ * is never mutated.
  */
 export function sortMenuItemsByAvailability(items = []) {
   if (!Array.isArray(items)) return [];
-  const available = [];
-  const unavailable = [];
+  const tiers = [[], [], []];
   for (const item of items) {
-    if (isMenuItemOrderable(item)) available.push(item);
-    else unavailable.push(item);
+    tiers[getMenuItemAvailabilityTier(item)].push(item);
   }
-  return [...available, ...unavailable];
+  return [...tiers[0], ...tiers[1], ...tiers[2]];
 }
 
 /**
@@ -46,17 +40,21 @@ export function getEffectivePricePaise(item) {
 }
 
 /**
- * Price sort that keeps the availability-first invariant: only the
- * orderable partition is sorted (by paise, then name); unavailable rows
- * stay after it in their input order. The input array is never mutated.
+ * Price sort that keeps the 3-tier invariant: sort only the tier-0
+ * partition by paise (then name); pin tier-1 (unavailable today) then
+ * tier-2 (permanently unavailable) after it in their input order. The
+ * input array is never mutated.
  */
 export function sortMenuItemsByPrice(items = [], direction = "asc") {
   if (!Array.isArray(items)) return [];
   const desc = direction === "desc";
   const available = [];
+  const unavailableToday = [];
   const unavailable = [];
   for (const item of items) {
-    if (isMenuItemOrderable(item)) available.push(item);
+    const tier = getMenuItemAvailabilityTier(item);
+    if (tier === 0) available.push(item);
+    else if (tier === 1) unavailableToday.push(item);
     else unavailable.push(item);
   }
   const priced = available.map((item, index) => ({
@@ -76,7 +74,7 @@ export function sortMenuItemsByPrice(items = [], direction = "asc") {
     if (an > bn) return 1;
     return a.index - b.index;
   });
-  return [...priced.map((p) => p.item), ...unavailable];
+  return [...priced.map((p) => p.item), ...unavailableToday, ...unavailable];
 }
 
 /**

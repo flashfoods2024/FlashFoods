@@ -228,6 +228,16 @@ async function seedPaidDeliveryOrder(overrides = {}) {
   return order;
 }
 
+function istMinutesNow() {
+  const shifted = new Date(Date.now() + 330 * 60 * 1000);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+}
+
+function hhmm(totalMinutes) {
+  const minutes = ((totalMinutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
 async function advanceToOutForDelivery(page, orderId) {
   setUser(vendor);
   await page.goto(`${baseUrl}/vendor/orders/pending`, { waitUntil: "load" });
@@ -615,6 +625,53 @@ test("browser: cancel in paid cancels and refunds, cancel in out_for_delivery is
     const after = await Order.findById(moving._id).lean();
     assert.equal(after.status, "out_for_delivery");
     assert.equal(after.refundStatus, "none");
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: cart hides Delivery and shows the window hint outside the delivery window", async () => {
+  const nowMin = istMinutesNow();
+  await Shop.updateOne(
+    { _id: shop._id },
+    { $set: { deliveryStartTime: hhmm(nowMin - 180), deliveryEndTime: hhmm(nowMin - 60) } },
+  );
+  const { context, page } = await newPage();
+  try {
+    setUser(student);
+    await page.goto(`${baseUrl}/cart`, { waitUntil: "load" });
+    assert.equal(await page.locator('.fulfillment-option[data-value="delivery"]').count(), 0);
+    assert.equal(await page.locator('input[name="fulfillmentType"][value="delivery"]').count(), 0);
+    assert.equal(await page.locator("#delivery-address-section").count(), 0);
+    assert.equal(await page.locator('.fulfillment-option[data-value="pickup"]').isVisible(), true);
+    const hint = await page.locator(".fulfillment-section p.muted.small").innerText();
+    assert.match(
+      hint.trim(),
+      /^Delivery available \d{1,2}:\d{2} (AM|PM) – \d{1,2}:\d{2} (AM|PM)\.$/,
+    );
+    assert.equal(await page.evaluate(() => cartInitialState.deliveryAvailable), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: cart shows Delivery and the address module inside the delivery window", async () => {
+  const nowMin = istMinutesNow();
+  await Shop.updateOne(
+    { _id: shop._id },
+    { $set: { deliveryStartTime: hhmm(nowMin - 60), deliveryEndTime: hhmm(nowMin + 60) } },
+  );
+  const { context, page } = await newPage();
+  try {
+    setUser(student);
+    await page.goto(`${baseUrl}/cart`, { waitUntil: "load" });
+    const deliveryOption = page.locator('.fulfillment-option[data-value="delivery"]');
+    await deliveryOption.waitFor({ state: "visible" });
+    assert.equal(await page.locator('.fulfillment-option[data-value="pickup"]').isVisible(), true);
+    assert.equal(await page.evaluate(() => cartInitialState.deliveryAvailable), true);
+    await deliveryOption.click();
+    await page.locator("#delivery-address-section").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#delivery-landmark").isVisible(), true);
   } finally {
     await context.close();
   }

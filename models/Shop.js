@@ -154,6 +154,18 @@ const shopSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Optional daily delivery window as 24-hour "HH:MM" strings in IST.
+    // Both empty means delivery is allowed at any time while enabled.
+    deliveryStartTime: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    deliveryEndTime: {
+      type: String,
+      default: "",
+      trim: true,
+    },
   },
   { timestamps: true },
 );

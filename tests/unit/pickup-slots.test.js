@@ -25,12 +25,18 @@ import {
   releaseSlot,
   reservePickupSlot,
   getSlotAvailability,
+  getCategoryTimingIntervals,
+  intersectCategoryPickupWindows,
+  filterPickupSlotsByCategoryWindows,
+  isPickupTimeWithinCategoryWindows,
+  isPickupSlotWithinCategoryWindows,
 } from "../../utils/pickup-slots.js";
 import {
   formatLocalDateTime,
   formatPickupTime,
   getPickupUrgency,
 } from "../../utils/time.js";
+import { istMinutesOfDay } from "../../utils/shop-hours.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VIEWS_DIR = path.join(__dirname, "..", "..", "views");
@@ -178,6 +184,152 @@ test("generateSlotInstants ignores a legacy stored daysAhead value", () => {
 test("generateSlotInstants returns nothing for a disabled config", () => {
   assert.deepEqual(generateSlotInstants({ enabled: false }, NOW), []);
   assert.deepEqual(generateSlotInstants(null, NOW), []);
+});
+
+// ---------------------------------------------------------------------------
+// Category pickup-window slot intersection
+// ---------------------------------------------------------------------------
+
+function istSlot(hours, minutes, durationMinutes = 30) {
+  const start = new Date(Date.UTC(2026, 8, 20, hours, minutes) - 330 * 60 * 1000);
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+  return { start, end };
+}
+
+const BREAKFAST_TIMINGS = [
+  { category: "Breakfast", startTime: "12:00", endTime: "14:00" },
+];
+const LUNCH_TIMINGS = [
+  { category: "Lunch", startTime: "12:00", endTime: "13:30" },
+];
+
+function hhmm(totalMinutes) {
+  const minutes = ((totalMinutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function closedWindowNow() {
+  const nowMin = istMinutesOfDay();
+  if (nowMin === 0) return { startTime: "23:00", endTime: "00:00" };
+  return { startTime: "00:00", endTime: hhmm(nowMin) };
+}
+
+function beforeWindowNow() {
+  const nowMin = istMinutesOfDay();
+  const start = nowMin + 1;
+  const end = nowMin + 2;
+  if (start >= 1440) return { startTime: "23:59", endTime: "00:00" };
+  return { startTime: hhmm(start), endTime: hhmm(end) };
+}
+
+test("filterPickupSlotsByCategoryWindows keeps only full slots inside one window", () => {
+  const slots = [
+    istSlot(11, 30),
+    istSlot(12, 0),
+    istSlot(13, 30),
+    istSlot(13, 45),
+    istSlot(14, 0),
+  ];
+  const result = filterPickupSlotsByCategoryWindows(
+    slots,
+    BREAKFAST_TIMINGS,
+    ["Breakfast"],
+  );
+  assert.equal(result.conflict, false);
+  assert.equal(result.message, "");
+  assert.deepEqual(
+    result.slots.map((s) => s.start.toISOString()),
+    [slots[1].start.toISOString(), slots[2].start.toISOString()],
+  );
+  // Start inclusive, full-slot containment requires end <= window end.
+  const pointOk = isPickupTimeWithinCategoryWindows(
+    new Date("2026-09-20T06:30:00.000Z"),
+    BREAKFAST_TIMINGS,
+    ["Breakfast"],
+  ); // 12:00 IST
+  assert.equal(pointOk.ok, true);
+  const pointEnd = isPickupTimeWithinCategoryWindows(
+    new Date("2026-09-20T08:30:00.000Z"),
+    BREAKFAST_TIMINGS,
+    ["Breakfast"],
+  ); // 14:00 IST end exclusive
+  assert.equal(pointEnd.ok, false);
+  assert.equal(
+    isPickupSlotWithinCategoryWindows(istSlot(13, 45), BREAKFAST_TIMINGS, ["Breakfast"]).ok,
+    false,
+  );
+});
+
+test("filterPickupSlotsByCategoryWindows intersects overlapping timed categories", () => {
+  const timings = [...BREAKFAST_TIMINGS, ...LUNCH_TIMINGS];
+  const intersection = intersectCategoryPickupWindows(timings, ["Breakfast", "Lunch"]);
+  assert.equal(intersection.conflict, false);
+  assert.deepEqual(intersection.intervals, [{ start: 12 * 60, end: 13 * 60 + 30 }]);
+  const slots = [istSlot(11, 30), istSlot(12, 0), istSlot(13, 0), istSlot(13, 30)];
+  const result = filterPickupSlotsByCategoryWindows(slots, timings, [
+    "Breakfast",
+    "Lunch",
+    "breakfast",
+  ]);
+  assert.deepEqual(
+    result.slots.map((s) => s.start.toISOString()),
+    [slots[1].start.toISOString(), slots[2].start.toISOString()],
+  );
+});
+
+test("filterPickupSlotsByCategoryWindows reports non-overlapping conflict", () => {
+  const timings = [
+    { category: "Breakfast", startTime: "09:00", endTime: "11:00" },
+    { category: "Lunch", startTime: "12:00", endTime: "14:00" },
+  ];
+  const result = filterPickupSlotsByCategoryWindows(
+    [istSlot(10, 0), istSlot(12, 30)],
+    timings,
+    ["Breakfast", "Lunch"],
+  );
+  assert.equal(result.conflict, true);
+  assert.deepEqual(result.slots, []);
+  assert.equal(result.message, "These items can't share a pickup time — remove one.");
+});
+
+test("filterPickupSlotsByCategoryWindows reports no in-window slot today", () => {
+  const result = filterPickupSlotsByCategoryWindows(
+    [istSlot(14, 0), istSlot(10, 0)],
+    BREAKFAST_TIMINGS,
+    ["Breakfast"],
+  );
+  assert.equal(result.conflict, false);
+  assert.deepEqual(result.slots, []);
+  assert.equal(result.message, "No pickup time available today for these items.");
+  const empty = filterPickupSlotsByCategoryWindows([], BREAKFAST_TIMINGS, ["Breakfast"]);
+  assert.equal(empty.message, "No pickup time available today for these items.");
+});
+
+test("overnight category windows split today's slots into early and late intervals", () => {
+  const timings = [{ category: "Late", startTime: "22:00", endTime: "02:00" }];
+  assert.deepEqual(getCategoryTimingIntervals(timings[0]), [
+    { start: 0, end: 120 },
+    { start: 1320, end: 1440 },
+  ]);
+  const slots = [
+    istSlot(0, 30),
+    istSlot(1, 30),
+    istSlot(2, 0),
+    istSlot(3, 0),
+    istSlot(21, 30),
+    istSlot(22, 0),
+    istSlot(23, 30),
+  ];
+  const result = filterPickupSlotsByCategoryWindows(slots, timings, ["Late"]);
+  assert.deepEqual(
+    result.slots.map((s) => s.start.toISOString()),
+    [
+      slots[0].start.toISOString(),
+      slots[1].start.toISOString(),
+      slots[5].start.toISOString(),
+      slots[6].start.toISOString(),
+    ],
+  );
 });
 
 test("resolvePickupSlot accepts in-window times meeting prep, rejects the rest", () => {
@@ -820,6 +972,217 @@ test("cancelling a paid order frees its slot place", async () => {
     slotStart: new Date(iso),
   }).lean();
   assert.equal(after.booked, 0);
+});
+
+test("reservePickupSlot free-form pickup respects category pickup windows", async () => {
+  const now = new Date();
+  const pickup = new Date(now.getTime() + 45 * 60 * 1000);
+  const pickupMin = istMinutesOfDay(pickup);
+  const startTime = hhmm(pickupMin - 1);
+  const endTime = hhmm(pickupMin + 2);
+  const shop = {
+    _id: "s1",
+    pickupSlots: { enabled: false },
+    categoryTimings: [{ category: "Breakfast", startTime, endTime }],
+  };
+  const options = { categoryTimings: shop.categoryTimings, categories: ["Breakfast"] };
+  const ok = await reservePickupSlot(
+    shop,
+    pickup.toISOString(),
+    now,
+    null,
+    options,
+  );
+  assert.equal(ok.ok, true);
+  const bad = await reservePickupSlot(
+    shop,
+    new Date(pickup.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    now,
+    null,
+    options,
+  );
+  assert.equal(bad.ok, false);
+  assert.equal(bad.code, "CATEGORY_WINDOW");
+  assert.match(bad.error, /pickup window/i);
+});
+
+test("cart page filters pickup slots to a timed category window and blocks conflicts", async () => {
+  const nowMin = istMinutesOfDay();
+  const startTime = hhmm(nowMin + 5);
+  const endTime = hhmm(nowMin + 40);
+  await Shop.updateOne(
+    { _id: shopSlots._id },
+    { $set: { categoryTimings: [{ category: "Snacks", startTime, endTime }] } },
+  );
+  await MenuItem.updateOne({ _id: itemSlots._id }, { $set: { category: "Snacks" } });
+  seedCart = {
+    shopId: String(shopSlots._id),
+    items: [{ menuItemId: String(itemSlots._id), quantity: 1, variantId: 0, variantName: "Regular" }],
+  };
+  const res = await request("/cart", { user: student, accept: "text/html" });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  const selectMatch = html.match(/<select id="pickupTime"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(selectMatch, "pickupTime select missing");
+  const values = [...selectMatch[1].matchAll(/<option value="([^"]+)"/g)]
+    .map((match) => match[1])
+    .filter(Boolean);
+  assert.ok(values.length > 0, "expected at least one in-window slot");
+  const intervals = getCategoryTimingIntervals({ startTime, endTime });
+  for (const iso of values) {
+    const start = new Date(iso);
+    const end = new Date(start.getTime() + 5 * 60000);
+    const startMin = istMinutesOfDay(start);
+    let endMin = istMinutesOfDay(end);
+    if (endMin <= startMin) endMin += 1440;
+    assert.ok(
+      intervals.some((interval) => startMin >= interval.start && endMin <= interval.end),
+      `slot ${iso} is not fully inside the timed category window`,
+    );
+  }
+
+  const secondItem = await MenuItem.create({
+    shop: shopSlots._id,
+    name: "Other Snack",
+    category: "Lunch",
+    price: 10,
+    available: true,
+    variants: [{ label: "Regular", price: 10 }],
+  });
+  await Shop.updateOne(
+    { _id: shopSlots._id },
+    {
+      $set: {
+        categoryTimings: [
+          { category: "Snacks", startTime: "09:00", endTime: "10:00" },
+          { category: "Lunch", startTime: "12:00", endTime: "13:00" },
+        ],
+      },
+    },
+  );
+  seedCart = {
+    shopId: String(shopSlots._id),
+    items: [
+      { menuItemId: String(itemSlots._id), quantity: 1, variantId: 0, variantName: "Regular" },
+      { menuItemId: String(secondItem._id), quantity: 1, variantId: 0, variantName: "Regular" },
+    ],
+  };
+  const conflictRes = await request("/cart", { user: student, accept: "text/html" });
+  assert.equal(conflictRes.status, 200);
+  const conflictHtml = await conflictRes.text();
+  assert.ok(
+    conflictHtml.includes("These items can&#39;t share a pickup time — remove one.") ||
+      conflictHtml.includes("These items can't share a pickup time — remove one."),
+    "conflict notice missing from cart page",
+  );
+  assert.ok(conflictHtml.includes('"pickupBlocked":true'));
+  assert.match(conflictHtml, /id="rzp-button"[^>]*disabled/);
+
+  const lineRes = await request("/cart/line", {
+    method: "POST",
+    user: student,
+    body: { menuItemId: String(itemSlots._id), quantity: 2 },
+    accept: "application/json",
+  });
+  assert.ok([200, 409].includes(lineRes.status));
+  const lineBody = await lineRes.json();
+  assert.equal(lineBody.pickupBlocked, true);
+  assert.match(lineBody.pickupNotice, /can't share a pickup time/);
+});
+
+test("checkout rejects pickupTime outside a timed category window with 400 JSON", async () => {
+  const before = beforeWindowNow();
+  await Shop.updateOne(
+    { _id: shopSlots._id },
+    { $set: { categoryTimings: [{ category: "Snacks", startTime: before.startTime, endTime: before.endTime }] } },
+  );
+  await MenuItem.updateOne({ _id: itemSlots._id }, { $set: { category: "Snacks" } });
+  const shop = await Shop.findById(shopSlots._id).lean();
+  const iso = firstSlotIso(shop);
+  assert.ok(iso, "expected a bookable shop slot");
+  seedCart = {
+    shopId: String(shopSlots._id),
+    items: [{ menuItemId: String(itemSlots._id), quantity: 1, variantId: 0, variantName: "Regular" }],
+  };
+
+  const mockRes = await request("/orders/checkout", {
+    method: "POST",
+    user: student,
+    body: { orderType: "dinein", fulfillmentType: "pickup", pickupTime: iso },
+    accept: "application/json",
+  });
+  assert.equal(mockRes.status, 400);
+  assert.match((await mockRes.json()).error, /pickup window/i);
+  assert.equal(await Order.countDocuments({ shop: shopSlots._id }), 0);
+
+  const rzpRes = await request("/create-razorpay-order", {
+    method: "POST",
+    user: student,
+    body: { orderType: "dinein", fulfillmentType: "pickup", pickupTime: iso },
+    accept: "application/json",
+  });
+  assert.equal(rzpRes.status, 400);
+  assert.match((await rzpRes.json()).error, /pickup window/i);
+  assert.equal(await Order.countDocuments({ shop: shopSlots._id }), 0);
+  assert.equal(await PickupSlotBooking.countDocuments({}), 0);
+});
+
+test("delivery checkout ignores category pickup windows but closed items are rejected", async () => {
+  const before = beforeWindowNow();
+  await Shop.updateOne(
+    { _id: shopSlots._id },
+    {
+      $set: {
+        deliveryEnabled: true,
+        categoryTimings: [{ category: "Snacks", startTime: before.startTime, endTime: before.endTime }],
+      },
+    },
+  );
+  await MenuItem.updateOne({ _id: itemSlots._id }, { $set: { category: "Snacks" } });
+  seedCart = {
+    shopId: String(shopSlots._id),
+    items: [{ menuItemId: String(itemSlots._id), quantity: 1, variantId: 0, variantName: "Regular" }],
+  };
+  const deliveryRes = await request("/orders/checkout", {
+    method: "POST",
+    user: student,
+    body: {
+      orderType: "dinein",
+      fulfillmentType: "delivery",
+      deliveryAddress: { landmark: "Hostel B" },
+    },
+    accept: "application/json",
+  });
+  assert.equal(deliveryRes.status, 302);
+  const order = await Order.findOne({ shop: shopSlots._id }).lean();
+  assert.ok(order);
+  assert.equal(order.fulfillmentType, "delivery");
+  assert.equal(order.pickupTime, null);
+
+  await Order.deleteMany({});
+  const closed = closedWindowNow();
+  await Shop.updateOne(
+    { _id: shopSlots._id },
+    { $set: { categoryTimings: [{ category: "Snacks", startTime: closed.startTime, endTime: closed.endTime }] } },
+  );
+  seedCart = {
+    shopId: String(shopSlots._id),
+    items: [{ menuItemId: String(itemSlots._id), quantity: 1, variantId: 0, variantName: "Regular" }],
+  };
+  const closedRes = await request("/orders/checkout", {
+    method: "POST",
+    user: student,
+    body: {
+      orderType: "dinein",
+      fulfillmentType: "delivery",
+      deliveryAddress: { landmark: "Hostel B" },
+    },
+    accept: "application/json",
+  });
+  assert.equal(closedRes.status, 302);
+  assert.equal(closedRes.headers.get("location"), "/cart");
+  assert.match(lastFlash.message, /Unavailable/i);
+  assert.equal(await Order.countDocuments({ shop: shopSlots._id }), 0);
 });
 
 test("vendor menu page renders the pickup-slot settings form", async () => {

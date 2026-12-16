@@ -6,7 +6,8 @@ import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireStudent } from "../middleware/auth.js";
 import { computeParcelCharge } from "../utils/pricing.js";
 import { isShopAvailable } from "../utils/shop-hours.js";
-import { getSlotAvailability } from "../utils/pickup-slots.js";
+import { getDeliveryWindowSummary } from "../utils/delivery.js";
+import { getSlotAvailability, filterPickupSlotsByCategoryWindows } from "../utils/pickup-slots.js";
 import {
   effectiveOrderPrepTimeMinutes,
   globalPrepTimeMinutes,
@@ -52,12 +53,14 @@ async function computeCartState(cart) {
     ? await MenuItem.find({ _id: { $in: ids }, shop: cart.shopId }).lean()
     : [];
   const byId = new Map(items.map((m) => [String(m._id), m]));
+  const categoryTimings = shop?.categoryTimings || [];
+  const now = new Date();
 
   const lines = cart.items
     .map((line) => {
       const m = byId.get(String(line.menuItemId));
       if (!m) return null;
-      const decorated = decorateMenuItem(m);
+      const decorated = decorateMenuItem(m, { categoryTimings, now });
       const variantId = line.variantId != null ? line.variantId : null;
       const variants = decorated.variants || [];
       const variantMissing = variants.length > 1 && variantId == null;
@@ -70,9 +73,12 @@ async function computeCartState(cart) {
       return {
         menuItemId: String(decorated._id),
         name: decorated.name,
+        category: decorated.category,
         price: decorated.price,
         quantity,
         available: decorated.available,
+        categoryClosed: decorated.categoryClosed === true,
+        categoryPickupWindow: decorated.categoryPickupWindow || null,
         outOfStock: decorated.outOfStock,
         prepTimeMinutes: decorated.prepTimeMinutes,
         inventoryEnabled: decorated.inventory.enabled,
@@ -121,6 +127,33 @@ async function computeCartState(cart) {
   };
 }
 
+// Slots are filtered by every timed category present in the cart. A conflict
+// (non-overlapping windows) or an empty in-window slot list blocks checkout.
+async function computeCartPickupState(shop, lines, prepMinutes, now = new Date()) {
+  if (!shop) {
+    return {
+      slotAvailability: { enabled: false, slots: [] },
+      pickupBlocked: false,
+      pickupNotice: "",
+    };
+  }
+  const raw = await getSlotAvailability(shop, now, prepMinutes);
+  if (!raw.enabled) {
+    return { slotAvailability: raw, pickupBlocked: false, pickupNotice: "" };
+  }
+  const categories = lines.map((line) => line.category).filter(Boolean);
+  const filtered = filterPickupSlotsByCategoryWindows(
+    raw.slots,
+    shop.categoryTimings || [],
+    categories,
+  );
+  return {
+    slotAvailability: { ...raw, slots: filtered.slots },
+    pickupBlocked: filtered.conflict || Boolean(filtered.message),
+    pickupNotice: filtered.message || "",
+  };
+}
+
 cartRouter.get(
   "/cart",
   requireDb,
@@ -166,9 +199,16 @@ cartRouter.get(
       lines,
       globalPrepTimeMinutes(shop),
     );
-    const slotAvailability = shop
-      ? await getSlotAvailability(shop, new Date(), effectivePrepMinutes)
-      : { enabled: false, slots: [] };
+    const now = new Date();
+    const { slotAvailability, pickupBlocked, pickupNotice } = await computeCartPickupState(
+      shop,
+      lines,
+      effectivePrepMinutes,
+      now,
+    );
+    const deliveryEnabled = shop?.deliveryEnabled === true;
+    const deliveryWindow = getDeliveryWindowSummary(shop, now);
+    const deliveryAvailable = deliveryEnabled && deliveryWindow.active;
 
     return res.render("cart/index", {
       pageTitle: "Cart",
@@ -186,8 +226,12 @@ cartRouter.get(
       cartOrderable,
       razorpayKeyId,
       slotAvailability,
+      pickupBlocked,
+      pickupNotice,
       effectivePrepMinutes,
-      deliveryEnabled: shop?.deliveryEnabled === true,
+      deliveryEnabled,
+      deliveryAvailable,
+      deliveryWindow,
       deliveryFeePaise: Math.max(0, Math.round(Number(shop?.deliveryFeePaise) || 0)),
     });
   },
@@ -221,8 +265,8 @@ cartRouter.post(
       now: new Date(),
     });
     const wantsJson = String(req.get("accept") || "").includes("application/json");
-    if (item?.categoryTimedOut) {
-      const error = `${item.name} is available only ${item.categoryWindow.label}.`;
+    if (item?.categoryClosed) {
+      const error = `${item.name} is available again tomorrow. Pickup only ${item.categoryWindow.label}.`;
       if (wantsJson) return res.status(403).json({ error });
       req.flash("error", error);
       return res.redirect(safeRedirect(redirect, "/shops"));
@@ -421,6 +465,21 @@ cartRouter.post(
             cartOrderable: true,
           };
       const id = String(menuItemId || "");
+      let pickupBlocked = false;
+      let pickupNotice = "";
+      if (cart.shopId && state.shop) {
+        const prepMinutes = effectiveOrderPrepTimeMinutes(
+          state.lines,
+          globalPrepTimeMinutes(state.shop),
+        );
+        const pickup = await computeCartPickupState(
+          state.shop,
+          state.lines,
+          prepMinutes,
+        );
+        pickupBlocked = pickup.pickupBlocked;
+        pickupNotice = pickup.pickupNotice;
+      }
       return res.status(status).json({
         success: !error,
         ...(error ? { error } : {}),
@@ -436,6 +495,8 @@ cartRouter.post(
         totalPaise: state.totalPaise,
         allVariantsSelected: state.allVariantsSelected,
         cartOrderable: state.cartOrderable,
+        pickupBlocked,
+        pickupNotice,
       });
     };
 
@@ -453,10 +514,12 @@ cartRouter.post(
           (l) => String(l.menuItemId) !== String(menuItemId),
         );
       } else {
+        const shop = cart.shopId ? await Shop.findById(cart.shopId).lean() : null;
         const item = decorateMenuItem(
           mongoose.isValidObjectId(String(menuItemId))
             ? await MenuItem.findOne({ _id: menuItemId, shop: cart.shopId }).lean()
             : null,
+          { categoryTimings: shop?.categoryTimings || [], now: new Date() },
         );
         if (!item || !isMenuItemOrderable(item)) {
           return reply(409, "That item is no longer available.");

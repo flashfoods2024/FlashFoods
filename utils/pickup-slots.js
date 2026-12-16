@@ -19,10 +19,13 @@ import {
   normalizePrepTimeMinutes,
 } from "./prep-time.js";
 import {
+  formatTimeLabel,
+  istMinutesOfDay,
   parseTimeToMinutes,
   normalizeTime,
   isWithinOperatingHours,
 } from "./shop-hours.js";
+import { findCategoryTiming } from "./category-timings.js";
 import { validatePickupTime } from "./time.js";
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
@@ -192,6 +195,170 @@ export function formatSlotLabel(start, end, now = new Date()) {
   return `${dayPrefix}${startLabel} – ${endLabel}`;
 }
 
+const EMPTY_PICKUP_WINDOW_MESSAGE = "No pickup time available today for these items.";
+const CONFLICT_PICKUP_WINDOW_MESSAGE =
+  "These items can't share a pickup time — remove one.";
+
+function timingMinutes(timing) {
+  const start =
+    typeof timing?.start === "number" && Number.isFinite(timing.start)
+      ? timing.start
+      : parseTimeToMinutes(timing?.startTime);
+  const end =
+    typeof timing?.end === "number" && Number.isFinite(timing.end)
+      ? timing.end
+      : parseTimeToMinutes(timing?.endTime);
+  if (start === null || end === null || start === end) return null;
+  return { start, end };
+}
+
+// Today's IST minute intervals for one category timing. Past-midnight
+// windows split into [0, end) and [start, 1440).
+export function getCategoryTimingIntervals(timing) {
+  const minutes = timingMinutes(timing);
+  if (!minutes) return [];
+  const { start, end } = minutes;
+  if (start < end) return [{ start, end }];
+  const intervals = [];
+  if (end > 0) intervals.push({ start: 0, end });
+  intervals.push({ start, end: 1440 });
+  return intervals;
+}
+
+function categoryTimingList(categoryTimings, categories) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(categories) ? categories : [categories]) {
+    const key = String(raw ?? "").trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const timing = findCategoryTiming(categoryTimings, raw);
+    if (timing && getCategoryTimingIntervals(timing).length) out.push(timing);
+  }
+  return out;
+}
+
+function timingLabel(timing) {
+  return `${formatTimeLabel(timing.startTime)} – ${formatTimeLabel(timing.endTime)}`;
+}
+
+// Intersect every timed category window present in the cart on today's IST
+// timeline. Untimed/invalid categories impose no constraint.
+export function intersectCategoryPickupWindows(categoryTimings, categories = []) {
+  const timings = categoryTimingList(categoryTimings, categories);
+  if (!timings.length) {
+    return { intervals: [{ start: 0, end: 1440 }], conflict: false, timings: [] };
+  }
+  let intervals = [{ start: 0, end: 1440 }];
+  for (const timing of timings) {
+    const timingIntervals = getCategoryTimingIntervals(timing);
+    const next = [];
+    for (const current of intervals) {
+      for (const candidate of timingIntervals) {
+        const start = Math.max(current.start, candidate.start);
+        const end = Math.min(current.end, candidate.end);
+        if (start < end) next.push({ start, end });
+      }
+    }
+    next.sort((a, b) => a.start - b.start || a.end - b.end);
+    intervals = next;
+    if (!intervals.length) break;
+  }
+  return {
+    intervals,
+    conflict: timings.length >= 2 && intervals.length === 0,
+    timings,
+  };
+}
+
+function slotMinuteRange(slot) {
+  const startValue = slot?.start ?? slot?.startIso;
+  const endValue = slot?.end ?? slot?.endIso;
+  if (startValue == null || endValue == null) return null;
+  const startDate = startValue instanceof Date ? startValue : new Date(startValue);
+  const endDate = endValue instanceof Date ? endValue : new Date(endValue);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null;
+  const start = istMinutesOfDay(startDate);
+  let end = istMinutesOfDay(endDate);
+  if (end <= start) end += 1440;
+  return { start, end };
+}
+
+// Filter a shop's slot list to slots fully inside every timed category window
+// present in the cart (full-slot containment, half-open timing windows).
+export function filterPickupSlotsByCategoryWindows(slots, categoryTimings, categories = []) {
+  const intersection = intersectCategoryPickupWindows(categoryTimings, categories);
+  if (intersection.conflict) {
+    return { slots: [], conflict: true, message: CONFLICT_PICKUP_WINDOW_MESSAGE };
+  }
+  const list = Array.isArray(slots) ? slots : [];
+  if (!intersection.timings.length) {
+    return { slots: list, conflict: false, message: "" };
+  }
+  const filtered = list.filter((slot) => {
+    const range = slotMinuteRange(slot);
+    if (!range) return false;
+    return intersection.intervals.some(
+      (interval) => range.start >= interval.start && range.end <= interval.end,
+    );
+  });
+  if (!filtered.length) {
+    return { slots: [], conflict: false, message: EMPTY_PICKUP_WINDOW_MESSAGE };
+  }
+  return { slots: filtered, conflict: false, message: "" };
+}
+
+export function isPickupTimeWithinCategoryWindows(pickupTime, categoryTimings, categories = []) {
+  const intersection = intersectCategoryPickupWindows(categoryTimings, categories);
+  if (intersection.conflict) {
+    return { ok: false, conflict: true, error: CONFLICT_PICKUP_WINDOW_MESSAGE };
+  }
+  if (!intersection.timings.length) return { ok: true, conflict: false };
+  const target = pickupTime instanceof Date ? pickupTime : new Date(pickupTime);
+  if (Number.isNaN(target.getTime())) {
+    return { ok: false, conflict: false, error: "Please choose a valid pickup time." };
+  }
+  const minutes = istMinutesOfDay(target);
+  const within = intersection.intervals.some(
+    (interval) => minutes >= interval.start && minutes < interval.end,
+  );
+  if (!within) {
+    return {
+      ok: false,
+      conflict: false,
+      error: `Pickup time must be within the pickup window (${intersection.timings
+        .map(timingLabel)
+        .join(", ")}).`,
+    };
+  }
+  return { ok: true, conflict: false };
+}
+
+export function isPickupSlotWithinCategoryWindows(slot, categoryTimings, categories = []) {
+  const intersection = intersectCategoryPickupWindows(categoryTimings, categories);
+  if (intersection.conflict) {
+    return { ok: false, conflict: true, error: CONFLICT_PICKUP_WINDOW_MESSAGE };
+  }
+  if (!intersection.timings.length) return { ok: true, conflict: false };
+  const range = slotMinuteRange(slot);
+  if (!range) {
+    return { ok: false, conflict: false, error: "Please choose a valid pickup slot." };
+  }
+  const within = intersection.intervals.some(
+    (interval) => range.start >= interval.start && range.end <= interval.end,
+  );
+  if (!within) {
+    return {
+      ok: false,
+      conflict: false,
+      error: `${EMPTY_PICKUP_WINDOW_MESSAGE} Pickup windows: ${intersection.timings
+        .map(timingLabel)
+        .join(", ")}.`,
+    };
+  }
+  return { ok: true, conflict: false };
+}
+
 // Ensure the ledger document exists, tolerating the benign upsert race.
 async function ensureBookingDoc(shopId, slotStart) {
   try {
@@ -298,8 +465,13 @@ export async function reservePickupSlot(
   rawValue,
   now = new Date(),
   prepMinutes = null,
+  options = {},
 ) {
   const settings = shop?.pickupSlots;
+  const categoryTimings = Array.isArray(options?.categoryTimings)
+    ? options.categoryTimings
+    : [];
+  const categories = Array.isArray(options?.categories) ? options.categories : [];
 
   if (!settings || settings.enabled !== true) {
     const validation = validatePickupTime(rawValue);
@@ -321,11 +493,42 @@ export async function reservePickupSlot(
         error: `Pickup time must be at least ${leadMinutes} minutes from now.`,
       };
     }
+    if (categoryTimings.length && categories.length) {
+      const windowCheck = isPickupTimeWithinCategoryWindows(
+        validation.date || null,
+        categoryTimings,
+        categories,
+      );
+      if (!windowCheck.ok) {
+        return {
+          ok: false,
+          code: "CATEGORY_WINDOW",
+          conflict: windowCheck.conflict === true,
+          error: windowCheck.error,
+        };
+      }
+    }
     return { ok: true, date: validation.date || null, reserved: false };
   }
 
   const resolved = resolvePickupSlot(shop, rawValue, now, prepMinutes);
   if (!resolved.ok) return { ok: false, error: resolved.error };
+
+  if (categoryTimings.length && categories.length) {
+    const windowCheck = isPickupSlotWithinCategoryWindows(
+      resolved.slot,
+      categoryTimings,
+      categories,
+    );
+    if (!windowCheck.ok) {
+      return {
+        ok: false,
+        code: "CATEGORY_WINDOW",
+        conflict: windowCheck.conflict === true,
+        error: windowCheck.error,
+      };
+    }
+  }
 
   const reserved = await reserveSlot(shop._id, resolved.slot.start, settings.capacity);
   if (!reserved.ok) return { ok: false, error: reserved.error };

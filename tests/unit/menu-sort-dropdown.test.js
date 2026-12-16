@@ -182,6 +182,24 @@ test("price desc sorts available high-first with name tiebreak, unavailable last
   assert.deepEqual(names, ["a", "b", "c", "off"]);
 });
 
+test("price sorts pin unavailable-today tier above permanently unavailable tier", () => {
+  const items = [
+    { name: "off", price: 1, manualAvailable: false, available: false },
+    { name: "closed-b", price: 500, manualAvailable: true, available: false, categoryClosed: true },
+    { name: "high", price: 30, manualAvailable: true, available: true },
+    { name: "closed-a", price: 2, manualAvailable: true, available: false, categoryClosed: true },
+    { name: "low", price: 10, manualAvailable: true, available: true },
+  ];
+  assert.deepEqual(
+    sortMenuItemsByPrice(items, "asc").map((item) => item.name),
+    ["low", "high", "closed-b", "closed-a", "off"],
+  );
+  assert.deepEqual(
+    sortMenuItemsByPrice(items, "desc").map((item) => item.name),
+    ["high", "low", "closed-b", "closed-a", "off"],
+  );
+});
+
 test("best-seller filter keeps rank order and drops unranked items", () => {
   const items = [{ name: "b" }, { name: "a" }, { name: "c" }, { name: "zzz" }];
   const names = filterMenuItemsByBestSellerRank(items, ["a", "b", "c", "ghost"]).map(

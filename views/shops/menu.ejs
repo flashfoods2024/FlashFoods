@@ -95,17 +95,96 @@
     return form;
   }
 
+  function disabledAddButton() {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "action-btn action-btn--primary portal-btn btn--disabled";
+    button.disabled = true;
+    button.setAttribute("aria-disabled", "true");
+    button.textContent = "Add to Cart";
+    return button;
+  }
+
+  function rowCategoryState(row) {
+    return row.getAttribute("data-category-state") || "none";
+  }
+
+  function rowCategoryWindow(row) {
+    return row.getAttribute("data-category-pickup-window") || row.getAttribute("data-category-window") || "";
+  }
+
+  function setClosedHint(row, badge, show) {
+    if (!badge) return;
+    var hint = row.querySelector("[data-category-closed-hint]");
+    if (!show) {
+      if (hint) hint.remove();
+      return;
+    }
+    if (!hint) {
+      hint = document.createElement("div");
+      hint.className = "cell--muted small category-closed-hint";
+      hint.setAttribute("data-category-closed-hint", "");
+      hint.style.marginTop = "4px";
+      hint.textContent = "Back tomorrow";
+      badge.insertAdjacentElement("afterend", hint);
+    }
+  }
+
+  function renderBadge(row, update) {
+    var badge = row.querySelector("[data-availability-badge]");
+    if (!badge) return;
+    var state = rowCategoryState(row);
+    var pickupLabel = rowCategoryWindow(row);
+    badge.removeAttribute("data-category-pickup-chip");
+    if (update.outOfStock) {
+      setClosedHint(row, badge, false);
+      badge.className = "avail-badge avail-badge--no portal-pill";
+      badge.textContent = "Out of Stock";
+    } else if (!update.available) {
+      setClosedHint(row, badge, false);
+      badge.className = "avail-badge avail-badge--no portal-pill";
+      badge.textContent = "Unavailable";
+    } else if (state === "closed") {
+      badge.className = "avail-badge avail-badge--no avail-badge--closed portal-pill";
+      badge.textContent = "Unavailable today";
+      setClosedHint(row, badge, true);
+    } else if ((state === "before" || state === "open") && pickupLabel) {
+      setClosedHint(row, badge, false);
+      badge.className = "category-pickup-chip";
+      badge.setAttribute("data-category-pickup-chip", "");
+      badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span></span>';
+      badge.querySelector("span").textContent = "Pickup only " + pickupLabel;
+    } else {
+      setClosedHint(row, badge, false);
+      badge.className = "avail-badge avail-badge--yes portal-pill portal-pill--ok";
+      badge.textContent = "Available";
+    }
+  }
+
+  function renderAction(row, itemId, activeOrdering, available, outOfStock) {
+    var cell = row.querySelector("[data-availability-action]");
+    if (!cell) return;
+    cell.textContent = "";
+    if (!activeOrdering) cell.appendChild(ghost("Closed"));
+    else if (outOfStock) cell.appendChild(ghost("Out of Stock"));
+    else if (!available) cell.appendChild(ghost("Unavailable"));
+    else if (rowCategoryState(row) === "closed") cell.appendChild(disabledAddButton());
+    else cell.appendChild(addToCartForm(itemId));
+  }
+
   function renderAvailability(update) {
     var row = document.querySelector('tr[data-item-id="' + update.id + '"]');
     if (!row) return;
-    row.setAttribute("data-available", update.available ? "true" : "false");
-
-    var badge = row.querySelector("[data-availability-badge]");
-    if (badge) {
-      var ok = update.available && !update.outOfStock;
-      badge.className = "avail-badge avail-badge--" + (ok ? "yes" : "no") + " portal-pill" + (ok ? " portal-pill--ok" : "");
-      badge.textContent = update.outOfStock ? "Out of Stock" : (update.available ? "Available" : "Unavailable");
+    var state = rowCategoryState(row);
+    var effectiveAvailable = update.available && state !== "closed";
+    row.setAttribute("data-available", effectiveAvailable ? "true" : "false");
+    var availabilityTier = 2;
+    if (update.available && !update.outOfStock) {
+      availabilityTier = state === "closed" ? 1 : 0;
     }
+    row.setAttribute("data-availability-tier", String(availabilityTier));
+
+    renderBadge(row, update);
 
     var left = row.querySelector("[data-stock-left]");
     if (left) {
@@ -114,13 +193,7 @@
       left.hidden = !showLeft;
     }
 
-    var cell = row.querySelector("[data-availability-action]");
-    if (!cell) return;
-    cell.textContent = "";
-    if (!orderingOpen) cell.appendChild(ghost("Closed"));
-    else if (update.outOfStock) cell.appendChild(ghost("Out of Stock"));
-    else if (!update.available) cell.appendChild(ghost("Unavailable"));
-    else cell.appendChild(addToCartForm(update.id));
+    renderAction(row, update.id, orderingOpen, update.available, update.outOfStock);
   }
 
   var shopAvailabilityRoot = document.querySelector("[data-shop-availability]");
@@ -130,16 +203,17 @@
       if (!status || typeof status.available !== "boolean") return;
       orderingOpen = status.available;
       document.querySelectorAll("tr[data-item-id]").forEach(function (row) {
-        var cell = row.querySelector("[data-availability-action]");
-        if (!cell) return;
         var badge = row.querySelector("[data-availability-badge]");
-        var itemAvailable = row.getAttribute("data-available") === "true";
         var badgeText = badge ? badge.textContent.trim() : "";
-        cell.textContent = "";
-        if (!orderingOpen) cell.appendChild(ghost("Closed"));
-        else if (badgeText === "Out of Stock") cell.appendChild(ghost("Out of Stock"));
-        else if (!itemAvailable) cell.appendChild(ghost("Unavailable"));
-        else cell.appendChild(addToCartForm(row.getAttribute("data-item-id")));
+        var outOfStock = badgeText === "Out of Stock";
+        var available = !outOfStock && badgeText !== "Unavailable";
+        renderAction(
+          row,
+          row.getAttribute("data-item-id"),
+          orderingOpen,
+          available,
+          outOfStock,
+        );
       });
     });
   }

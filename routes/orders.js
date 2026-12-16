@@ -83,12 +83,19 @@ function withVendorContact(order) {
 // Reserve the pickup slot using the server-authoritative preparation time:
 // the MAX effective prep across the DB-built order lines. Client-submitted
 // values never influence this calculation.
-function reserveOrderPickupSlot(shop, orderItems, pickupTime) {
+function reserveOrderPickupSlot(
+  shop,
+  orderItems,
+  pickupTime,
+  categoryTimings = [],
+  pickupCategories = [],
+) {
   return reservePickupSlot(
     shop,
     pickupTime,
     new Date(),
     effectiveOrderPrepTimeMinutes(orderItems, globalPrepTimeMinutes(shop)),
+    { categoryTimings, categories: pickupCategories },
   );
 }
 
@@ -146,6 +153,7 @@ export async function buildOrderItemsFromCart(cart, shop, orderType, fulfillment
   const orderItems = [];
   const unavailableItems = [];
   const invalidQuantityItems = [];
+  const pickupCategories = new Set();
   let foodTotalPaise = 0;
   for (const line of cart.items) {
     const storedItem = byId.get(String(line.menuItemId));
@@ -181,6 +189,7 @@ export async function buildOrderItemsFromCart(cart, shop, orderType, fulfillment
       variantPrice: variantPrice,
       prepTimeMinutes: prepTimeSnapshot(m.prepTimeMinutes),
     });
+    if (String(m.category || "").trim()) pickupCategories.add(String(m.category).trim());
     foodTotalPaise += unitPaise * q;
   }
   if (unavailableItems.length) return { unavailableItems };
@@ -199,6 +208,7 @@ export async function buildOrderItemsFromCart(cart, shop, orderType, fulfillment
   // rupees for storage/display. This is the single source of order amounts.
   return {
     orderItems,
+    pickupCategories: [...pickupCategories],
     foodTotal: fromPaise(foodTotalPaise),
     foodTotalPaise,
     total: fromPaise(totalPaise),
@@ -346,7 +356,7 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge, totalPaise } = built;
+      const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
       // Delivery orders do not use a pickup slot or pickup time.
       let pickupReservation = { ok: true, date: null, reserved: false };
@@ -355,6 +365,8 @@ ordersRouter.post(
           shop,
           orderItems,
           pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
         );
         if (!pickupReservation.ok) {
           return res.status(400).json({ error: pickupReservation.error });
@@ -696,7 +708,7 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge } = built;
+      const { orderItems, total, parcelCharge, pickupCategories } = built;
 
       const { merchantKey, salt, baseUrl } = getEasebuzzFromShop(shop);
       if (!merchantKey || !salt) {
@@ -712,6 +724,8 @@ ordersRouter.post(
           shop,
           orderItems,
           pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
         );
         if (!pickupReservation.ok) {
           return res.status(400).json({ error: pickupReservation.error });
@@ -1003,7 +1017,7 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge, totalPaise } = built;
+      const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
       const phonepe = getPhonepeFromShop(shop);
       if (!phonepe.clientId || !phonepe.clientSecret) {
@@ -1019,6 +1033,8 @@ ordersRouter.post(
           shop,
           orderItems,
           pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
         );
         if (!pickupReservation.ok) {
           return res.status(400).json({ error: pickupReservation.error });
@@ -1402,7 +1418,7 @@ ordersRouter.post(
       req.flash("error", buildError);
       return res.redirect("/cart");
     }
-    const { orderItems, total, parcelCharge, totalPaise } = built;
+    const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
     // Delivery orders do not use a pickup slot or pickup time.
     let pickupReservation = { ok: true, date: null, reserved: false };
@@ -1411,8 +1427,13 @@ ordersRouter.post(
         shop,
         orderItems,
         req.body.pickupTime,
+        shop.categoryTimings || [],
+        pickupCategories,
       );
       if (!pickupReservation.ok) {
+        if (pickupReservation.code === "CATEGORY_WINDOW" && wantsJson) {
+          return res.status(400).json({ error: pickupReservation.error });
+        }
         req.flash("error", pickupReservation.error);
         return res.redirect("/cart");
       }

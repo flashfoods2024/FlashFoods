@@ -12,7 +12,11 @@ import { chromium } from "@playwright/test";
 import { Shop } from "../../models/Shop.js";
 import { MenuItem } from "../../models/MenuItem.js";
 import { shopsRouter } from "../../routes/shops.js";
-import { isMenuItemOrderable } from "../../utils/inventory.js";
+import {
+  decorateMenuItem,
+  getMenuItemAvailabilityTier,
+  isMenuItemOrderable,
+} from "../../utils/inventory.js";
 import { sortMenuItemsByAvailability } from "../../utils/menu-sort.js";
 import { formatLocalDateTime, formatPickupTime, getPickupUrgency } from "../../utils/time.js";
 
@@ -140,6 +144,81 @@ test("mixed availability is partitioned with the existing order kept inside each
     "Badam Milk",
     "Cold Coffee",
   ]);
+});
+
+function tierItem(name, { manualAvailable = true, stock = null, categoryClosed = false } = {}) {
+  return {
+    _id: name,
+    name,
+    manualAvailable,
+    available: manualAvailable && !categoryClosed && (stock === null || stock > 0),
+    categoryClosed,
+    ...(stock !== null ? { inventoryEnabled: true, inventoryStock: stock } : {}),
+  };
+}
+
+test("3-tier availability order: available -> unavailable today -> permanently unavailable", () => {
+  const items = [
+    tierItem("Permanent Manual", { manualAvailable: false }),
+    tierItem("Closed A", { categoryClosed: true }),
+    tierItem("Available A"),
+    tierItem("Permanent Stock", { stock: 0 }),
+    tierItem("Closed B", { categoryClosed: true }),
+    tierItem("Available B"),
+    tierItem("Closed Manual", { categoryClosed: true, manualAvailable: false }),
+    tierItem("Closed Stock", { categoryClosed: true, stock: 0 }),
+  ];
+  assert.deepEqual(
+    names(sortMenuItemsByAvailability(items)),
+    [
+      "Available A",
+      "Available B",
+      "Closed A",
+      "Closed B",
+      "Permanent Manual",
+      "Permanent Stock",
+      "Closed Manual",
+      "Closed Stock",
+    ],
+  );
+  assert.equal(getMenuItemAvailabilityTier(items[1]), 1);
+  assert.equal(getMenuItemAvailabilityTier(items[0]), 2);
+  assert.equal(getMenuItemAvailabilityTier(items[6]), 2);
+  assert.equal(getMenuItemAvailabilityTier(items[7]), 2);
+});
+
+test("decorateMenuItem exposes availabilityTier without changing existing flags", () => {
+  const timings = [{ category: "Breakfast", startTime: "09:00", endTime: "11:00" }];
+  const base = {
+    name: "Idli",
+    category: "Breakfast",
+    price: 40,
+    manualAvailable: true,
+    inventoryEnabled: true,
+    inventoryStock: 5,
+  };
+  const open = decorateMenuItem(
+    { ...base },
+    { categoryTimings: timings, now: new Date("2026-12-16T04:30:00.000Z") }, // 10:00 IST
+  );
+  assert.equal(open.available, true);
+  assert.equal(open.categoryClosed, false);
+  assert.equal(open.availabilityTier, 0);
+  const closed = decorateMenuItem(
+    { ...base },
+    { categoryTimings: timings, now: new Date("2026-12-16T06:30:00.000Z") }, // 12:00 IST
+  );
+  assert.equal(closed.available, false);
+  assert.equal(closed.categoryClosed, true);
+  assert.equal(closed.outOfStock, false);
+  assert.equal(closed.availabilityTier, 1);
+  const closedManualOff = decorateMenuItem(
+    { ...base, manualAvailable: false },
+    { categoryTimings: timings, now: new Date("2026-12-16T06:30:00.000Z") },
+  );
+  assert.equal(closedManualOff.available, false);
+  assert.equal(closedManualOff.categoryClosed, true);
+  assert.equal(closedManualOff.availabilityTier, 2);
 });
 
 test("an entirely available menu keeps its existing order", () => {

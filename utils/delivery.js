@@ -6,7 +6,87 @@
 // (source: "text") is accepted when GPS is denied. When coordinates are
 // present both must be finite and in range.
 
+import {
+  formatTimeLabel,
+  istMinutesOfDay,
+  normalizeTime,
+  parseTimeToMinutes,
+} from "./shop-hours.js";
+
 export const FULFILLMENT_TYPES = ["pickup", "delivery"];
+
+// Validate a delivery start/end pair from a form. Both blank clears the
+// window (unrestricted); one filled without the other or an invalid/equal
+// time is rejected. Returns { ok: true, deliveryStartTime, deliveryEndTime }
+// with canonical "HH:MM" values, or { ok: false, error }.
+export function validateDeliveryWindow(startTime, endTime) {
+  const hasStart =
+    startTime !== undefined && startTime !== null && String(startTime).trim() !== "";
+  const hasEnd =
+    endTime !== undefined && endTime !== null && String(endTime).trim() !== "";
+
+  if (!hasStart && !hasEnd) {
+    return { ok: true, deliveryStartTime: "", deliveryEndTime: "" };
+  }
+  if (!hasStart || !hasEnd) {
+    return {
+      ok: false,
+      error: "Set both delivery start and end time, or leave both blank.",
+    };
+  }
+
+  const start = normalizeTime(String(startTime));
+  if (start === null) {
+    return { ok: false, error: "Delivery start time must be a valid time (HH:MM)." };
+  }
+  const end = normalizeTime(String(endTime));
+  if (end === null) {
+    return { ok: false, error: "Delivery end time must be a valid time (HH:MM)." };
+  }
+  if (start === end) {
+    return {
+      ok: false,
+      error: "Delivery start and end time cannot be the same.",
+    };
+  }
+  return { ok: true, deliveryStartTime: start, deliveryEndTime: end };
+}
+
+// Stored delivery window in minutes, or null when unset/partial/invalid
+// (treated as unrestricted).
+export function getDeliveryWindow(shop) {
+  const start = parseTimeToMinutes(shop?.deliveryStartTime);
+  const end = parseTimeToMinutes(shop?.deliveryEndTime);
+  if (start === null || end === null || start === end) return null;
+  return {
+    startTime: normalizeTime(shop.deliveryStartTime),
+    endTime: normalizeTime(shop.deliveryEndTime),
+    start,
+    end,
+  };
+}
+
+// True when `now` is inside the shop's daily delivery window (IST). Same-day
+// windows are start-inclusive and end-exclusive; start > end spans midnight.
+// A missing or invalid window never restricts delivery.
+export function isWithinDeliveryWindow(shop, now = new Date()) {
+  const window = getDeliveryWindow(shop);
+  if (!window) return true;
+  const minutes = istMinutesOfDay(now);
+  if (window.start < window.end) return minutes >= window.start && minutes < window.end;
+  return minutes >= window.start || minutes < window.end;
+}
+
+// View/validation summary. `configured: false` means no window restriction.
+export function getDeliveryWindowSummary(shop, now = new Date()) {
+  const window = getDeliveryWindow(shop);
+  if (!window) return { configured: false, active: true, label: "" };
+  return {
+    configured: true,
+    active: isWithinDeliveryWindow(shop, now),
+    label: `${formatTimeLabel(window.startTime)} – ${formatTimeLabel(window.endTime)}`,
+  };
+}
 
 export function normalizeFulfillmentType(value) {
   if (value === undefined || value === null) return { ok: true, value: "pickup" };
@@ -89,7 +169,12 @@ export function normalizeDeliveryAddress(raw) {
 // Validate a checkout request's fulfillment fields against the persisted shop.
 // Returns { ok: true, fulfillmentType, deliveryFeePaise, deliveryAddress } or
 // { ok: false, error }.
-export function validateDeliveryRequest({ shop, fulfillmentType, deliveryAddress }) {
+export function validateDeliveryRequest({
+  shop,
+  fulfillmentType,
+  deliveryAddress,
+  now = new Date(),
+}) {
   const normalized = normalizeFulfillmentType(fulfillmentType);
   if (!normalized.ok) return normalized;
   const type = normalized.value;
@@ -105,6 +190,12 @@ export function validateDeliveryRequest({ shop, fulfillmentType, deliveryAddress
 
   if (!shop || shop.deliveryEnabled !== true) {
     return { ok: false, error: "Delivery is not available for this shop." };
+  }
+
+  const deliveryWindow = getDeliveryWindow(shop);
+  if (deliveryWindow && !isWithinDeliveryWindow(shop, now)) {
+    const label = `${formatTimeLabel(deliveryWindow.startTime)} – ${formatTimeLabel(deliveryWindow.endTime)}`;
+    return { ok: false, error: `Delivery is available only ${label} (IST).` };
   }
 
   const address = normalizeDeliveryAddress(deliveryAddress);

@@ -190,22 +190,24 @@
         <label class="btn btn--filled fulfillment-option" data-value="pickup">
           <input type="radio" name="fulfillmentType" value="pickup" checked style="display:none;" /> Pickup
         </label>
-        <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+        <% if (typeof deliveryAvailable !== 'undefined' && deliveryAvailable) { %>
         <label class="btn btn--outline fulfillment-option" data-value="delivery">
           <input type="radio" name="fulfillmentType" value="delivery" style="display:none;" /> Delivery
         </label>
         <% } %>
       </div>
       <p class="muted small" style="margin-top:4px;">
-        <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+        <% if (typeof deliveryAvailable !== 'undefined' && deliveryAvailable) { %>
           Choose Delivery to get your order delivered for a ₹<%= ((Number(deliveryFeePaise) || 0) / 100).toFixed(2) %> delivery fee.
+        <% } else if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled && typeof deliveryWindow !== 'undefined' && deliveryWindow.configured) { %>
+          Delivery available <%= deliveryWindow.label %>.
         <% } else { %>
           Pickup at the canteen counter.
         <% } %>
       </p>
     </div>
 
-    <% if (typeof deliveryEnabled !== 'undefined' && deliveryEnabled) { %>
+    <% if (typeof deliveryAvailable !== 'undefined' && deliveryAvailable) { %>
     <div id="delivery-address-section" class="delivery-address-section" style="display:none;">
       <h2 class="h2 portal-ink" style="margin-top:0;">Delivery address</h2>
       <p class="muted small" style="margin-top:0;">Drop a pin or use your location. If GPS is denied, type your address and continue.</p>
@@ -245,6 +247,7 @@
           Choose when you plan to collect your order.
         <% } %>
       </p>
+      <p id="pickup-window-notice" class="muted small" role="alert" style="color: var(--danger); font-weight: 700; margin: 6px 0 0;" <%= typeof pickupNotice !== "undefined" && pickupNotice ? '' : 'hidden' %>><%= typeof pickupNotice !== "undefined" ? pickupNotice : "" %></p>
     </div>
 
     <div class="row row--split">
@@ -253,15 +256,15 @@
       </form>
 
       <% if (shop && shop.paymentGateway === "razorpay") { %>
-        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with Razorpay
         </button>
       <% } else if (shop && shop.paymentGateway === "easebuzz") { %>
-        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with Easebuzz
         </button>
       <% } else if (shop && shop.paymentGateway === "phonepe") { %>
-        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected || !cartOrderable ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with PhonePe
         </button>
       <% } else { %>
@@ -300,11 +303,14 @@
   totalPaise: subtotalPaise - discountPaise + parcelChargePaise,
   allVariantsSelected,
   cartOrderable,
+  pickupBlocked: typeof pickupBlocked !== "undefined" ? pickupBlocked === true : false,
+  pickupNotice: typeof pickupNotice !== "undefined" ? pickupNotice : "",
   empty: lines.length === 0,
   parcelChargeEnabled: shop?.parcelChargeEnabled === true,
   slotsFromServer: Boolean(slotAvailability && slotAvailability.enabled),
   minPrepMinutes: typeof effectivePrepMinutes === "number" && effectivePrepMinutes > 0 ? effectivePrepMinutes : 0,
   deliveryEnabled: typeof deliveryEnabled !== "undefined" ? deliveryEnabled === true : false,
+  deliveryAvailable: typeof deliveryAvailable !== "undefined" ? deliveryAvailable === true : false,
   deliveryFeePaise: typeof deliveryFeePaise !== "undefined" ? Number(deliveryFeePaise) || 0 : 0,
 }).replace(/</g, "\\u003c") %></script>
 
@@ -313,6 +319,8 @@
 
   var allVariantsSelected = cartInitialState.allVariantsSelected;
   var cartOrderable = cartInitialState.cartOrderable;
+  var pickupBlocked = cartInitialState.pickupBlocked === true;
+  var pickupNotice = cartInitialState.pickupNotice || "";
 
   // ── ORDER TYPE TOGGLE ──
   var orderTypeRadios = document.querySelectorAll('input[name="orderType"]');
@@ -322,7 +330,7 @@
   var cartDiscountPercent = cartInitialState.discountPercent;
   var cartDiscountPaise = cartInitialState.discountPaise;
   var parcelChargePaise = cartInitialState.parcelChargePaise;
-  var deliveryEnabled = cartInitialState.deliveryEnabled === true;
+  var deliveryAvailable = cartInitialState.deliveryAvailable === true;
   var deliveryFeePaise = Number(cartInitialState.deliveryFeePaise) || 0;
   var parcelRow = document.getElementById("parcel-charge-row");
   var parcelAmountEl = document.getElementById("parcel-charge-amount");
@@ -337,7 +345,7 @@
 
   function getFulfillmentType() {
     var checked = document.querySelector('input[name="fulfillmentType"]:checked');
-    return checked && checked.value === "delivery" && deliveryEnabled ? "delivery" : "pickup";
+    return checked && checked.value === "delivery" && deliveryAvailable ? "delivery" : "pickup";
   }
 
   function updateParcelDisplay() {
@@ -363,7 +371,7 @@
 
   function updatePayButtons() {
     document.querySelectorAll("#rzp-button, #easebuzz-button, #phonepe-button").forEach(function(btn) {
-      btn.disabled = !allVariantsSelected || !cartOrderable;
+      btn.disabled = !allVariantsSelected || !cartOrderable || pickupBlocked;
     });
   }
 
@@ -437,7 +445,7 @@
   }
 
   function showDeliveryMap(lat, lng) {
-    if (!deliveryEnabled || !deliveryMapEl) return;
+    if (!deliveryAvailable || !deliveryMapEl) return;
     deliveryMapEl.style.display = "";
     loadLeaflet(function () {
       if (!window.L) return;
@@ -541,7 +549,7 @@
   var fulfillmentOptions = document.querySelectorAll(".fulfillment-option");
   fulfillmentOptions.forEach(function (label) {
     label.addEventListener("click", function () {
-      if (label.getAttribute("data-value") === "delivery" && !deliveryEnabled) return;
+      if (label.getAttribute("data-value") === "delivery" && !deliveryAvailable) return;
       fulfillmentOptions.forEach(function (l) {
         l.className = l.className.replace(/btn--filled|btn--outline/g, "").trim() + " btn btn--outline";
       });
@@ -754,6 +762,13 @@
 
     allVariantsSelected = state.allVariantsSelected;
     cartOrderable = state.cartOrderable;
+    pickupBlocked = state.pickupBlocked === true;
+    pickupNotice = state.pickupNotice || "";
+    var pickupNoticeEl = document.getElementById("pickup-window-notice");
+    if (pickupNoticeEl) {
+      pickupNoticeEl.textContent = pickupNotice;
+      pickupNoticeEl.hidden = !pickupNotice;
+    }
     updatePayButtons();
     updateParcelDisplay();
 

@@ -608,6 +608,9 @@
 <div class="card">
   <h2 class="h2" style="margin-top:0;">Category Timings</h2>
   <p class="muted small" style="margin-top:0;">Restrict a category to a daily window (IST). Items in a timed category show as unavailable outside it. Leave every row blank to remove all timings. Click the remove button to delete a row.</p>
+  <% if (existingTimings.length === 0) { %>
+    <p class="muted small" data-category-timings-empty-hint style="margin:0 0 12px;">No timings set — all categories are available at any time. Add a timing to restrict a category to a daily window.</p>
+  <% } %>
   <form method="post" action="<%= categoryTimingsAction %>" class="form">
     <div id="category-timings-container"
          data-category-timings-container
@@ -692,7 +695,7 @@
       <div class="timing-row timing-template" data-timing-template hidden style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:end;padding:10px 0;border-top:1px solid #f3f4f6;">
         <label>
           <span>Category</span>
-          <select name="timings[__INDEX__][category]" class="timing-category-select">
+          <select data-name-template="timings[__INDEX__][category]" disabled class="timing-category-select">
             <option value="">Select category</option>
             <% shopCategories.forEach(function (cat) { %>
               <option value="<%= cat %>"><%= cat %></option>
@@ -701,11 +704,11 @@
         </label>
         <label>
           <span>From</span>
-          <input name="timings[__INDEX__][startTime]" type="time" class="timing-time-input" />
+          <input data-name-template="timings[__INDEX__][startTime]" type="time" disabled class="timing-time-input" />
         </label>
         <label>
           <span>To</span>
-          <input name="timings[__INDEX__][endTime]" type="time" class="timing-time-input" />
+          <input data-name-template="timings[__INDEX__][endTime]" type="time" disabled class="timing-time-input" />
         </label>
         <button type="button" class="btn-remove btn btn--ghost btn--small" aria-label="Remove timing" style="height: 42px; align-self: end;">×</button>
       </div>
@@ -823,6 +826,29 @@
         <line x1="12" y1="8" x2="12" y2="8.01"></line>
       </svg>
       <span>Customers selecting Delivery will automatically be charged this amount. Historical orders are unaffected.</span>
+    </div>
+  </div>
+
+  <div class="shop-settings-card__row" style="margin-top:12px;">
+    <div class="shop-settings-field">
+      <label for="shop-delivery-start">Delivery from</label>
+      <div class="shop-settings-input">
+        <input id="shop-delivery-start" name="deliveryStartTime" type="time"
+          value="<%= shop.deliveryStartTime || "" %>" />
+      </div>
+      <label for="shop-delivery-end" style="margin-top:10px;">Delivery until</label>
+      <div class="shop-settings-input">
+        <input id="shop-delivery-end" name="deliveryEndTime" type="time"
+          value="<%= shop.deliveryEndTime || "" %>" />
+      </div>
+    </div>
+    <div class="shop-settings-hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <line x1="12" y1="11" x2="12" y2="16"></line>
+        <line x1="12" y1="8" x2="12" y2="8.01"></line>
+      </svg>
+      <span>Optional daily delivery window (IST). Leave both blank to allow delivery at any time. A window crossing midnight (e.g. 22:00 to 02:00) is supported.</span>
     </div>
   </div>
 
