@@ -8520,5 +8520,316 @@
     "command": "report",
     "plan": "default-menu-order-monthly-best-sellers-first-av-2026-12-16",
     "report": ".AI/reports/implementation/default-menu-order-monthly-best-sellers-first-av-2026-12-16-2026-12-16-140523.md"
+  },
+  {
+    "at": "2026-12-16T14:21:11.030Z",
+    "command": "plan",
+    "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
+    "taskId": "T-20261216-09",
+    "areas": []
+  },
+  {
+    "at": "2026-12-16T14:21:31.722Z",
+    "command": "run",
+    "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
+    "handoff": ".AI/plans/active/tier-1-monthly-best-seller-sort-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Tier 1 monthly sort",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 2,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-16T14:25:00.922Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:26:51.406Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:26:58.433Z",
+    "command": "report",
+    "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
+    "report": ".AI/reports/implementation/tier-1-monthly-best-seller-sort-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T14:31:27.014Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:33:18.258Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T14:33:25.057Z",
+    "command": "run",
+    "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
+    "handoff": ".AI/plans/active/tier-1-monthly-best-seller-sort-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Commit + push tier-1 monthly sort to feature branch",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 6,
+      "untracked": 7,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-16T14:33:25.103Z",
+    "command": "report",
+    "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
+    "report": ".AI/reports/implementation/tier-1-monthly-best-seller-sort-2026-12-16-2026-12-16-143325.md"
   }
 ]
