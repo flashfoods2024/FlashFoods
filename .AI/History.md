@@ -1137,3 +1137,45 @@ polls `/api/orders/:id/status` every 5s and reloads); `utils/payment-confirmatio
 (payment/webhook logic intentionally untouched); stock is deducted at payment
 confirmation, not completion (existing pickup inventory semantics preserved);
 there is no customer-initiated cancel endpoint (vendor cancel route only).
+
+**Delivery map tiles switched to keyless Esri World Street Map (2026-12-16).**
+`views/cart/index.ejs` now uses the Esri World Street Map tile template
+`https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}`
+with `maxZoom: 19` and `attribution: "&copy; Esri"` instead of CARTO, removing the
+"API KEY REQUIRED" watermark without adding any key. The existing `tileerror`
+fallback and all geolocation/pin behaviour are unchanged.
+`tests/unit/delivery-browser-flow.test.js` asserts the Esri URL and attribution
+(7/7 pass). `node scripts/check-goal.mjs` → 13/13. `verify --full` → 956/958,
+only the 2 deferred Category Timings failures (`inventory.test.js:658`,
+`shop-hours.test.js:1621`). Real-device tile rendering not viewed here.
+
+**Delivery Timings (2026-12-16).** Added an optional daily delivery window to
+the Shop Delivery card: additive `Shop.deliveryStartTime` / `deliveryEndTime`
+("HH:MM" IST, default ""). `utils/delivery.js` adds validation plus same-day
+and past-midnight IST matching (start inclusive, end exclusive; empty, partial
+or invalid window = unrestricted) and enforces it in `validateDeliveryRequest`
+(all four checkout paths already call it; pickup returns before the check).
+`POST /vendor/menu/delivery` validates the window first and rejects partial,
+invalid or equal times without saving anything; blank both clears the window.
+The cart hides Delivery and shows "Delivery available <window>" when outside
+the window; cart hint/layout and pickup flow are otherwise unchanged. Tests
+extended: `delivery-settings.test.js` 14/14, `delivery-checkout.test.js` 20/20,
+`delivery-browser-flow.test.js` 9/9. `verify --full` 972 tests, 970 pass,
+2 fail (the same deferred `inventory.test.js:658` and
+`shop-hours.test.js:1621`). `check-goal.mjs` 13/13.
+
+**Promo carousel restyle + auto-rotate (2026-12-16).** `views/partials/promo-carousel.ejs`
+now renders a horizontal split card: text panel left (title, italic subtitle,
+orange gradient pill CTA) and image right inside one `/promotions/:id/click`
+link; `public/styles.css` styles the 55/45 split, rounded 20px card, warm
+cream/orange surface and stacks text above image under 480px. Dots stay
+orange-pill/grey and only render for 2+ slides. `public/js/promo-carousel.js`
+adds 5s auto-rotate with wrap, pauses on hover, touch, hidden tab and
+prefers-reduced-motion, while keeping dot-click and swipe. New
+`tests/unit/promo-carousel-browser.test.js` boots the real server on in-memory
+Mongo, seeds 2 live promos, logs in as student and verifies split structure,
+2 dots, dot switch, click increment, no overflow at 320/375/390/768, mobile
+stacking and auto-rotate. `promotion.test.js` stays 18/18; `verify --full`
+973 tests / 971 pass / 2 fail (same deferred Category Timings failures);
+`check-goal.mjs` 13/13. Guests still see no promos because home query stays
+inside `if (req.user)` (unchanged, noted only).

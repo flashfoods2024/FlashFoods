@@ -4973,5 +4973,2980 @@
         "ok": true
       }
     ]
+  },
+  {
+    "at": "2026-12-16T10:24:48.671Z",
+    "command": "plan",
+    "plan": "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16",
+    "taskId": "T-20261216-01",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T10:24:55.394Z",
+    "command": "run",
+    "plan": "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16",
+    "handoff": ".AI/plans/active/switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Fixing CARTO watermark with Esri tiles",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 26,
+      "untracked": 6,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T10:28:18.507Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:30:21.505Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:32:24.238Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:32:44.293Z",
+    "command": "report",
+    "plan": "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16",
+    "report": ".AI/reports/implementation/switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T10:36:09.312Z",
+    "command": "run",
+    "plan": "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16",
+    "handoff": ".AI/plans/active/switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Commit Esri tile fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 29,
+      "untracked": 11,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T10:36:13.535Z",
+    "command": "report",
+    "plan": "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16",
+    "report": ".AI/reports/implementation/switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16-2026-12-16-103613.md"
+  },
+  {
+    "at": "2026-12-16T10:37:11.877Z",
+    "command": "plan",
+    "plan": "delivery-timings-daily-delivery-window-on-shop-d-2026-12-16",
+    "taskId": "T-20261216-02",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T10:37:53.904Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:40:57.610Z",
+    "command": "run",
+    "plan": "delivery-timings-daily-delivery-window-on-shop-d-2026-12-16",
+    "handoff": ".AI/plans/active/delivery-timings-daily-delivery-window-on-shop-d-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Build delivery timings",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 27,
+      "untracked": 15,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T10:46:47.791Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:48:48.852Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:49:07.556Z",
+    "command": "report",
+    "plan": "delivery-timings-daily-delivery-window-on-shop-d-2026-12-16",
+    "report": ".AI/reports/implementation/delivery-timings-daily-delivery-window-on-shop-d-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T10:49:32.547Z",
+    "command": "plan",
+    "plan": "read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16",
+    "taskId": "T-20261216-03",
+    "areas": []
+  },
+  {
+    "at": "2026-12-16T10:49:43.524Z",
+    "command": "run",
+    "plan": "read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16",
+    "handoff": ".AI/plans/active/read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only promo diagnosis",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 36,
+      "untracked": 21,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T10:50:19.635Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T10:50:29.702Z",
+    "command": "report",
+    "plan": "read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16",
+    "report": ".AI/reports/implementation/read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T10:52:28.413Z",
+    "command": "plan",
+    "plan": "fix-category-timings-browser-save-flow-cart-page-2026-12-16",
+    "taskId": "T-20261216-04",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T10:52:51.116Z",
+    "command": "run",
+    "plan": "fix-category-timings-browser-save-flow-cart-page-2026-12-16",
+    "handoff": ".AI/plans/active/fix-category-timings-browser-save-flow-cart-page-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Category timings fixes",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 36,
+      "untracked": 26,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T10:54:05.572Z",
+    "command": "plan",
+    "plan": "redesign-promo-carousel-to-match-reference-auto--2026-12-16",
+    "taskId": "T-20261216-05",
+    "areas": []
+  },
+  {
+    "at": "2026-12-16T10:55:12.043Z",
+    "command": "run",
+    "plan": "redesign-promo-carousel-to-match-reference-auto--2026-12-16",
+    "handoff": ".AI/plans/active/redesign-promo-carousel-to-match-reference-auto--2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Promo carousel redesign",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 38,
+      "untracked": 29,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T11:02:48.339Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:04:54.201Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:05:09.908Z",
+    "command": "report",
+    "plan": "redesign-promo-carousel-to-match-reference-auto--2026-12-16",
+    "report": ".AI/reports/implementation/redesign-promo-carousel-to-match-reference-auto--2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T11:17:05.451Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:21:14.916Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:23:02.018Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:24:47.157Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:24:53.371Z",
+    "command": "report",
+    "plan": "fix-category-timings-browser-save-flow-cart-page-2026-12-16",
+    "report": ".AI/reports/implementation/fix-category-timings-browser-save-flow-cart-page-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T11:53:06.572Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T11:55:06.830Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T12:17:54.401Z",
+    "command": "plan",
+    "plan": "category-timings-v2-pickup-window-rule-before-op-2026-12-16",
+    "taskId": "T-20261216-06",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T12:20:08.011Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T12:25:17.927Z",
+    "command": "run",
+    "plan": "category-timings-v2-pickup-window-rule-before-op-2026-12-16",
+    "handoff": ".AI/plans/active/category-timings-v2-pickup-window-rule-before-op-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Build Category Timings v2",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 41,
+      "untracked": 45,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T12:39:21.431Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T12:41:21.396Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T12:41:30.468Z",
+    "command": "report",
+    "plan": "category-timings-v2-pickup-window-rule-before-op-2026-12-16",
+    "report": ".AI/reports/implementation/category-timings-v2-pickup-window-rule-before-op-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T13:00:20.372Z",
+    "command": "plan",
+    "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+    "taskId": "T-20261216-07",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "models/MenuItem.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-16T13:01:32.622Z",
+    "command": "run",
+    "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+    "handoff": ".AI/plans/active/menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Menu UI fixes",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 48,
+      "untracked": 51,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T13:06:14.769Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:08:07.384Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:08:12.593Z",
+    "command": "report",
+    "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+    "report": ".AI/reports/implementation/menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-16T13:12:42.610Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:14:33.824Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/menu-table.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/promo-carousel.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/orders.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/vendor.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-checkout.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-settings.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/pickup-slots.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/category-timings.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/delivery.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/inventory.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/menu-sort.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/pickup-slots.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T13:14:56.926Z",
+    "command": "run",
+    "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+    "handoff": ".AI/plans/active/menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Commit + push delivery branch features and .AI artifacts",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 27,
+      "untracked": 55,
+      "deleted": [
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15-101217.md",
+        ".AI/Reports/implementation/phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15-2026-12-15.md",
+        ".AI/Reports/implementation/phase-2-delivery-cart-address-module-order-creat-2026-12-15-2026-12-15.md",
+        ".AI/Reports/testing/verify-2026-12-15-095727.md",
+        ".AI/Reports/testing/verify-2026-12-15-103148.md",
+        ".AI/Reports/testing/verify-2026-12-15-103652.md",
+        ".AI/Reports/testing/verify-2026-12-15-111341.md",
+        ".AI/Reports/testing/verify-2026-12-15-111523.md",
+        ".AI/Reports/testing/verify-2026-12-15-111711.md",
+        ".AI/Reports/testing/verify-2026-12-15-111915.md",
+        ".AI/Reports/testing/verify-2026-12-15-112315.md",
+        ".AI/Reports/testing/verify-2026-12-15-112322.md",
+        ".AI/Reports/testing/verify-2026-12-15-112652.md",
+        ".AI/Reports/testing/verify-2026-12-15-113941.md",
+        ".AI/Reports/testing/verify-2026-12-15-114348.md",
+        ".AI/Reports/testing/verify-2026-12-15-114600.md",
+        ".AI/Reports/testing/verify-2026-12-15-115008.md",
+        ".AI/Reports/testing/verify-2026-12-15-120255.md",
+        ".AI/Reports/testing/verify-2026-12-15-120435.md",
+        ".AI/Reports/testing/verify-2026-12-15-143304.md",
+        ".AI/Reports/testing/verify-2026-12-15-143503.md",
+        ".AI/Reports/testing/verify-2026-12-15-152129.md",
+        ".AI/Reports/testing/verify-2026-12-15-152135.md",
+        ".AI/Reports/testing/verify-2026-12-15.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-16T13:14:56.975Z",
+    "command": "report",
+    "plan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
+    "report": ".AI/reports/implementation/menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16-2026-12-16-131456.md"
   }
 ]

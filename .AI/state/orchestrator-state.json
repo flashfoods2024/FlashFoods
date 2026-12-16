@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-15T15:21:35.307Z",
-  "lastVerifyResult": "pass",
-  "activePlan": "phase-3-delivery-lifecycle-vendor-handover-custo-2026-12-15",
+  "lastVerifyAt": "2026-12-16T13:14:33.819Z",
+  "lastVerifyResult": "fail",
+  "activePlan": "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -190,13 +190,56 @@
       "title": "Phase 3: delivery lifecycle, vendor handover, customer view,",
       "status": "in-progress",
       "created": "2026-12-15T11:28:43.145Z"
+    },
+    "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16": {
+      "taskId": "T-20261216-01",
+      "title": "Switch delivery cart map tiles to keyless Esri World Street ",
+      "status": "in-progress",
+      "created": "2026-12-16T10:24:48.665Z"
+    },
+    "delivery-timings-daily-delivery-window-on-shop-d-2026-12-16": {
+      "taskId": "T-20261216-02",
+      "title": "Delivery timings: daily delivery window on Shop Delivery set",
+      "status": "in-progress",
+      "created": "2026-12-16T10:37:11.870Z"
+    },
+    "read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16": {
+      "taskId": "T-20261216-03",
+      "title": "Read-only diagnosis of promotional carousel on student landi",
+      "status": "in-progress",
+      "created": "2026-12-16T10:49:32.539Z"
+    },
+    "fix-category-timings-browser-save-flow-cart-page-2026-12-16": {
+      "taskId": "T-20261216-04",
+      "title": "Fix category timings: browser save flow + cart page gap + UX",
+      "status": "in-progress",
+      "created": "2026-12-16T10:52:28.406Z"
+    },
+    "redesign-promo-carousel-to-match-reference-auto--2026-12-16": {
+      "taskId": "T-20261216-05",
+      "title": "Redesign promo carousel to match reference + auto-rotate + b",
+      "status": "in-progress",
+      "created": "2026-12-16T10:54:05.566Z"
+    },
+    "category-timings-v2-pickup-window-rule-before-op-2026-12-16": {
+      "taskId": "T-20261216-06",
+      "title": "Category Timings v2: pickup-window rule (before/open/closed)",
+      "status": "in-progress",
+      "created": "2026-12-16T12:17:54.395Z"
+    },
+    "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16": {
+      "taskId": "T-20261216-07",
+      "title": "Menu UI: hide native search clear X + 3-tier availability or",
+      "status": "in-progress",
+      "created": "2026-12-16T13:00:20.366Z"
     }
   },
   "blockers": [],
-  "rev": 113,
+  "rev": 151,
   "counters": {
     "20261211": 25,
-    "20261215": 3
+    "20261215": 3,
+    "20261216": 7
   },
-  "lastVerifyMode": "smoke"
+  "lastVerifyMode": "full"
 }
