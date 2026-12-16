@@ -620,7 +620,7 @@ test("browser: cancel in paid cancels and refunds, cancel in out_for_delivery is
   }
 });
 
-test("browser: delivery map uses CARTO tiles, draggable pin and tileerror fallback", async () => {
+test("browser: delivery map uses Esri tiles, draggable pin and tileerror fallback", async () => {
   const { context, page } = await newPage(
     { width: 390, height: 844 },
     {
@@ -683,12 +683,9 @@ test("browser: delivery map uses CARTO tiles, draggable pin and tileerror fallba
     assert.equal(config.mapId, "delivery-map");
     assert.equal(
       config.tile.url,
-      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
     );
-    assert.equal(
-      config.tile.options.attribution,
-      "&copy; OpenStreetMap contributors &copy; CARTO",
-    );
+    assert.equal(config.tile.options.attribution, "&copy; Esri");
     assert.equal(config.marker.options.draggable, true);
 
     await page.evaluate(() => window.__dragMarker(28.62, 77.22));
