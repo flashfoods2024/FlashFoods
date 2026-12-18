@@ -9742,5 +9742,725 @@
     "command": "report",
     "plan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
     "report": ".AI/reports/implementation/conservative-dead-code-cleanup-of-promo-carousel-2026-12-18-2026-12-18-103210.md"
+  },
+  {
+    "at": "2026-12-18T11:49:32.982Z",
+    "command": "plan",
+    "plan": "fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18",
+    "taskId": "T-20261218-06",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T11:49:37.284Z",
+    "command": "run",
+    "plan": "fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18",
+    "handoff": ".AI/plans/active/fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "3:1 promo upload alignment",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 2,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T11:52:22.486Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T11:54:09.414Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T11:54:14.569Z",
+    "command": "report",
+    "plan": "fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18",
+    "report": ".AI/reports/implementation/fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T13:19:40.705Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:21:28.682Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:21:37.100Z",
+    "command": "plan",
+    "plan": "add-per-click-promo-tracking-admin-click-details-2026-12-18",
+    "taskId": "T-20261218-07",
+    "areas": [
+      "routes/admin.js",
+      "utils/admin.js"
+    ]
+  },
+  {
+    "at": "2026-12-18T13:21:39.484Z",
+    "command": "run",
+    "plan": "add-per-click-promo-tracking-admin-click-details-2026-12-18",
+    "handoff": ".AI/plans/active/add-per-click-promo-tracking-admin-click-details-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Promotion click details",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 13,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T13:21:43.214Z",
+    "command": "report",
+    "plan": "add-per-click-promo-tracking-admin-click-details-2026-12-18",
+    "report": ".AI/reports/implementation/add-per-click-promo-tracking-admin-click-details-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T13:26:26.105Z",
+    "command": "plan",
+    "plan": "delete-all-orders-of-the-testing-shop-with-backu-2026-12-18",
+    "taskId": "T-20261218-08",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-18T13:26:29.072Z",
+    "command": "run",
+    "plan": "delete-all-orders-of-the-testing-shop-with-backu-2026-12-18",
+    "handoff": ".AI/plans/active/delete-all-orders-of-the-testing-shop-with-backu-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Testing-shop order cleanup",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 17,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T13:26:49.708Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:26:49.753Z",
+    "command": "report",
+    "plan": "delete-all-orders-of-the-testing-shop-with-backu-2026-12-18",
+    "report": ".AI/reports/implementation/delete-all-orders-of-the-testing-shop-with-backu-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T13:36:35.928Z",
+    "command": "plan",
+    "plan": "delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18",
+    "taskId": "T-20261218-09",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-18T13:36:39.826Z",
+    "command": "run",
+    "plan": "delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18",
+    "handoff": ".AI/plans/active/delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "₹1 test-order cleanup",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 22,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T13:36:59.744Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:36:59.789Z",
+    "command": "report",
+    "plan": "delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18",
+    "report": ".AI/reports/implementation/delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T13:39:57.492Z",
+    "command": "plan",
+    "plan": "delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18",
+    "taskId": "T-20261218-10",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-18T13:40:00.179Z",
+    "command": "run",
+    "plan": "delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18",
+    "handoff": ".AI/plans/active/delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "₹1 test-order cleanup",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 27,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T13:40:24.387Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:40:24.438Z",
+    "command": "report",
+    "plan": "delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18",
+    "report": ".AI/reports/implementation/delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T13:43:03.797Z",
+    "command": "plan",
+    "plan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
+    "taskId": "T-20261218-11",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-18T13:43:07.089Z",
+    "command": "run",
+    "plan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
+    "handoff": ".AI/plans/active/delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "₹1 test-order cleanup (confirmed names)",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 10,
+      "untracked": 32,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T13:43:50.662Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "config/cloudinary.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/admin.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/promotions.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T13:43:50.715Z",
+    "command": "report",
+    "plan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
+    "report": ".AI/reports/implementation/delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18-2026-12-18.md"
   }
 ]

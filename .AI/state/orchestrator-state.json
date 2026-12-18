@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-18T09:50:07.884Z",
-  "lastVerifyResult": "fail",
-  "activePlan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
+  "lastVerifyAt": "2026-12-18T13:43:50.655Z",
+  "lastVerifyResult": "pass",
+  "activePlan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -280,15 +280,51 @@
       "title": "Conservative dead-code cleanup of promo carousel leftovers",
       "status": "in-progress",
       "created": "2026-12-18T09:45:48.279Z"
+    },
+    "fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18": {
+      "taskId": "T-20261218-06",
+      "title": "Fix promo upload target to 3:1 (1200×400) to stop side-cropp",
+      "status": "in-progress",
+      "created": "2026-12-18T11:49:32.974Z"
+    },
+    "add-per-click-promo-tracking-admin-click-details-2026-12-18": {
+      "taskId": "T-20261218-07",
+      "title": "Add per-click promo tracking + admin click details page",
+      "status": "in-progress",
+      "created": "2026-12-18T13:21:37.093Z"
+    },
+    "delete-all-orders-of-the-testing-shop-with-backu-2026-12-18": {
+      "taskId": "T-20261218-08",
+      "title": "Delete all orders of the testing shop with backup and per-sh",
+      "status": "in-progress",
+      "created": "2026-12-18T13:26:26.098Z"
+    },
+    "delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18": {
+      "taskId": "T-20261218-09",
+      "title": "Delete all ₹1-total orders (dummy test data) with backup and",
+      "status": "in-progress",
+      "created": "2026-12-18T13:36:35.921Z"
+    },
+    "delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18": {
+      "taskId": "T-20261218-10",
+      "title": "Delete all ₹1 dummy test orders (total:1 / total:100 / amoun",
+      "status": "in-progress",
+      "created": "2026-12-18T13:39:57.487Z"
+    },
+    "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18": {
+      "taskId": "T-20261218-11",
+      "title": "Delete 87 ₹1 test orders (Badam Milk / Chicken Briyani confi",
+      "status": "in-progress",
+      "created": "2026-12-18T13:43:03.789Z"
     }
   },
   "blockers": [],
-  "rev": 194,
+  "rev": 214,
   "counters": {
     "20261211": 25,
     "20261215": 3,
     "20261216": 10,
-    "20261218": 5
+    "20261218": 11
   },
-  "lastVerifyMode": "full"
+  "lastVerifyMode": "smoke"
 }
