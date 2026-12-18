@@ -383,18 +383,22 @@ test("an invalid promotion id returns 404", async () => {
 // Student carousel
 // ---------------------------------------------------------------------------
 
-test("the carousel partial renders live slides and dots only when multiple exist", async () => {
+test("the carousel partial renders image-only slides and dots only when multiple exist", async () => {
   const partial = path.join(VIEWS_DIR, "partials", "promo-carousel.ejs");
 
   const empty = await ejs.renderFile(partial, { promotions: [] });
   assert.equal(empty.trim(), "");
 
   const single = await ejs.renderFile(partial, {
-    promotions: [{ _id: "abc123", title: "One", subtitle: "", imageUrl: "/x.jpg", ctaLabel: "Go", linkUrl: "/shops" }],
+    promotions: [{ _id: "abc123", title: "One", subtitle: "Sub", imageUrl: "/x.jpg", ctaLabel: "Go", linkUrl: "/shops" }],
   });
+  assert.doesNotMatch(single, /Partnered with|section-head/);
   assert.match(single, /promo-carousel/);
   assert.match(single, /href="\/promotions\/abc123\/click"/);
-  assert.match(single, /src="\/x.jpg"/);
+  assert.match(single, /<img[^>]*class="promo-slide__img"[^>]*src="\/x\.jpg"[^>]*alt="One"/s);
+  assert.match(single, /\/js\/promo-carousel\.js/);
+  assert.doesNotMatch(single, /promo-slide__body|promo-slide__title|promo-slide__sub|promo-slide__cta/);
+  assert.doesNotMatch(single, />One<|>Sub<|>Go/);
   assert.doesNotMatch(single, /promo-carousel__dot/);
   assert.doesNotMatch(single, /target="_blank"/);
 
@@ -404,9 +408,14 @@ test("the carousel partial renders live slides and dots only when multiple exist
       { _id: "b2", title: "Two", subtitle: "", imageUrl: "/y.jpg", ctaLabel: "Go", linkUrl: "https://example.com" },
     ],
   });
+  assert.doesNotMatch(multiple, /Partnered with/);
+  assert.match(multiple, /alt="One"/);
+  assert.match(multiple, /alt="Two"/);
   assert.match(multiple, /data-promo-dot="0"/);
   assert.match(multiple, /data-promo-dot="1"/);
   assert.match(multiple, /target="_blank" rel="noopener"/);
+  assert.doesNotMatch(multiple, /promo-slide__body|promo-slide__title|promo-slide__sub|promo-slide__cta/);
+  assert.doesNotMatch(multiple, />One<|>Two<|>Sub<|>Go/);
 });
 
 test("only scheduled and active promotions are picked up by the home query", async () => {

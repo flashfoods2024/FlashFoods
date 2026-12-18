@@ -72,8 +72,8 @@ function promotionData(overrides = {}) {
   };
 }
 
-async function newPage(viewport = { width: 1024, height: 900 }) {
-  const context = await browser.newContext({ viewport });
+async function newPage(viewport = { width: 1024, height: 900 }, contextOptions = {}) {
+  const context = await browser.newContext({ viewport, ...contextOptions });
   await context.route("**/*", (route) => {
     const url = route.request().url();
     if (url.startsWith(baseUrl)) return route.continue();
@@ -181,13 +181,13 @@ beforeEach(async () => {
     promotionData({
       title: "Weekend Combo Deal",
       subtitle: "Save on every meal",
-      linkUrl: "/shops?sort=price",
+      linkUrl: "https://maps.google.com/?q=campus",
       sortOrder: 2,
     }),
   );
 });
 
-test("browser: promo carousel renders split cards, dots, click tracking and no mobile overflow", async () => {
+test("browser: promo carousel renders responsive image-only banners, dots, click tracking and no overflow", async () => {
   const { context, page } = await newPage();
   try {
     await loginAsStudent(page);
@@ -195,48 +195,86 @@ test("browser: promo carousel renders split cards, dots, click tracking and no m
     const slides = page.locator(".promo-slide");
     assert.equal(await slides.count(), 2);
 
-    const info = await page.evaluate(() =>
-      Array.from(document.querySelectorAll(".promo-slide")).map((slide) => {
-        const body = slide.querySelector(".promo-slide__body");
-        const media = slide.querySelector(".promo-slide__media");
-        const img = slide.querySelector(".promo-slide__img");
-        const cta = slide.querySelector(".promo-slide__cta");
-        const title = slide.querySelector(".promo-slide__title");
-        const bodyRect = body.getBoundingClientRect();
-        const mediaRect = media.getBoundingClientRect();
-        const ctaStyle = getComputedStyle(cta);
+    const data = await page.evaluate(() => {
+      const heading = document.querySelector('section[aria-label="Partnered with"] .express-title');
+      const headingWrap = heading ? heading.closest(".section-head") : null;
+      const browse = document.querySelector(".home-hero > .btn-orange-grad");
+      const carousel = document.querySelector("[data-promo-carousel]");
+      const pickStyle = (el) => {
+        if (!el) return null;
+        const style = getComputedStyle(el);
         return {
-          title: title.textContent.trim(),
-          hasBody: Boolean(body),
-          hasMedia: Boolean(media),
-          hasImg: Boolean(img),
-          bodyRight: bodyRect.right,
-          bodyWidth: bodyRect.width,
-          mediaLeft: mediaRect.left,
-          mediaWidth: mediaRect.width,
-          ctaText: cta.textContent.trim(),
-          ctaBorderRadius: ctaStyle.borderRadius,
-          ctaBackground: ctaStyle.backgroundImage,
-          ctaColor: ctaStyle.color,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          color: style.color,
+          marginTop: style.marginTop,
+          marginBottom: style.marginBottom,
         };
-      }),
-    );
+      };
+      const headingRect = heading ? heading.getBoundingClientRect() : null;
+      const browseRect = browse ? browse.getBoundingClientRect() : null;
+      const carouselRect = carousel ? carousel.getBoundingClientRect() : null;
+      return {
+        headingText: heading ? heading.textContent.trim() : null,
+        headingStyle: pickStyle(heading),
+        headingWrapStyle: pickStyle(headingWrap),
+        headingLeft: headingRect ? headingRect.left : null,
+        browseLeft: browseRect ? browseRect.left : null,
+        headingToCarousel: headingRect && carouselRect ? carouselRect.top - headingRect.bottom : null,
+        slides: Array.from(document.querySelectorAll(".promo-slide")).map((slide) => {
+          const img = slide.querySelector(".promo-slide__img");
+          const slideRect = slide.getBoundingClientRect();
+          const imgRect = img ? img.getBoundingClientRect() : null;
+          return {
+            alt: img ? img.getAttribute("alt") : null,
+            hasBody: Boolean(slide.querySelector(".promo-slide__body")),
+            hasTitle: Boolean(slide.querySelector(".promo-slide__title")),
+            hasSub: Boolean(slide.querySelector(".promo-slide__sub")),
+            hasCta: Boolean(slide.querySelector(".promo-slide__cta")),
+            text: slide.textContent.trim(),
+            imgFit: img ? getComputedStyle(img).objectFit : null,
+            imgFills: imgRect
+              ? imgRect.width >= slideRect.width - 2 && imgRect.height >= slideRect.height - 2
+              : false,
+            href: slide.getAttribute("href"),
+            target: slide.getAttribute("target"),
+            rel: slide.getAttribute("rel"),
+          };
+        }),
+      };
+    });
 
+    assert.equal(data.headingText, "Partnered with");
+    assert.equal(data.headingStyle.fontSize, "18px");
+    assert.equal(data.headingStyle.fontWeight, "800");
+    assert.equal(data.headingStyle.color, "rgb(17, 24, 39)");
+    assert.equal(data.headingWrapStyle.marginTop, "20px");
+    assert.equal(data.headingWrapStyle.marginBottom, "10px");
+    assert.ok(
+      Math.abs(data.headingLeft - data.browseLeft) <= 1,
+      `heading left ${data.headingLeft} does not align with browse button ${data.browseLeft}`,
+    );
+    assert.ok(
+      data.headingToCarousel >= 8 && data.headingToCarousel <= 12,
+      `heading-to-carousel gap ${data.headingToCarousel}px outside expected spacing`,
+    );
     assert.deepEqual(
-      info.map((slide) => slide.title),
+      data.slides.map((slide) => slide.alt),
       ["Neha Restaurant Specials", "Weekend Combo Deal"],
     );
-    for (const slide of info) {
-      assert.equal(slide.hasBody, true);
-      assert.equal(slide.hasMedia, true);
-      assert.equal(slide.hasImg, true);
-      assert.ok(slide.bodyRight <= slide.mediaLeft + 1, "text panel must be left of image panel");
-      assert.ok(slide.bodyWidth > slide.mediaWidth, "text panel should be the wider half");
-      assert.match(slide.ctaText, /Order Now/i);
-      assert.match(slide.ctaBackground, /linear-gradient/);
-      assert.equal(slide.ctaColor, "rgb(255, 255, 255)");
-      assert.ok(parseFloat(slide.ctaBorderRadius) >= 100, "CTA must be a rounded pill");
+    for (const slide of data.slides) {
+      assert.equal(slide.hasBody, false);
+      assert.equal(slide.hasTitle, false);
+      assert.equal(slide.hasSub, false);
+      assert.equal(slide.hasCta, false);
+      assert.equal(slide.text, "");
+      assert.equal(slide.imgFit, "cover");
+      assert.equal(slide.imgFills, true);
+      assert.match(slide.href, /^\/promotions\/[a-f0-9]+\/click$/);
     }
+    assert.equal(data.slides[0].target, null);
+    assert.equal(data.slides[1].target, "_blank");
+    assert.equal(data.slides[1].rel, "noopener");
 
     assert.equal(await page.locator(".promo-carousel__dot").count(), 2);
     assert.equal(
@@ -257,17 +295,102 @@ test("browser: promo carousel renders split cards, dots, click tracking and no m
       () => document.querySelector("[data-promo-track]").scrollLeft > 0,
     );
 
-    await assertNoOverflow(page, [320, 375, 390, 768], "student home promo carousel");
+    for (const width of [320, 375, 393]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(80);
+      const layout = await page.evaluate(() => {
+        const slide = document.querySelector(".promo-slide");
+        const rect = slide.getBoundingClientRect();
+        const img = slide.querySelector(".promo-slide__img");
+        return {
+          slideWidth: rect.width,
+          slideHeight: rect.height,
+          radius: getComputedStyle(slide).borderRadius,
+          imgFit: getComputedStyle(img).objectFit,
+          clientWidth: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      assert.ok(
+        Math.abs(layout.slideHeight / layout.slideWidth - 1 / 3) <= 0.02,
+        `mobile slide aspect ${layout.slideWidth}x${layout.slideHeight} at ${width}px is not 3:1`,
+      );
+      assert.equal(layout.radius, "16px");
+      assert.equal(layout.imgFit, "cover");
+      assert.equal(layout.scrollWidth, layout.clientWidth, `${width}px horizontal overflow`);
+    }
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(80);
-    const stacked = await page.evaluate(() => {
-      const slide = document.querySelector(".promo-slide");
-      const body = slide.querySelector(".promo-slide__body").getBoundingClientRect();
-      const media = slide.querySelector(".promo-slide__media").getBoundingClientRect();
-      return { bodyBottom: body.bottom, mediaTop: media.top };
+    for (const width of [768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(80);
+      const layout = await page.evaluate(() => {
+        const carousel = document.querySelector(".promo-carousel").getBoundingClientRect();
+        const slide = document.querySelector(".promo-slide");
+        const slideRect = slide.getBoundingClientRect();
+        const img = slide.querySelector(".promo-slide__img");
+        return {
+          carouselWidth: carousel.width,
+          carouselCenter: carousel.left + carousel.width / 2,
+          viewportWidth: window.innerWidth,
+          slideWidth: slideRect.width,
+          slideHeight: slideRect.height,
+          radius: getComputedStyle(slide).borderRadius,
+          imgFit: getComputedStyle(img).objectFit,
+          clientWidth: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      assert.ok(layout.carouselWidth <= 900.5, `desktop carousel width ${layout.carouselWidth} at ${width}px exceeds 900px`);
+      assert.ok(
+        Math.abs(layout.carouselCenter - layout.viewportWidth / 2) <= 2,
+        `desktop carousel at ${width}px is not centered`,
+      );
+      assert.ok(layout.slideHeight <= 300.5, `desktop slide height ${layout.slideHeight} at ${width}px exceeds 300px`);
+      assert.ok(
+        Math.abs(layout.slideHeight / layout.slideWidth - 1 / 3) <= 0.02,
+        `desktop slide aspect ${layout.slideWidth}x${layout.slideHeight} at ${width}px is not 3:1`,
+      );
+      assert.equal(layout.radius, "16px");
+      assert.equal(layout.imgFit, "cover");
+      assert.equal(layout.scrollWidth, layout.clientWidth, `${width}px horizontal overflow`);
+    }
+
+    await assertNoOverflow(page, [320, 375, 393, 768, 1024, 1280, 1440], "student home promo carousel");
+
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.evaluate(() => {
+      document.querySelector("[data-promo-track]").scrollLeft = 0;
     });
-    assert.ok(stacked.bodyBottom <= stacked.mediaTop + 1, "narrow mobile stacks text above image");
+    await page.waitForTimeout(80);
+    const mobile = await page.evaluate(() => {
+      const browse = document.querySelector(".home-hero > .btn-orange-grad").getBoundingClientRect();
+      const slide = document.querySelector(".promo-slide");
+      const slideRect = slide.getBoundingClientRect();
+      return {
+        browseLeft: browse.left,
+        browseRight: browse.right,
+        browseWidth: browse.width,
+        slideLeft: slideRect.left,
+        slideRight: slideRect.right,
+        slideWidth: slideRect.width,
+        slideHeight: slideRect.height,
+        radius: getComputedStyle(slide).borderRadius,
+      };
+    });
+    assert.ok(Math.abs(mobile.slideWidth - mobile.browseWidth) <= 1, "banner width does not match Browse Canteens button");
+    assert.ok(
+      Math.abs(mobile.slideLeft - mobile.browseLeft) <= 1,
+      `banner left ${mobile.slideLeft} does not match Browse Canteens left ${mobile.browseLeft}`,
+    );
+    assert.ok(
+      Math.abs(mobile.slideRight - mobile.browseRight) <= 1,
+      `banner right ${mobile.slideRight} does not match Browse Canteens right ${mobile.browseRight}`,
+    );
+    assert.ok(
+      Math.abs(mobile.slideHeight - mobile.slideWidth / 3) <= 2,
+      `banner height ${mobile.slideHeight} is not ~width/3 (${mobile.slideWidth / 3})`,
+    );
+    assert.equal(mobile.radius, "16px");
 
     const firstSlide = slides.first();
     await firstSlide.scrollIntoViewIfNeeded();
@@ -285,6 +408,27 @@ test("browser: promo carousel renders split cards, dots, click tracking and no m
     const updated = await Promotion.findById(firstPromo._id).lean();
     assert.equal(updated.clicks, 1);
 
+    // External slide opens a new tab (target/rel) and still records the click.
+    await page.goto(`${baseUrl}/`, { waitUntil: "load" });
+    await page.locator("[data-promo-carousel]").waitFor({ state: "visible" });
+    const secondSlide = slides.nth(1);
+    await secondSlide.scrollIntoViewIfNeeded();
+    const popupPromise = context.waitForEvent("page");
+    await secondSlide.click();
+    const popup = await popupPromise;
+    let secondUpdated;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      secondUpdated = await Promotion.findOne({ title: "Weekend Combo Deal" }).lean();
+      if (secondUpdated.clicks >= 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(secondUpdated.clicks, 1);
+    assert.ok(
+      seenClickPaths.includes(`/promotions/${secondUpdated._id}/click`),
+      `expected external click request to /promotions/${secondUpdated._id}/click, saw ${JSON.stringify(seenClickPaths)}`,
+    );
+    await popup.close();
+
     // Auto-rotate advances after 5s when no interaction pauses the carousel.
     await page.goto(`${baseUrl}/`, { waitUntil: "load" });
     await page.locator("[data-promo-carousel]").waitFor({ state: "visible" });
@@ -297,6 +441,50 @@ test("browser: promo carousel renders split cards, dots, click tracking and no m
       null,
       { timeout: 9000 },
     );
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: promo carousel hides dots for a single promotion and keeps banner click tracking", async () => {
+  await Promotion.deleteMany({ title: "Weekend Combo Deal" });
+  const { context, page } = await newPage({ width: 393, height: 852 });
+  try {
+    await loginAsStudent(page);
+    assert.equal(await page.locator(".promo-slide").count(), 1);
+    assert.equal(await page.locator(".promo-carousel__dots").count(), 0);
+    assert.equal(await page.locator(".promo-carousel__dot").count(), 0);
+
+    const seenClickPaths = [];
+    await context.route("**/promotions/*/click", async (route) => {
+      seenClickPaths.push(new URL(route.request().url()).pathname);
+      await route.continue();
+    });
+    await page.locator(".promo-slide").click();
+    await page.waitForURL((url) => url.pathname === "/shops", { timeout: 15000 });
+    assert.ok(
+      seenClickPaths.includes(`/promotions/${firstPromo._id}/click`),
+      `expected click request to /promotions/${firstPromo._id}/click, saw ${JSON.stringify(seenClickPaths)}`,
+    );
+    const updated = await Promotion.findById(firstPromo._id).lean();
+    assert.equal(updated.clicks, 1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: promo carousel respects reduced motion (no auto-rotate)", async () => {
+  const { context, page } = await newPage({ width: 393, height: 844 }, { reducedMotion: "reduce" });
+  try {
+    await loginAsStudent(page);
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(5600);
+    const activeIndex = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("[data-promo-dot]")).findIndex((dot) =>
+        dot.classList.contains("is-active"),
+      ),
+    );
+    assert.equal(activeIndex, 0);
   } finally {
     await context.close();
   }

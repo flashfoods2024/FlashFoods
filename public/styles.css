@@ -4314,8 +4314,18 @@ html.liquidgl-pending .portal-nav {
 }
 
 /* Promotional carousel (student home) */
+section[aria-label="Partnered with"] .section-head {
+  margin: 20px 0 10px;
+}
+
+section[aria-label="Partnered with"] .express-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+}
+
 .promo-carousel {
-  margin: 18px 0 24px;
+  margin: 0 0 16px;
   min-width: 0;
 }
 
@@ -4336,78 +4346,33 @@ html.liquidgl-pending .portal-nav {
   position: relative;
   flex: 0 0 100%;
   min-width: 0;
+  aspect-ratio: 3 / 1;
+  height: auto;
   scroll-snap-align: start;
-  border-radius: 20px;
+  border-radius: 16px;
   overflow: hidden;
-  display: flex;
-  align-items: stretch;
+  display: block;
   text-decoration: none;
   color: var(--text);
-  background: var(--orange-soft);
-  border: 1px solid rgba(255, 122, 0, 0.13);
   box-shadow: 0 10px 26px rgba(31, 31, 31, 0.1);
-  min-height: 170px;
-}
-
-.promo-slide__body {
-  flex: 0 0 55%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 20px 22px;
-  background: linear-gradient(135deg, #fff8f0 0%, var(--orange-soft) 100%);
-  overflow-wrap: anywhere;
-}
-
-.promo-slide__title {
-  font-weight: 800;
-  font-size: clamp(1.1rem, 2.2vw, 1.3rem);
-  line-height: 1.22;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.promo-slide__sub {
-  font-size: 0.9rem;
-  font-style: italic;
-  line-height: 1.35;
-  color: var(--muted);
-}
-
-.promo-slide__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--orange) 0%, var(--orange-hover) 100%);
-  color: #fff;
-  font-size: 0.88rem;
-  font-weight: 800;
-  line-height: 1;
-  white-space: nowrap;
-  box-shadow: 0 6px 14px rgba(255, 122, 0, 0.28);
-}
-
-.promo-slide__media {
-  flex: 1 1 45%;
-  min-width: 0;
-  display: block;
 }
 
 .promo-slide__img {
   display: block;
   width: 100%;
   height: 100%;
-  min-height: 170px;
   object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .promo-carousel {
+    max-width: 900px;
+    margin-inline: auto;
+  }
+
+  .promo-slide {
+    max-height: 300px;
+  }
 }
 
 .promo-carousel__dots {
@@ -4431,26 +4396,6 @@ html.liquidgl-pending .portal-nav {
   background: var(--orange);
   width: 20px;
   border-radius: 999px;
-}
-
-@media (max-width: 480px) {
-  .promo-slide {
-    flex-direction: column;
-    min-height: 0;
-  }
-  .promo-slide__body {
-    flex: 1 1 auto;
-    width: 100%;
-    padding: 16px;
-  }
-  .promo-slide__media {
-    flex: 0 0 auto;
-    width: 100%;
-  }
-  .promo-slide__img {
-    height: 150px;
-    min-height: 150px;
-  }
 }
 
 /* Delivery address wraps long landmarks on all order surfaces. */
