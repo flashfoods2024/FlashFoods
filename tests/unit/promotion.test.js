@@ -13,6 +13,7 @@ import { Promotion } from "../../models/Promotion.js";
 import { User } from "../../models/User.js";
 import { adminRouter } from "../../routes/admin.js";
 import { promotionsRouter } from "../../routes/promotions.js";
+import { promotionImageStorage } from "../../config/cloudinary.js";
 import {
   activePromotionQuery,
   formatIstDateTimeInput,
@@ -107,6 +108,15 @@ test("liveness mirrors the query so the carousel and click endpoint agree", () =
       { $or: [{ endsAt: null }, { endsAt: { $gt: now } }] },
     ],
   });
+});
+
+test("promotion upload storage targets a 3:1 1200x400 banner transform", () => {
+  assert.deepEqual(promotionImageStorage.params.transformation, [
+    { width: 1200, height: 400, crop: "fill", gravity: "auto", quality: "auto", fetch_format: "auto" },
+  ]);
+  assert.equal(promotionImageStorage.params.folder, "fast-food/promotions");
+  const transform = promotionImageStorage.params.transformation[0];
+  assert.equal(transform.width / transform.height, 3);
 });
 
 // ---------------------------------------------------------------------------
@@ -254,13 +264,16 @@ test("the promotion form renders create and edit modes", async () => {
   const created = await Promotion.create(promotionData());
   const createResponse = await request("/admin/promotions/new", { user: admin });
   assert.equal(createResponse.status, 200);
-  assert.match(await createResponse.text(), /name="startsAt"/);
+  const createHtml = await createResponse.text();
+  assert.match(createHtml, /name="startsAt"/);
+  assert.match(createHtml, /Banners in 3:1 \(e\.g\. 2400×800 or 1200×400\) fit edge-to-edge/);
 
   const editResponse = await request(`/admin/promotions/${created._id}/edit`, { user: admin });
   assert.equal(editResponse.status, 200);
   const html = await editResponse.text();
   assert.match(html, /value="Lunch combo"/);
   assert.match(html, /value="\/shops"/);
+  assert.match(html, /Banners in 3:1 \(e\.g\. 2400×800 or 1200×400\) fit edge-to-edge/);
 });
 
 test("students cannot reach the admin promotion pages", async () => {

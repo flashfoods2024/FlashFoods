@@ -227,6 +227,8 @@ test("browser: promo carousel renders responsive image-only banners, dots, click
           const imgRect = img ? img.getBoundingClientRect() : null;
           return {
             alt: img ? img.getAttribute("alt") : null,
+            imgWidth: img ? img.getAttribute("width") : null,
+            imgHeight: img ? img.getAttribute("height") : null,
             hasBody: Boolean(slide.querySelector(".promo-slide__body")),
             hasTitle: Boolean(slide.querySelector(".promo-slide__title")),
             hasSub: Boolean(slide.querySelector(".promo-slide__sub")),
@@ -263,6 +265,8 @@ test("browser: promo carousel renders responsive image-only banners, dots, click
       ["Neha Restaurant Specials", "Weekend Combo Deal"],
     );
     for (const slide of data.slides) {
+      assert.equal(slide.imgWidth, "1200");
+      assert.equal(slide.imgHeight, "400");
       assert.equal(slide.hasBody, false);
       assert.equal(slide.hasTitle, false);
       assert.equal(slide.hasSub, false);
