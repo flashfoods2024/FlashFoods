@@ -1010,3 +1010,172 @@ liveness, admin list/form/edit/reject/toggle/delete, the student 403, click
 counting, scheduled-off 404s, the carousel partial and the live query. The actual
 Cloudinary upload is not exercised without credentials; only its unconfigured
 failure path is tested.
+
+## 2026-12-15 — Delivery Pipeline Phase 1: shop delivery settings
+
+**Schema.** `models/Shop.js` gains `deliveryEnabled` (Boolean, default false)
+and `deliveryFeePaise` (Number, default 0, min 0, integer paise). Additive;
+existing shops read the defaults.
+
+**Route.** `POST /vendor/menu/delivery` in `routes/vendor.js` mirrors
+`/vendor/menu/parcel-charge`: vendor-shop scoped from the session, converts the
+rupee form input with `toPaise`, rejects negative/non-numeric fees without
+overwriting the stored fee, and keeps the fee when delivery is disabled.
+
+**UI.** `views/partials/menu-manager.ejs` renders a "Delivery" settings card
+(toggle + fee in ₹) only when `locals.deliveryAction` is set;
+`views/vendor/menu.ejs` passes `deliveryAction: "/vendor/menu/delivery"`. Admin
+pages stay unchanged.
+
+**Tests.** New `tests/unit/delivery-settings.test.js` (8 tests: defaults, card
+render, save/reload, disable keeps fee, zero fee, invalid fees, student denial,
+per-shop ownership). `tests/unit/discount.test.js` card count updated 3 → 4.
+Focused run: 29/29 pass. `verify --full`: 907/909 pass; the 2 failures are
+pre-existing Category Timings horizontal overflow at 320/390 px, reproduced on
+clean HEAD (commit 9a1eb36) with the same numbers.
+
+## 2026-12-15 — Delivery Pipeline Phase 2: cart delivery + address + order creation
+
+**Schema.** `models/Order.js` gains `fulfillmentType` ("pickup" | "delivery",
+default "pickup"), `deliveryFeePaise` (integer paise, default 0) and
+`deliveryAddress` ({ lat, lng, landmark, addressLabel?, source }). `pickupOtp`
+stays required; delivery orders get a generated-but-unused pickup OTP (least
+invasive path, no schema/index changes).
+
+**Validation and fee.** New `utils/delivery.js`: delivery requires
+`shop.deliveryEnabled === true` and a non-empty landmark; coordinates are
+optional, paired and range-checked; no coordinates -> `source: "text"`
+(text-only fallback accepted); fee is `shop.deliveryFeePaise` in integer paise,
+never from client input. All four checkout flows (`/create-razorpay-order`,
+`/easebuzz/initiate`, `/phonepe/initiate`, `/orders/checkout`) validate before
+gateway calls. Delivery orders skip pickup-slot reservation and store
+`pickupTime: null`.
+
+**Cart.** `views/cart/index.ejs` renders a Pickup/Delivery selector (Delivery
+only when `shop.deliveryEnabled`), delivery fee row, and an address module with
+"📍 Use my location" (`navigator.geolocation`), lazy-loaded Leaflet/OpenStreetMap
+draggable pin (CDN, only for delivery), hidden lat/lng inputs, required
+House/Flat/Landmark field and a manual text-only fallback.
+
+**Invoice.** `utils/invoice/invoice-data.js` adds a "Delivery fee" line and
+`deliveryFeePaise`/`deliveryFeeText` totals; order type label shows Delivery.
+Order detail/list pages show Delivery and the fee.
+
+**Tests.** New `tests/unit/delivery-checkout.test.js` (14 tests: validation,
+fee math, cart render on/off, delivery order + invoice, text fallback,
+geolocation source, pickup default, pickup slot skip, rejections on all
+gateway APIs, client fee ignored, pickupOtp generated). Focused run: 43/43 pass
+(delivery-checkout + delivery-settings + discount); named pair 29/29 pass.
+`verify --full`: 923 tests, 921 pass, 2 pre-existing Category Timings overflow
+failures only (same as clean HEAD), zero new failures.
+
+## 2026-12-15 — Delivery Pipeline Phase 3: lifecycle, handover, customer view, recovery, cancel guard
+
+**Lifecycle.** `models/Order.js` status enum gains `out_for_delivery`.
+Delivery lifecycle is `paid → accepted → out_for_delivery → completed`.
+`POST /vendor/orders/:id/out-for-delivery` performs the atomic
+`accepted → out_for_delivery` conditional update for delivery orders only
+(shop-scoped). `utils/inventory.js` completion filter accepts
+`ready_for_pickup` (pickup, unchanged) or `out_for_delivery` +
+`fulfillmentType: "delivery"`; direct `accepted → completed` for delivery is
+rejected. `utils/order-readiness.js` (`markOrderReady`) excludes delivery so
+delivery orders cannot enter `ready_for_pickup`; pickup path is unchanged.
+A repo-wide status-list audit is recorded in the Phase 3 plan.
+
+**Vendor handover.** Pending query/JSON now include `out_for_delivery` and
+delivery fields (`fulfillmentType`, `deliveryFeePaise`, `deliveryAddress`).
+Accepted delivery cards render "Out for Delivery"; out_for_delivery cards show
+customer name/phone, items/qty, total, delivery fee, address, View Location
+(`https://maps.google.com/?q=lat,lng`), manual Complete Order, OTP form and
+Scan QR entry. `/vendor/verify` OTP matching also accepts delivery
+`out_for_delivery`; `/vendor/verify-qr` reuses the atomic completion path for
+valid delivery tokens. Daily-number path remains pickup-only.
+
+**Customer and recovery.** `views/orders/show.ejs` shows "Out for Delivery",
+delivery progress steps and delivery code/QR for `out_for_delivery`;
+`GET /orders/:id` generates the QR for delivery out_for_delivery too.
+`views/vendor/completed-orders.ejs` and `order-details.ejs` retain the
+delivery address and View Location after completion.
+
+**Cancel guard.** `/vendor/orders/:id/cancel` and `/retry-refund` reject
+delivery orders in `out_for_delivery` with "Delivery order is out for delivery
+and cannot be cancelled." Delivery orders in `paid` and `accepted` still
+cancel/refund the full total including delivery fee (`cancelOrderPaid` gains
+`allowAcceptedDelivery`, default false; pickup paid-only cancellation is
+byte-identical). Refund mechanics are unchanged.
+
+**Tests.** New `tests/unit/delivery-lifecycle.test.js` (7 tests),
+`tests/unit/delivery-vendor-handover.test.js` (6), `tests/unit/delivery-customer-view.test.js` (2),
+`tests/unit/delivery-cancel-guard.test.js` (6). `node scripts/check-goal.mjs`
+→ `pass 13 / fail 0 / not-implemented 0 / total 13`, exit 0.
+`node scripts/orchestrator.mjs verify --full` → tests 944, pass 942, fail 2,
+and the 2 failures are exactly the deferred `tests/unit/inventory.test.js:658`
+and `tests/unit/shop-hours.test.js:1621`. Phase 3 app/tests committed as
+`0bd835c`.
+
+**Deep verification and hardening (2026-12-15).** Added
+`tests/unit/delivery-browser-flow.test.js` (5 Playwright tests) covering the
+student delivery cart with geolocation checkout, server fee/invoice line,
+vendor accept → Out for Delivery → manual/OTP/QR handover with wrong-OTP and
+invalid-QR rejections, customer page OTP+QR rendering, cancel guard states,
+XSS escaping, long-address wrapping and no horizontal overflow at
+320/375/390/768. Exposed and fixed the delivery card OTP form posting to the
+JSON branch (now submits as JSON via the pending-page handler so wrong codes
+show inline without leaving the page). Added `tests/unit/delivery-hardening.test.js`
+(7 tests) for admin labels/filters, fee edges, address validation, invalid
+transitions, adjust rejection, mid-order delivery disable, concurrent
+completion race and zombie paid cancel refund total. Hardened customer order
+list/admin status labels plus global `.delivery-address-block` wrapping
+touched files committed as `12bfd62` and `94c1754`. Final verification:
+`node scripts/check-goal.mjs` → 13 pass / 0 fail, exit 0;
+`node scripts/orchestrator.mjs verify --full` → tests 956, pass 954, fail 2
+(exactly the deferred `tests/unit/inventory.test.js:658` and
+`tests/unit/shop-hours.test.js:1621`). Follow-ups logged, not changed per
+scope constraints: socket layer has no order-status broadcast (customer page
+polls `/api/orders/:id/status` every 5s and reloads); `utils/payment-confirmation.js`
+`CONFIRMED_STATUSES`/`describePaymentState` do not include `out_for_delivery`
+(payment/webhook logic intentionally untouched); stock is deducted at payment
+confirmation, not completion (existing pickup inventory semantics preserved);
+there is no customer-initiated cancel endpoint (vendor cancel route only).
+
+**Delivery map tiles switched to keyless Esri World Street Map (2026-12-16).**
+`views/cart/index.ejs` now uses the Esri World Street Map tile template
+`https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}`
+with `maxZoom: 19` and `attribution: "&copy; Esri"` instead of CARTO, removing the
+"API KEY REQUIRED" watermark without adding any key. The existing `tileerror`
+fallback and all geolocation/pin behaviour are unchanged.
+`tests/unit/delivery-browser-flow.test.js` asserts the Esri URL and attribution
+(7/7 pass). `node scripts/check-goal.mjs` → 13/13. `verify --full` → 956/958,
+only the 2 deferred Category Timings failures (`inventory.test.js:658`,
+`shop-hours.test.js:1621`). Real-device tile rendering not viewed here.
+
+**Delivery Timings (2026-12-16).** Added an optional daily delivery window to
+the Shop Delivery card: additive `Shop.deliveryStartTime` / `deliveryEndTime`
+("HH:MM" IST, default ""). `utils/delivery.js` adds validation plus same-day
+and past-midnight IST matching (start inclusive, end exclusive; empty, partial
+or invalid window = unrestricted) and enforces it in `validateDeliveryRequest`
+(all four checkout paths already call it; pickup returns before the check).
+`POST /vendor/menu/delivery` validates the window first and rejects partial,
+invalid or equal times without saving anything; blank both clears the window.
+The cart hides Delivery and shows "Delivery available <window>" when outside
+the window; cart hint/layout and pickup flow are otherwise unchanged. Tests
+extended: `delivery-settings.test.js` 14/14, `delivery-checkout.test.js` 20/20,
+`delivery-browser-flow.test.js` 9/9. `verify --full` 972 tests, 970 pass,
+2 fail (the same deferred `inventory.test.js:658` and
+`shop-hours.test.js:1621`). `check-goal.mjs` 13/13.
+
+**Promo carousel restyle + auto-rotate (2026-12-16).** `views/partials/promo-carousel.ejs`
+now renders a horizontal split card: text panel left (title, italic subtitle,
+orange gradient pill CTA) and image right inside one `/promotions/:id/click`
+link; `public/styles.css` styles the 55/45 split, rounded 20px card, warm
+cream/orange surface and stacks text above image under 480px. Dots stay
+orange-pill/grey and only render for 2+ slides. `public/js/promo-carousel.js`
+adds 5s auto-rotate with wrap, pauses on hover, touch, hidden tab and
+prefers-reduced-motion, while keeping dot-click and swipe. New
+`tests/unit/promo-carousel-browser.test.js` boots the real server on in-memory
+Mongo, seeds 2 live promos, logs in as student and verifies split structure,
+2 dots, dot switch, click increment, no overflow at 320/375/390/768, mobile
+stacking and auto-rotate. `promotion.test.js` stays 18/18; `verify --full`
+973 tests / 971 pass / 2 fail (same deferred Category Timings failures);
+`check-goal.mjs` 13/13. Guests still see no promos because home query stays
+inside `if (req.user)` (unchanged, noted only).

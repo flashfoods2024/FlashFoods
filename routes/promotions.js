@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 
 import { Promotion } from "../models/Promotion.js";
+import { PromotionClick } from "../models/PromotionClick.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { activePromotionQuery, safePromotionLink } from "../utils/promotions.js";
 
@@ -26,6 +27,21 @@ promotionsRouter.get("/promotions/:id/click", requireDb, async (req, res) => {
 
   if (!promotion) {
     return res.status(404).send("Promotion not found.");
+  }
+
+  try {
+    await PromotionClick.create({
+      promotion: promotion._id,
+      user: req.user?._id || null,
+      name: req.user?.name || "",
+      email: req.user?.email || "",
+      phone: req.user?.phone || "",
+    });
+  } catch (error) {
+    console.warn(
+      `[promotions] could not record click detail for ${id}:`,
+      error?.message || error,
+    );
   }
 
   return res.redirect(302, safePromotionLink(promotion.linkUrl));

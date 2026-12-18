@@ -3,12 +3,26 @@ import { releaseSlot } from "./pickup-slots.js";
 import { restoreInventoryForOrder } from "./inventory.js";
 
 // Statuses from which a paid order can still be cancelled (first attempt).
-const CANCELLABLE = { status: "paid", refundStatus: { $in: ["none", null] } };
+// Pickup stays paid-only; delivery may pass allowAcceptedDelivery so an
+// accepted delivery order remains cancellable until it leaves the shop.
+function cancellableFilter(status) {
+  return {
+    status,
+    ...(status === "accepted" ? { fulfillmentType: "delivery" } : {}),
+    refundStatus: { $in: ["none", null] },
+  };
+}
 
 // A paid order whose previous refund attempt failed is retryable. Retrying is a
 // separate, explicit action (`retry: true`) — it never happens automatically,
 // because a timed-out refund may actually have succeeded at the gateway.
-const RETRYABLE = { status: "paid", refundStatus: "failed" };
+function retryableFilter(status) {
+  return {
+    status,
+    ...(status === "accepted" ? { fulfillmentType: "delivery" } : {}),
+    refundStatus: "failed",
+  };
+}
 
 function truncate(value, max = 200) {
   return String(value || "").slice(0, max);
@@ -51,15 +65,36 @@ export function describeError(err) {
  * @param {{ orderId: string, shopId: string, refundFn: (order: object) => Promise<any>, retry?: boolean }} args
  * @returns {Promise<object>}
  */
-export async function cancelOrderPaid({ orderId, shopId, refundFn, retry = false }) {
+export async function cancelOrderPaid({
+  orderId,
+  shopId,
+  refundFn,
+  retry = false,
+  allowAcceptedDelivery = false,
+}) {
   const existing = await Order.findOne({ _id: orderId, shop: shopId }).lean();
   if (!existing) return { ok: false, reason: "not_found" };
 
+  // Delivery orders lock once they leave the shop. Paid and accepted delivery
+  // orders remain cancellable; pickup keeps its paid-only rule.
+  if (existing.fulfillmentType === "delivery" && existing.status === "out_for_delivery") {
+    return { ok: false, reason: "out_for_delivery" };
+  }
+
+  const deliveryAccepted =
+    allowAcceptedDelivery &&
+    existing.fulfillmentType === "delivery" &&
+    existing.status === "accepted";
+  let cancelStatus = "paid";
+
   if (retry) {
-    if (existing.status !== "paid" || existing.refundStatus !== "failed") {
+    const retryableStatus =
+      existing.status === "paid" || (deliveryAccepted && existing.status === "accepted");
+    if (!retryableStatus || existing.refundStatus !== "failed") {
       return { ok: false, reason: "invalid_status" };
     }
-  } else if (existing.status !== "paid") {
+    cancelStatus = existing.status;
+  } else if (existing.status !== "paid" && !deliveryAccepted) {
     if (existing.status === "cancelled" && existing.inventoryDeduction?.status === "deducted") {
       try {
         const restored = await restoreInventoryForOrder({ orderId, shopId });
@@ -74,12 +109,14 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn, retry = false
       ok: false,
       reason: existing.status === "cancelled" ? "conflict" : "invalid_status",
     };
+  } else if (deliveryAccepted) {
+    cancelStatus = existing.status;
   }
 
   // Mock/offline orders have no real payment — cancel atomically, no refund.
   if (!retry && existing.paymentNote === "mock") {
     const cancelled = await Order.findOneAndUpdate(
-      { _id: orderId, shop: shopId, ...CANCELLABLE },
+      { _id: orderId, shop: shopId, ...cancellableFilter(cancelStatus) },
       {
         $set: {
           status: "cancelled",
@@ -102,7 +139,7 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn, retry = false
 
   // Atomic single-flight claim.
   const claimed = await Order.findOneAndUpdate(
-    { _id: orderId, shop: shopId, ...(retry ? RETRYABLE : CANCELLABLE) },
+    { _id: orderId, shop: shopId, ...(retry ? retryableFilter(cancelStatus) : cancellableFilter(cancelStatus)) },
     { $set: { refundStatus: "pending" } },
     { new: true },
   );
@@ -132,7 +169,13 @@ export async function cancelOrderPaid({ orderId, shopId, refundFn, retry = false
   );
 
   const finalized = await Order.findOneAndUpdate(
-    { _id: claimed._id, status: "paid", refundStatus: "pending" },
+    {
+      _id: claimed._id,
+      ...(cancelStatus === "accepted"
+        ? { status: "accepted", fulfillmentType: "delivery" }
+        : { status: "paid" }),
+      refundStatus: "pending",
+    },
     {
       $set: {
         status: "cancelled",

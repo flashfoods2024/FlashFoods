@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-11T23:56:02.287Z",
+  "lastVerifyAt": "2026-12-18T13:43:50.655Z",
   "lastVerifyResult": "pass",
-  "activePlan": "implement-admin-managed-promotional-carousel-2026-12-11",
+  "activePlan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -172,12 +172,159 @@
       "title": "Implement Admin-managed promotional carousel",
       "status": "in-progress",
       "created": "2026-12-11T22:40:46.965Z"
+    },
+    "phase-1-delivery-schema-fields-vendor-delivery-s-2026-12-15": {
+      "taskId": "T-20261215-01",
+      "title": "Phase 1: delivery schema fields + vendor Delivery settings c",
+      "status": "in-progress",
+      "created": "2026-12-15T09:51:53.114Z"
+    },
+    "phase-2-delivery-cart-address-module-order-creat-2026-12-15": {
+      "taskId": "T-20261215-02",
+      "title": "Phase 2: delivery cart + address module + order creation",
+      "status": "in-progress",
+      "created": "2026-12-15T10:21:26.942Z"
+    },
+    "phase-3-delivery-lifecycle-vendor-handover-custo-2026-12-15": {
+      "taskId": "T-20261215-03",
+      "title": "Phase 3: delivery lifecycle, vendor handover, customer view,",
+      "status": "in-progress",
+      "created": "2026-12-15T11:28:43.145Z"
+    },
+    "switch-delivery-cart-map-tiles-to-keyless-esri-w-2026-12-16": {
+      "taskId": "T-20261216-01",
+      "title": "Switch delivery cart map tiles to keyless Esri World Street ",
+      "status": "in-progress",
+      "created": "2026-12-16T10:24:48.665Z"
+    },
+    "delivery-timings-daily-delivery-window-on-shop-d-2026-12-16": {
+      "taskId": "T-20261216-02",
+      "title": "Delivery timings: daily delivery window on Shop Delivery set",
+      "status": "in-progress",
+      "created": "2026-12-16T10:37:11.870Z"
+    },
+    "read-only-diagnosis-of-promotional-carousel-on-s-2026-12-16": {
+      "taskId": "T-20261216-03",
+      "title": "Read-only diagnosis of promotional carousel on student landi",
+      "status": "in-progress",
+      "created": "2026-12-16T10:49:32.539Z"
+    },
+    "fix-category-timings-browser-save-flow-cart-page-2026-12-16": {
+      "taskId": "T-20261216-04",
+      "title": "Fix category timings: browser save flow + cart page gap + UX",
+      "status": "in-progress",
+      "created": "2026-12-16T10:52:28.406Z"
+    },
+    "redesign-promo-carousel-to-match-reference-auto--2026-12-16": {
+      "taskId": "T-20261216-05",
+      "title": "Redesign promo carousel to match reference + auto-rotate + b",
+      "status": "in-progress",
+      "created": "2026-12-16T10:54:05.566Z"
+    },
+    "category-timings-v2-pickup-window-rule-before-op-2026-12-16": {
+      "taskId": "T-20261216-06",
+      "title": "Category Timings v2: pickup-window rule (before/open/closed)",
+      "status": "in-progress",
+      "created": "2026-12-16T12:17:54.395Z"
+    },
+    "menu-ui-hide-native-search-clear-x-3-tier-availa-2026-12-16": {
+      "taskId": "T-20261216-07",
+      "title": "Menu UI: hide native search clear X + 3-tier availability or",
+      "status": "in-progress",
+      "created": "2026-12-16T13:00:20.366Z"
+    },
+    "default-menu-order-monthly-best-sellers-first-av-2026-12-16": {
+      "taskId": "T-20261216-08",
+      "title": "Default menu order: monthly best-sellers first (available ti",
+      "status": "in-progress",
+      "created": "2026-12-16T13:32:51.765Z"
+    },
+    "tier-1-monthly-best-seller-sort-2026-12-16": {
+      "taskId": "T-20261216-09",
+      "title": "Tier 1 monthly best-seller sort",
+      "status": "in-progress",
+      "created": "2026-12-16T14:21:11.026Z"
+    },
+    "promo-carousel-image-only-banner-sized-like-hero-2026-12-16": {
+      "taskId": "T-20261216-10",
+      "title": "Promo carousel: image-only banner sized like hero buttons + ",
+      "status": "in-progress",
+      "created": "2026-12-16T15:19:57.424Z"
+    },
+    "scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18": {
+      "taskId": "T-20261218-01",
+      "title": "Scan codebase for mobile and desktop dimensions/breakpoints",
+      "status": "in-progress",
+      "created": "2026-12-18T08:39:51.779Z"
+    },
+    "finalize-responsive-promo-carousel-dimensions-mo-2026-12-18": {
+      "taskId": "T-20261218-02",
+      "title": "Finalize responsive promo carousel dimensions (mobile 5:2, d",
+      "status": "in-progress",
+      "created": "2026-12-18T08:45:54.692Z"
+    },
+    "banner-only-promo-carousel-with-partnered-with-h-2026-12-18": {
+      "taskId": "T-20261218-03",
+      "title": "Banner-only promo carousel with Partnered with heading",
+      "status": "in-progress",
+      "created": "2026-12-18T09:18:34.817Z"
+    },
+    "match-promo-section-to-design-goal-screenshot-3--2026-12-18": {
+      "taskId": "T-20261218-04",
+      "title": "Match promo section to design-goal screenshot (3:1 banner, c",
+      "status": "in-progress",
+      "created": "2026-12-18T09:28:11.915Z"
+    },
+    "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18": {
+      "taskId": "T-20261218-05",
+      "title": "Conservative dead-code cleanup of promo carousel leftovers",
+      "status": "in-progress",
+      "created": "2026-12-18T09:45:48.279Z"
+    },
+    "fix-promo-upload-target-to-3-1-1200-400-to-stop--2026-12-18": {
+      "taskId": "T-20261218-06",
+      "title": "Fix promo upload target to 3:1 (1200×400) to stop side-cropp",
+      "status": "in-progress",
+      "created": "2026-12-18T11:49:32.974Z"
+    },
+    "add-per-click-promo-tracking-admin-click-details-2026-12-18": {
+      "taskId": "T-20261218-07",
+      "title": "Add per-click promo tracking + admin click details page",
+      "status": "in-progress",
+      "created": "2026-12-18T13:21:37.093Z"
+    },
+    "delete-all-orders-of-the-testing-shop-with-backu-2026-12-18": {
+      "taskId": "T-20261218-08",
+      "title": "Delete all orders of the testing shop with backup and per-sh",
+      "status": "in-progress",
+      "created": "2026-12-18T13:26:26.098Z"
+    },
+    "delete-all-1-total-orders-dummy-test-data-with-b-2026-12-18": {
+      "taskId": "T-20261218-09",
+      "title": "Delete all ₹1-total orders (dummy test data) with backup and",
+      "status": "in-progress",
+      "created": "2026-12-18T13:36:35.921Z"
+    },
+    "delete-all-1-dummy-test-orders-total-1-total-100-2026-12-18": {
+      "taskId": "T-20261218-10",
+      "title": "Delete all ₹1 dummy test orders (total:1 / total:100 / amoun",
+      "status": "in-progress",
+      "created": "2026-12-18T13:39:57.487Z"
+    },
+    "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18": {
+      "taskId": "T-20261218-11",
+      "title": "Delete 87 ₹1 test orders (Badam Milk / Chicken Briyani confi",
+      "status": "in-progress",
+      "created": "2026-12-18T13:43:03.789Z"
     }
   },
   "blockers": [],
-  "rev": 85,
+  "rev": 214,
   "counters": {
-    "20261211": 25
+    "20261211": 25,
+    "20261215": 3,
+    "20261216": 10,
+    "20261218": 11
   },
   "lastVerifyMode": "smoke"
 }

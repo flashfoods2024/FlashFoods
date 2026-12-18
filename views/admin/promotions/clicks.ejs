@@ -1,0 +1,46 @@
+<%- include("../../partials/header", { pageTitle }) %>
+<%- include("../partials/layout-start", { activeSection }) %>
+
+<section class="admin-page-head">
+  <div>
+    <p class="eyebrow">Promotion clicks</p>
+    <h1><%= promotion.title %></h1>
+    <p class="muted">Total clicks: <%= totalClicks %> · Recorded events: <%= recordedEvents %> · Unique users: <%= uniqueUsers %></p>
+    <p class="muted small">
+      Showing <%= clicks.length %> recorded events<% if (earlierClicks > 0) { %>; <%= earlierClicks %> earlier clicks were recorded before detail tracking.<% } else { %>.<% } %>
+    </p>
+  </div>
+  <a class="btn btn--outline" href="/admin/promotions">Back to promotions</a>
+</section>
+
+<div class="card admin-panel">
+  <% if (!clicks.length) { %>
+    <p class="muted">No click details recorded yet.</p>
+  <% } else { %>
+    <div style="overflow-x: auto;">
+      <table class="table admin-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Clicked at (IST)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% clicks.forEach((click) => { %>
+            <tr>
+              <td><%= click.name || "Guest" %></td>
+              <td><%= click.email || "—" %></td>
+              <td><%= click.phone || "—" %></td>
+              <td class="small"><%= formatLocalDateTime(click.clickedAt) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include("../partials/layout-end") %>
+<%- include("../../partials/footer") %>

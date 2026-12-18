@@ -31,6 +31,10 @@ import {
 import { emitPendingCount, emitNewOrder } from "../socket/index.js";
 import { dispatchNewOrderNotification } from "../utils/notification-dispatch.js";
 import { computeParcelCharge } from "../utils/pricing.js";
+import {
+  computeDeliveryFeePaise,
+  validateDeliveryRequest,
+} from "../utils/delivery.js";
 import { signaturesMatch } from "../utils/signature.js";
 import { toPaise, fromPaise } from "../utils/money.js";
 import { isShopAvailable } from "../utils/shop-hours.js";
@@ -79,12 +83,19 @@ function withVendorContact(order) {
 // Reserve the pickup slot using the server-authoritative preparation time:
 // the MAX effective prep across the DB-built order lines. Client-submitted
 // values never influence this calculation.
-function reserveOrderPickupSlot(shop, orderItems, pickupTime) {
+function reserveOrderPickupSlot(
+  shop,
+  orderItems,
+  pickupTime,
+  categoryTimings = [],
+  pickupCategories = [],
+) {
   return reservePickupSlot(
     shop,
     pickupTime,
     new Date(),
     effectiveOrderPrepTimeMinutes(orderItems, globalPrepTimeMinutes(shop)),
+    { categoryTimings, categories: pickupCategories },
   );
 }
 
@@ -127,7 +138,7 @@ async function buildOrderItemFromLine(line) {
 // Build order line items + total from the session cart, validating each item
 // against the shop. Shared by all payment gateway flows. Returns null when
 // nothing orderable remains.
-export async function buildOrderItemsFromCart(cart, shop, orderType) {
+export async function buildOrderItemsFromCart(cart, shop, orderType, fulfillmentType = "pickup") {
   const ids = cart.items.map((l) => l.menuItemId);
   const menuItems = await MenuItem.find({
     _id: { $in: ids },
@@ -142,6 +153,7 @@ export async function buildOrderItemsFromCart(cart, shop, orderType) {
   const orderItems = [];
   const unavailableItems = [];
   const invalidQuantityItems = [];
+  const pickupCategories = new Set();
   let foodTotalPaise = 0;
   for (const line of cart.items) {
     const storedItem = byId.get(String(line.menuItemId));
@@ -177,27 +189,34 @@ export async function buildOrderItemsFromCart(cart, shop, orderType) {
       variantPrice: variantPrice,
       prepTimeMinutes: prepTimeSnapshot(m.prepTimeMinutes),
     });
+    if (String(m.category || "").trim()) pickupCategories.add(String(m.category).trim());
     foodTotalPaise += unitPaise * q;
   }
   if (unavailableItems.length) return { unavailableItems };
   if (invalidQuantityItems.length) return { invalidQuantityItems };
   if (!orderItems.length) return null;
   const chargePaise = toPaise(computeParcelCharge(shop, orderType)) || 0;
+  // Delivery fee comes only from the shop setting, never from client input.
+  const deliveryFeePaise = computeDeliveryFeePaise(shop, fulfillmentType);
   // The vendor discount applies to the food subtotal only, never the parcel
-  // charge. Server-authoritative: the client amount is ignored entirely.
+  // charge or the delivery fee. Server-authoritative: the client amount is
+  // ignored entirely.
   const discount = getShopDiscount(shop);
   const discountPaise = computeDiscountPaise(foodTotalPaise, discount.percent);
-  const totalPaise = foodTotalPaise - discountPaise + chargePaise;
+  const totalPaise = foodTotalPaise - discountPaise + chargePaise + deliveryFeePaise;
   // Authoritative totals are computed in integer paise and only converted to
   // rupees for storage/display. This is the single source of order amounts.
   return {
     orderItems,
+    pickupCategories: [...pickupCategories],
     foodTotal: fromPaise(foodTotalPaise),
     foodTotalPaise,
     total: fromPaise(totalPaise),
     totalPaise,
     parcelCharge: fromPaise(chargePaise),
     parcelChargePaise: chargePaise,
+    deliveryFee: fromPaise(deliveryFeePaise),
+    deliveryFeePaise,
     discountPercent: discount.enabled ? discount.percent : 0,
     discountPaise,
   };
@@ -266,7 +285,12 @@ ordersRouter.post(
   requireStudent,
   async (req, res) => {
     try {
-      const { pickupTime, orderType } = req.body;
+      const {
+        pickupTime,
+        orderType,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      } = req.body;
       const cart = getCart(req);
 
       if (!cart.shopId || !cart.items.length) {
@@ -283,6 +307,15 @@ ordersRouter.post(
         return res
           .status(400)
           .json({ error: "This shop is not using Razorpay." });
+      }
+
+      const delivery = validateDeliveryRequest({
+        shop,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      });
+      if (!delivery.ok) {
+        return res.status(400).json({ error: delivery.error });
       }
 
       // Same logical checkout attempt retried (network retry, back-button
@@ -310,7 +343,12 @@ ordersRouter.post(
 
       // Build the order line items from the cart and compute the total
       // server-side so the charged amount cannot be tampered with client-side.
-      const built = await buildOrderItemsFromCart(cart, shop, orderType);
+      const built = await buildOrderItemsFromCart(
+        cart,
+        shop,
+        orderType,
+        delivery.fulfillmentType,
+      );
       if (!built) {
         return res
           .status(400)
@@ -318,15 +356,21 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge, totalPaise } = built;
+      const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
-      const pickupReservation = await reserveOrderPickupSlot(
-        shop,
-        orderItems,
-        pickupTime,
-      );
-      if (!pickupReservation.ok) {
-        return res.status(400).json({ error: pickupReservation.error });
+      // Delivery orders do not use a pickup slot or pickup time.
+      let pickupReservation = { ok: true, date: null, reserved: false };
+      if (delivery.fulfillmentType === "pickup") {
+        pickupReservation = await reserveOrderPickupSlot(
+          shop,
+          orderItems,
+          pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
+        );
+        if (!pickupReservation.ok) {
+          return res.status(400).json({ error: pickupReservation.error });
+        }
       }
 
       const { keyId, instance } = createRazorpayFromShop(shop);
@@ -355,9 +399,17 @@ ordersRouter.post(
             total,
             orderType: orderType || "dinein",
             parcelCharge,
+            fulfillmentType: delivery.fulfillmentType,
+            deliveryFeePaise: built.deliveryFeePaise || 0,
+            ...(delivery.fulfillmentType === "delivery"
+              ? { deliveryAddress: delivery.deliveryAddress }
+              : {}),
             discountPercent: built.discountPercent || 0,
             discountAmountPaise: built.discountPaise || 0,
-            pickupTime: pickupReservation.date || null,
+            pickupTime:
+              delivery.fulfillmentType === "delivery"
+                ? null
+                : pickupReservation.date || null,
            status: "pending_payment",
             pickupOtp: generateOtp(),
             paymentNote: "pending",
@@ -588,7 +640,12 @@ ordersRouter.post(
   requireStudent,
   async (req, res) => {
     try {
-      const { pickupTime, orderType } = req.body;
+      const {
+        pickupTime,
+        orderType,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      } = req.body;
       const cart = getCart(req);
 
       if (!cart.shopId || !cart.items.length) {
@@ -605,6 +662,15 @@ ordersRouter.post(
         return res
           .status(400)
           .json({ error: "This shop is not using Easebuzz." });
+      }
+
+      const delivery = validateDeliveryRequest({
+        shop,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      });
+      if (!delivery.ok) {
+        return res.status(400).json({ error: delivery.error });
       }
 
       // Same logical checkout attempt retried: reuse the existing pending
@@ -629,7 +695,12 @@ ordersRouter.post(
         });
       }
 
-      const built = await buildOrderItemsFromCart(cart, shop, orderType);
+      const built = await buildOrderItemsFromCart(
+        cart,
+        shop,
+        orderType,
+        delivery.fulfillmentType,
+      );
       if (!built) {
         return res
           .status(400)
@@ -637,7 +708,7 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge } = built;
+      const { orderItems, total, parcelCharge, pickupCategories } = built;
 
       const { merchantKey, salt, baseUrl } = getEasebuzzFromShop(shop);
       if (!merchantKey || !salt) {
@@ -646,13 +717,19 @@ ordersRouter.post(
           .json({ error: "Easebuzz is not configured for this shop." });
       }
 
-      const pickupReservation = await reserveOrderPickupSlot(
-        shop,
-        orderItems,
-        pickupTime,
-      );
-      if (!pickupReservation.ok) {
-        return res.status(400).json({ error: pickupReservation.error });
+      // Delivery orders do not use a pickup slot or pickup time.
+      let pickupReservation = { ok: true, date: null, reserved: false };
+      if (delivery.fulfillmentType === "pickup") {
+        pickupReservation = await reserveOrderPickupSlot(
+          shop,
+          orderItems,
+          pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
+        );
+        if (!pickupReservation.ok) {
+          return res.status(400).json({ error: pickupReservation.error });
+        }
       }
 
       const user = req.user || {};
@@ -674,9 +751,17 @@ ordersRouter.post(
             total,
             orderType: orderType || "dinein",
             parcelCharge,
+            fulfillmentType: delivery.fulfillmentType,
+            deliveryFeePaise: built.deliveryFeePaise || 0,
+            ...(delivery.fulfillmentType === "delivery"
+              ? { deliveryAddress: delivery.deliveryAddress }
+              : {}),
             discountPercent: built.discountPercent || 0,
             discountAmountPaise: built.discountPaise || 0,
-            pickupTime: pickupReservation.date || null,
+            pickupTime:
+              delivery.fulfillmentType === "delivery"
+                ? null
+                : pickupReservation.date || null,
             status: "pending_payment",
             pickupOtp: generateOtp(),
             paymentNote: "pending",
@@ -864,7 +949,12 @@ ordersRouter.post(
   requireStudent,
   async (req, res) => {
     try {
-      const { pickupTime, orderType } = req.body;
+      const {
+        pickupTime,
+        orderType,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      } = req.body;
       const cart = getCart(req);
 
       if (!cart.shopId || !cart.items.length) {
@@ -881,6 +971,15 @@ ordersRouter.post(
         return res
           .status(400)
           .json({ error: "This shop is not using PhonePe." });
+      }
+
+      const delivery = validateDeliveryRequest({
+        shop,
+        fulfillmentType: rawFulfillmentType,
+        deliveryAddress: rawDeliveryAddress,
+      });
+      if (!delivery.ok) {
+        return res.status(400).json({ error: delivery.error });
       }
 
       // Same logical checkout attempt retried: reuse the existing pending
@@ -905,7 +1004,12 @@ ordersRouter.post(
         });
       }
 
-      const built = await buildOrderItemsFromCart(cart, shop, orderType);
+      const built = await buildOrderItemsFromCart(
+        cart,
+        shop,
+        orderType,
+        delivery.fulfillmentType,
+      );
       if (!built) {
         return res
           .status(400)
@@ -913,7 +1017,7 @@ ordersRouter.post(
       }
       const buildError = inventoryBuildError(built);
       if (buildError) return res.status(409).json({ error: buildError });
-      const { orderItems, total, parcelCharge, totalPaise } = built;
+      const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
       const phonepe = getPhonepeFromShop(shop);
       if (!phonepe.clientId || !phonepe.clientSecret) {
@@ -922,13 +1026,19 @@ ordersRouter.post(
           .json({ error: "PhonePe is not configured for this shop." });
       }
 
-      const pickupReservation = await reserveOrderPickupSlot(
-        shop,
-        orderItems,
-        pickupTime,
-      );
-      if (!pickupReservation.ok) {
-        return res.status(400).json({ error: pickupReservation.error });
+      // Delivery orders do not use a pickup slot or pickup time.
+      let pickupReservation = { ok: true, date: null, reserved: false };
+      if (delivery.fulfillmentType === "pickup") {
+        pickupReservation = await reserveOrderPickupSlot(
+          shop,
+          orderItems,
+          pickupTime,
+          shop.categoryTimings || [],
+          pickupCategories,
+        );
+        if (!pickupReservation.ok) {
+          return res.status(400).json({ error: pickupReservation.error });
+        }
       }
 
       const user = req.user || {};
@@ -972,9 +1082,17 @@ ordersRouter.post(
             total,
             orderType: orderType || "dinein",
             parcelCharge,
+            fulfillmentType: delivery.fulfillmentType,
+            deliveryFeePaise: built.deliveryFeePaise || 0,
+            ...(delivery.fulfillmentType === "delivery"
+              ? { deliveryAddress: delivery.deliveryAddress }
+              : {}),
             discountPercent: built.discountPercent || 0,
             discountAmountPaise: built.discountPaise || 0,
-            pickupTime: pickupReservation.date || null,
+            pickupTime:
+              delivery.fulfillmentType === "delivery"
+                ? null
+                : pickupReservation.date || null,
             status: "pending_payment",
             pickupOtp: generateOtp(),
             paymentNote: "pending",
@@ -1260,6 +1378,20 @@ ordersRouter.post(
       return res.redirect("/cart");
     }
 
+    const wantsJson =
+      String(req.get("Accept") || "").includes("application/json") ||
+      req.get("X-Requested-With") === "XMLHttpRequest";
+    const delivery = validateDeliveryRequest({
+      shop,
+      fulfillmentType: req.body.fulfillmentType,
+      deliveryAddress: req.body.deliveryAddress,
+    });
+    if (!delivery.ok) {
+      if (wantsJson) return res.status(400).json({ error: delivery.error });
+      req.flash("error", delivery.error);
+      return res.redirect("/cart");
+    }
+
     // Validate variants before proceeding
     var missingVariants = await validateCartVariants(cart);
     if (missingVariants.length > 0) {
@@ -1271,7 +1403,12 @@ ordersRouter.post(
     }
 
     const orderType = req.body.orderType || "dinein";
-    const built = await buildOrderItemsFromCart(cart, shop, orderType);
+    const built = await buildOrderItemsFromCart(
+      cart,
+      shop,
+      orderType,
+      delivery.fulfillmentType,
+    );
     if (!built) {
       req.flash("error", "Nothing in your cart is available to order.");
       return res.redirect("/cart");
@@ -1281,16 +1418,25 @@ ordersRouter.post(
       req.flash("error", buildError);
       return res.redirect("/cart");
     }
-    const { orderItems, total, parcelCharge, totalPaise } = built;
+    const { orderItems, total, parcelCharge, totalPaise, pickupCategories } = built;
 
-    const pickupReservation = await reserveOrderPickupSlot(
-      shop,
-      orderItems,
-      req.body.pickupTime,
-    );
-    if (!pickupReservation.ok) {
-      req.flash("error", pickupReservation.error);
-      return res.redirect("/cart");
+    // Delivery orders do not use a pickup slot or pickup time.
+    let pickupReservation = { ok: true, date: null, reserved: false };
+    if (delivery.fulfillmentType === "pickup") {
+      pickupReservation = await reserveOrderPickupSlot(
+        shop,
+        orderItems,
+        req.body.pickupTime,
+        shop.categoryTimings || [],
+        pickupCategories,
+      );
+      if (!pickupReservation.ok) {
+        if (pickupReservation.code === "CATEGORY_WINDOW" && wantsJson) {
+          return res.status(400).json({ error: pickupReservation.error });
+        }
+        req.flash("error", pickupReservation.error);
+        return res.redirect("/cart");
+      }
     }
 
     const pickupOtp = generateOtp();
@@ -1323,9 +1469,17 @@ ordersRouter.post(
           total,
           orderType,
           parcelCharge,
+          fulfillmentType: delivery.fulfillmentType,
+          deliveryFeePaise: built.deliveryFeePaise || 0,
+          ...(delivery.fulfillmentType === "delivery"
+            ? { deliveryAddress: delivery.deliveryAddress }
+            : {}),
           discountPercent: built.discountPercent || 0,
           discountAmountPaise: built.discountPaise || 0,
-           pickupTime: pickupReservation.date || null,
+           pickupTime:
+             delivery.fulfillmentType === "delivery"
+               ? null
+               : pickupReservation.date || null,
            status: "pending_payment",
            pickupOtp,
           paymentNote: "mock",
@@ -1698,10 +1852,14 @@ ordersRouter.get(
       return res.redirect("/orders");
     }
 
-    // QR pickup is offered while the order awaits collection. The token is
-    // signed and shop-bound server-side; the QR only carries it to the vendor.
+    // QR pickup is offered while the order awaits collection. Delivery orders
+    // show it once they are out for delivery so the vendor can scan it too.
+    // The token is signed and shop-bound server-side; the QR only carries it to
+    // the vendor.
     let pickupQr = null;
-    if (order.status === "ready_for_pickup") {
+    const deliveryOutForDelivery =
+      order.status === "out_for_delivery" && order.fulfillmentType === "delivery";
+    if (order.status === "ready_for_pickup" || deliveryOutForDelivery) {
       const token = createPickupQr(order);
       if (token) {
         try {

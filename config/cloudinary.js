@@ -50,7 +50,7 @@ export const promotionImageStorage = new CloudinaryStorage({
     allowed_formats: ["jpg", "jpeg", "png", "webp"],
     resource_type: "image",
     transformation: [
-      { width: 1200, height: 600, crop: "fill", gravity: "auto", quality: "auto", fetch_format: "auto" },
+      { width: 1200, height: 400, crop: "fill", gravity: "auto", quality: "auto", fetch_format: "auto" },
     ],
   },
 });

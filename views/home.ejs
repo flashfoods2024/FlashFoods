@@ -18,7 +18,14 @@
   </a>
 </section>
 
-<%- include("partials/promo-carousel", { promotions: typeof promotions !== "undefined" ? promotions : [] }) %>
+<% if (typeof promotions !== "undefined" && promotions && promotions.length) { %>
+<section aria-label="Partnered with">
+  <div class="section-head">
+    <h2 class="express-title">Partnered with</h2>
+  </div>
+  <%- include("partials/promo-carousel", { promotions }) %>
+</section>
+<% } %>
 
 <section aria-label="Instant Counter Express">
   <div class="section-head">

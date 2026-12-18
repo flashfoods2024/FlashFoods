@@ -1,12 +1,15 @@
-import test from "node:test";
+import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { Order } from "../../models/Order.js";
 import {
   BEST_SELLER_LIMIT,
   buildAnalyticsCsv,
   buildBestSellersPipeline,
   buildInsightsPipeline,
+  buildMonthlyBestSellerMapPipeline,
   buildPeriodsPipeline,
   buildSeriesBuckets,
   buildSeriesPipeline,
@@ -14,6 +17,7 @@ import {
   compareSummaries,
   endOfIstDay,
   formatIstDate,
+  getShopMonthlyBestSellerMap,
   normalizeBestSellers,
   parseIstDate,
   percentChange,
@@ -32,6 +36,17 @@ import {
 // Fixed instant: 2026-09-20 13:00 IST (Sunday).
 const NOW = new Date("2026-09-20T07:30:00.000Z");
 const shopId = new mongoose.Types.ObjectId();
+let mongo;
+
+before(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+});
+
+after(async () => {
+  await mongoose.disconnect();
+  if (mongo) await mongo.stop();
+});
 
 // ---------------------------------------------------------------------------
 // Asia/Kolkata date boundaries
@@ -218,6 +233,87 @@ test("best sellers pipeline excludes removed items, sorts and caps at 5", () => 
   // A caller cannot widen the limit past the sane ceiling.
   assert.deepEqual(buildBestSellersPipeline(shopId, NOW, NOW, 500)[5], { $limit: 50 });
   assert.deepEqual(buildBestSellersPipeline(shopId, NOW, NOW, -3)[5], { $limit: 1 });
+});
+
+test("monthly best-seller map pipeline uses completed shop month window, excludes removed, has no limit", () => {
+  const start = new Date("2026-08-31T18:30:00.000Z"); // 2026-09-01 00:00 IST
+  const pipeline = buildMonthlyBestSellerMapPipeline(shopId, start, NOW);
+  assert.deepEqual(pipeline[0], {
+    $match: {
+      shop: shopId,
+      status: "completed",
+      createdAt: { $gte: start, $lte: NOW },
+    },
+  });
+  assert.deepEqual(pipeline[1], { $unwind: "$items" });
+  assert.deepEqual(pipeline[2], { $match: { "items.status": { $ne: "removed" } } });
+  assert.equal(pipeline[3].$group._id, "$items.name");
+  assert.deepEqual(pipeline[3].$group.quantity, { $sum: "$items.quantity" });
+  assert.deepEqual(pipeline[4], { $project: { _id: 0, name: "$_id", quantity: 1 } });
+  assert.equal(
+    pipeline.some((stage) => stage.$limit !== undefined),
+    false,
+  );
+
+  // Shared grouping stages match the existing best-seller pipeline.
+  const best = buildBestSellersPipeline(shopId, start, NOW);
+  assert.deepEqual(pipeline.slice(0, 4), best.slice(0, 4));
+});
+
+test("getShopMonthlyBestSellerMap sums current IST-month completed orders only", async () => {
+  const otherShop = new mongoose.Types.ObjectId();
+  const start = new Date("2026-08-31T18:30:00.000Z"); // 2026-09-01 00:00 IST
+  const order = ({
+    createdAt,
+    items,
+    status = "completed",
+    shop = shopId,
+  }) => ({
+    shop,
+    status,
+    createdAt,
+    items: items.map(([name, quantity, itemStatus = "active"]) => ({
+      name,
+      quantity,
+      price: 20,
+      status: itemStatus,
+    })),
+  });
+  await Order.collection.insertMany([
+    order({ createdAt: new Date("2026-09-10T05:00:00.000Z"), items: [["Idli", 2]] }),
+    order({ createdAt: new Date("2026-09-11T05:00:00.000Z"), items: [["Idli", 1]] }),
+    order({ createdAt: start, items: [["Idli", 1]] }), // exact IST month start included
+    order({ createdAt: new Date(start.getTime() - 1), items: [["Idli", 99]] }), // previous month excluded
+    order({ createdAt: new Date("2026-09-12T05:00:00.000Z"), items: [["Dosa", 3]] }),
+    order({ createdAt: NOW, items: [["Dosa", 1]] }), // exact now included
+    order({ createdAt: new Date(NOW.getTime() + 1), items: [["Dosa", 50]] }), // future excluded
+    order({ createdAt: new Date("2026-09-13T05:00:00.000Z"), items: [["Vada", 40]], status: "paid" }),
+    order({
+      createdAt: new Date("2026-09-14T05:00:00.000Z"),
+      items: [["Idli", 7, "removed"], ["Idli", 2]],
+    }),
+    order({
+      createdAt: new Date("2026-09-15T05:00:00.000Z"),
+      items: [["Idli", 100]],
+      shop: otherShop,
+    }),
+  ]);
+
+  const monthly = await getShopMonthlyBestSellerMap(shopId, NOW);
+  assert.equal(monthly instanceof Map, true);
+  assert.equal(monthly.get("Idli"), 2 + 1 + 1 + 2);
+  assert.equal(monthly.get("Dosa"), 3 + 1);
+  assert.equal(monthly.has("Vada"), false);
+});
+
+test("getShopMonthlyBestSellerMap returns empty Map for zero orders and invalid shop id", async () => {
+  const emptyShop = new mongoose.Types.ObjectId();
+  const empty = await getShopMonthlyBestSellerMap(emptyShop, NOW);
+  assert.equal(empty instanceof Map, true);
+  assert.equal(empty.size, 0);
+  const invalid = await getShopMonthlyBestSellerMap("not-an-object-id", NOW);
+  assert.equal(invalid instanceof Map, true);
+  assert.equal(invalid.size, 0);
 });
 
 test("periods pipeline buckets today/week/month from the earliest boundary", () => {

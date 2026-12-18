@@ -32,7 +32,7 @@
             <tr>
               <td>
                 <% if (promotion.imageUrl) { %>
-                  <img class="food-thumb admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="width:96px;height:48px;object-fit:cover;" />
+                  <img class="food-thumb admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="width:96px;height:32px;object-fit:cover;" />
                 <% } else { %>
                   <span class="muted small">No image</span>
                 <% } %>
@@ -53,6 +53,7 @@
               <td><%= promotion.clicks || 0 %></td>
               <td>
                 <div class="admin-actions">
+                  <a class="btn btn--small btn--outline" href="/admin/promotions/<%= promotion._id %>/clicks">Details</a>
                   <a class="btn btn--small btn--outline" href="/admin/promotions/<%= promotion._id %>/edit">Edit</a>
                   <form method="post" action="/admin/promotions/<%= promotion._id %>/toggle" class="inline">
                     <button class="btn btn--small btn--outline" type="submit"><%= promotion.isActive ? "Disable" : "Enable" %></button>

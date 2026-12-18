@@ -2864,6 +2864,20 @@ body.student-portal::before {
   outline: none;
 }
 .canteen-search input::placeholder { color: #6b7280; }
+/* Hide the browser's native search clear X; the custom clear button below
+   stays the single clear affordance for menu search inputs. */
+.canteen-search--menu input[type="search"]::-webkit-search-cancel-button,
+.canteen-search--menu input[type="search"]::-webkit-search-decoration,
+.canteen-search--menu input[type="search"]::-ms-clear,
+.canteen-search--menu input[type="search"]::-ms-reveal,
+.import-search-wrap input[type="search"]::-webkit-search-cancel-button,
+.import-search-wrap input[type="search"]::-webkit-search-decoration,
+.import-search-wrap input[type="search"]::-ms-clear,
+.import-search-wrap input[type="search"]::-ms-reveal {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
 .canteen-search__clear {
   display: inline-flex;
   align-items: center;
@@ -3728,6 +3742,13 @@ html.liquidgl-pending .portal-nav {
     padding: 1px 8px;
     font-size: 10px;
   }
+  body.student-mobile-shell .import-table tbody tr[data-available] .category-pickup-chip {
+
+    min-height: 26px;
+    padding: 4px 9px;
+    font-size: 11px;
+    white-space: normal;
+  }
   body.student-mobile-shell .import-table tbody tr[data-available] td:nth-child(7) {
 
     flex: 0 0 auto;
@@ -4293,8 +4314,19 @@ html.liquidgl-pending .portal-nav {
 }
 
 /* Promotional carousel (student home) */
+section[aria-label="Partnered with"] .section-head {
+  margin: 20px 0 10px;
+}
+
+section[aria-label="Partnered with"] .express-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+}
+
 .promo-carousel {
-  margin: 18px 0 24px;
+  margin: 0 0 16px;
+  min-width: 0;
 }
 
 .promo-carousel__track {
@@ -4313,49 +4345,34 @@ html.liquidgl-pending .portal-nav {
 .promo-slide {
   position: relative;
   flex: 0 0 100%;
+  min-width: 0;
+  aspect-ratio: 3 / 1;
+  height: auto;
   scroll-snap-align: start;
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
   display: block;
   text-decoration: none;
-  color: #fff;
-  background: #1d1d1f;
-  min-height: 150px;
+  color: var(--text);
+  box-shadow: 0 10px 26px rgba(31, 31, 31, 0.1);
 }
 
 .promo-slide__img {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  height: 100%;
   object-fit: cover;
 }
 
-.promo-slide__body {
-  position: absolute;
-  inset: auto 0 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
-}
+@media (min-width: 768px) {
+  .promo-carousel {
+    max-width: 900px;
+    margin-inline: auto;
+  }
 
-.promo-slide__title {
-  font-weight: 800;
-  font-size: 1.05rem;
-  line-height: 1.25;
-}
-
-.promo-slide__sub {
-  font-size: 0.85rem;
-  opacity: 0.9;
-}
-
-.promo-slide__cta {
-  margin-top: 2px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #ffb066;
+  .promo-slide {
+    max-height: 300px;
+  }
 }
 
 .promo-carousel__dots {
@@ -4376,13 +4393,103 @@ html.liquidgl-pending .portal-nav {
 }
 
 .promo-carousel__dot.is-active {
-  background: #ff7a00;
+  background: var(--orange);
   width: 20px;
   border-radius: 999px;
 }
 
-@media (min-width: 720px) {
-  .promo-slide {
-    flex-basis: calc(50% - 6px);
-  }
+/* Delivery address wraps long landmarks on all order surfaces. */
+.delivery-address-block {
+  overflow-wrap: anywhere;
+}
+
+.delivery-landmark {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #ffe0a3;
+  border-radius: 10px;
+  background: #fff7e6;
+  overflow-wrap: anywhere;
+}
+
+.delivery-landmark__icon {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.delivery-landmark__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.delivery-landmark__label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.delivery-landmark__value {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.delivery-address-block > .delivery-landmark {
+  margin-bottom: 10px;
+}
+
+.delivery-view-location {
+  position: relative;
+  z-index: 2;
+}
+
+.vendor-order-card .delivery-view-location {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #2563eb 0%, #06b6d4 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.delivery-view-location__icon {
+  width: 22px;
+  flex: 0 0 22px;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+
+.delivery-view-location__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-view-location__chevron {
+  flex: 0 0 auto;
+  font-size: 24px;
+  line-height: 1;
 }

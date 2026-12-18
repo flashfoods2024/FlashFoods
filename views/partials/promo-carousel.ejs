@@ -13,16 +13,9 @@
           src="<%= promo.imageUrl %>"
           alt="<%= promo.title %>"
           width="1200"
-          height="600"
+          height="400"
           loading="<%= index === 0 ? "eager" : "lazy" %>"
         />
-        <span class="promo-slide__body">
-          <span class="promo-slide__title"><%= promo.title %></span>
-          <% if (promo.subtitle) { %>
-            <span class="promo-slide__sub"><%= promo.subtitle %></span>
-          <% } %>
-          <span class="promo-slide__cta"><%= promo.ctaLabel || "Order now" %> &rarr;</span>
-        </span>
       </a>
     <% }); %>
   </div>

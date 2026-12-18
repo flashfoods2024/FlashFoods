@@ -24,8 +24,8 @@
   <ul class="order-list">
     <% orders.forEach((o) => { %>
       <% const isAdjusted = !!(o.adjustedAt); %>
-      <% const label = o.status === "completed" ? "Completed" : o.status === "cancelled" ? "Cancelled" : isAdjusted ? "Order Updated" : o.status === "paid" ? "Paid — waiting for canteen" : o.status === "accepted" ? "Order Accepted" : o.status === "ready_for_pickup" ? "Ready for pickup" : o.status; %>
-      <% const tagClass = o.status === "completed" ? "ok" : o.status === "cancelled" ? "warn" : isAdjusted ? "warn" : o.status === "ready_for_pickup" || o.status === "accepted" || o.status === "paid" ? "pending" : "muted"; %>
+      <% const label = o.status === "completed" ? "Completed" : o.status === "cancelled" ? "Cancelled" : isAdjusted ? "Order Updated" : o.status === "paid" ? "Paid — waiting for canteen" : o.status === "accepted" ? "Order Accepted" : o.status === "out_for_delivery" ? "Out for Delivery" : o.status === "ready_for_pickup" ? "Ready for pickup" : o.status; %>
+      <% const tagClass = o.status === "completed" ? "ok" : o.status === "cancelled" ? "warn" : isAdjusted ? "warn" : o.status === "ready_for_pickup" || o.status === "out_for_delivery" || o.status === "accepted" || o.status === "paid" ? "pending" : "muted"; %>
       <li class="card order-list__item portal-card student-order-card" data-order-search="<%= [o.shop?.name || "Canteen", o.pickupOtp || "", ...o.items.map((it) => it.name)].join(" ").toLowerCase() %>">
         <div class="student-order-card__head">
           <div class="student-order-card__identity">
@@ -37,7 +37,9 @@
           </div>
           <div class="student-order-card__status">
             <span class="tag tag--<%= tagClass %> portal-pill<%= tagClass === "ok" ? " portal-pill--ok" : "" %>"><%= label %></span>
-            <% if ((o.orderType || "dinein") === "parcel") { %>
+            <% if (o.fulfillmentType === "delivery") { %>
+              <span class="tag tag--warn">Delivery</span>
+            <% } else if ((o.orderType || "dinein") === "parcel") { %>
               <span class="tag tag--warn">Parcel</span>
             <% } else { %>
               <span class="order-type-badge order-type-badge--dinein">Dine In</span>
@@ -64,6 +66,9 @@
         </ul>
         <% if (o.parcelCharge) { %>
           <p class="student-order-card__line"><strong>Parcel Charge:</strong> &#8377;<%= Number(o.parcelCharge).toFixed(2) %></p>
+        <% } %>
+        <% if (o.deliveryFeePaise > 0) { %>
+          <p class="student-order-card__line"><strong>Delivery Fee:</strong> &#8377;<%= (Number(o.deliveryFeePaise) / 100).toFixed(2) %></p>
         <% } %>
         <% if (isAdjusted) { %>
           <p class="student-order-card__line muted small"><strong>Refund:</strong> &#8377;<%= (o.refundAmount || 0).toFixed(2) %></p>

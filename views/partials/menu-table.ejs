@@ -289,6 +289,25 @@ categories.sort();
 }
 .avail-badge--yes { background: var(--green-soft); color: #166534; }
 .avail-badge--no { background: var(--danger-soft); color: #991b1b; }
+.avail-badge--closed { background: var(--danger-soft); color: #991b1b; }
+.category-closed-hint { color: #991b1b; font-weight: 600; }
+.category-pickup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff1e3;
+  border: 1.5px solid var(--orange);
+  color: #9a3412;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(255, 122, 0, 0.18);
+}
+.category-pickup-chip svg { width: 14px; height: 14px; flex: 0 0 auto; }
 
 /* menu item image (student mode) */
 .menu-item-img {
@@ -344,6 +363,8 @@ categories.sort();
 .action-btn--primary:hover { background: #e66d00; }
 .action-btn--ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .action-btn--ghost:hover { border-color: var(--orange); color: var(--orange); }
+.action-btn.btn--disabled,
+.action-btn:disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
 
 /* hidden row */
 .import-table .is-hidden { display: none; }
@@ -486,6 +507,13 @@ categories.sort();
     min-height: 20px;
     padding: 1px 8px;
     font-size: 10px;
+  }
+
+  .import-table tbody tr[data-available] .category-pickup-chip {
+    min-height: 26px;
+    padding: 4px 9px;
+    font-size: 11px;
+    white-space: normal;
   }
 
   .import-table tbody tr[data-available] td:nth-child(7) {
@@ -673,6 +701,7 @@ categories.sort();
     <tr
       data-index="<%= i %>"
       data-menu-order="<%= item.menuOrder != null ? item.menuOrder : i %>"
+      data-monthly-rank="<%= item.monthlyRank != null ? item.monthlyRank : (item.menuOrder != null ? item.menuOrder : i) %>"
       data-name="<%= (item.name||'').toLowerCase() %>"
       data-category="<%= (item.category||'').toLowerCase() %>"
       data-foodtype="<%= item.foodType %>"
@@ -683,6 +712,10 @@ categories.sort();
       <% if (isStudent) { %>
       data-item-id="<%= item._id %>"
       data-available="<%= item.available !== false && !item.outOfStock %>"
+      data-availability-tier="<%= item.availabilityTier != null ? item.availabilityTier : (item.available !== false && !item.outOfStock ? 0 : (item.categoryClosed ? 1 : 2)) %>"
+      data-category-state="<%= item.categoryWindow ? item.categoryWindow.state : 'none' %>"
+      data-category-window="<%= item.categoryWindow ? item.categoryWindow.label : '' %>"
+      data-category-pickup-window="<%= item.categoryPickupWindow || '' %>"
       <% } %>
     >
       <% if (isVendor) { %>
@@ -774,11 +807,22 @@ categories.sort();
         <% } %>
       </td>
       <td class="cell--center">
-        <span data-availability-badge class="avail-badge avail-badge--<%= item.available !== false && !item.outOfStock ? 'yes' : 'no' %> portal-pill<%= item.available !== false && !item.outOfStock ? ' portal-pill--ok' : '' %>">
-          <%= item.outOfStock ? 'Out of Stock' : (item.available !== false ? 'Available' : 'Unavailable') %>
-        </span>
-        <% if (item.categoryTimedOut && item.categoryWindow) { %>
-          <div class="cell--muted small" style="margin-top:4px;">Available <%= item.categoryWindow.label %></div>
+        <% if (item.outOfStock) { %>
+          <span data-availability-badge class="avail-badge avail-badge--no portal-pill">Out of Stock</span>
+        <% } else if (item.manualAvailable === false) { %>
+          <span data-availability-badge class="avail-badge avail-badge--no portal-pill">Unavailable</span>
+        <% } else if (item.categoryClosed) { %>
+          <span data-availability-badge class="avail-badge avail-badge--no avail-badge--closed portal-pill">Unavailable today</span>
+          <div class="cell--muted small category-closed-hint" data-category-closed-hint style="margin-top:4px;">Back tomorrow</div>
+        <% } else if (item.categoryPickupWindow) { %>
+          <span data-availability-badge data-category-pickup-chip class="category-pickup-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+            <span>Pickup only <%= item.categoryPickupWindow %></span>
+          </span>
+        <% } else { %>
+          <span data-availability-badge class="avail-badge avail-badge--<%= item.available !== false ? 'yes' : 'no' %> portal-pill<%= item.available !== false ? ' portal-pill--ok' : '' %>">
+            <%= item.available !== false ? 'Available' : 'Unavailable' %>
+          </span>
         <% } %>
         <div class="cell--muted small" data-stock-left style="margin-top:4px;" <%= item.inventory && item.inventory.enabled && item.inventory.quantity != null && !item.outOfStock ? '' : 'hidden' %>><%= item.inventory && item.inventory.enabled && item.inventory.quantity != null ? item.inventory.quantity + ' left' : '' %></div>
       </td>
@@ -794,6 +838,10 @@ categories.sort();
             </form>
           <% } else if (item.outOfStock) { %>
             <span class="action-btn action-btn--ghost" style="cursor:default;">Out of Stock</span>
+          <% } else if (item.manualAvailable === false) { %>
+            <span class="action-btn action-btn--ghost" style="cursor:default;">Unavailable</span>
+          <% } else if (item.categoryClosed) { %>
+            <button type="button" class="action-btn action-btn--primary portal-btn btn--disabled" disabled aria-disabled="true">Add to Cart</button>
           <% } else if (item.available === false) { %>
             <span class="action-btn action-btn--ghost" style="cursor:default;">Unavailable</span>
           <% } else { %>

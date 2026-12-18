@@ -10,7 +10,7 @@ import {
   sortMenuItemsByAvailability,
   sortMenuItemsByPrice,
 } from "../utils/menu-sort.js";
-import { getShopBestSellerNames } from "../utils/vendor-analytics.js";
+import { getShopBestSellerNames, getShopMonthlyBestSellerMap } from "../utils/vendor-analytics.js";
 
 export const shopsRouter = express.Router();
 
@@ -60,7 +60,19 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
     const rankNames = await getShopBestSellerNames(shop._id, 5);
     menuItems = filterMenuItemsByBestSellerRank(nameOrderedItems, rankNames);
   } else {
-    menuItems = sortMenuItemsByAvailability(nameOrderedItems);
+    const monthlySales = await getShopMonthlyBestSellerMap(shop._id, now);
+    const monthlyRanked = nameOrderedItems
+      .slice()
+      .sort((a, b) => {
+        const aq = monthlySales.get(String(a?.name || "")) || 0;
+        const bq = monthlySales.get(String(b?.name || "")) || 0;
+        if (aq !== bq) return bq - aq;
+        return a.menuOrder - b.menuOrder;
+      });
+    monthlyRanked.forEach((item, index) => {
+      item.monthlyRank = index;
+    });
+    menuItems = sortMenuItemsByAvailability(nameOrderedItems, { monthlySales });
   }
   return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems, sort });
 });

@@ -221,6 +221,23 @@ export function buildSummaryPipeline(shopId, start, end) {
   ];
 }
 
+// Shared stages for quantity-based item aggregations: completed orders for
+// one shop over one range, removed lines excluded, grouped by exact item name.
+function bestSellerStages(shopId, start, end) {
+  return [
+    { $match: completedRangeMatch(shopId, start, end) },
+    { $unwind: "$items" },
+    { $match: { "items.status": { $ne: "removed" } } },
+    {
+      $group: {
+        _id: "$items.name",
+        quantity: { $sum: "$items.quantity" },
+        revenue: { $sum: { $multiply: ["$items.price", "$items.quantity"] } },
+      },
+    },
+  ];
+}
+
 /** Top N items by quantity sold (removed items excluded). */
 export function buildBestSellersPipeline(
   shopId,
@@ -237,19 +254,18 @@ export function buildBestSellersPipeline(
     ? { revenue: -1, quantity: -1, _id: 1 }
     : { quantity: -1, revenue: -1, _id: 1 };
   return [
-    { $match: completedRangeMatch(shopId, start, end) },
-    { $unwind: "$items" },
-    { $match: { "items.status": { $ne: "removed" } } },
-    {
-      $group: {
-        _id: "$items.name",
-        quantity: { $sum: "$items.quantity" },
-        revenue: { $sum: { $multiply: ["$items.price", "$items.quantity"] } },
-      },
-    },
+    ...bestSellerStages(shopId, start, end),
     { $sort: sortStage },
     { $limit: safeLimit },
     { $project: { _id: 0, name: "$_id", quantity: 1, revenue: 1 } },
+  ];
+}
+
+/** Full item-name → quantity totals for one shop over one range (no limit). */
+export function buildMonthlyBestSellerMapPipeline(shopId, start, end) {
+  return [
+    ...bestSellerStages(shopId, start, end),
+    { $project: { _id: 0, name: "$_id", quantity: 1 } },
   ];
 }
 
@@ -268,6 +284,31 @@ export async function getShopBestSellerNames(shopId, limit = BEST_SELLER_LIMIT) 
       .filter(Boolean);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Quantity sold per exact item name for completed orders in the current IST
+ * calendar month (`startOfIstMonth(now)` through `now` inclusive). Same
+ * completed-only, removed-excluded, name-keyed definition as best sellers,
+ * without the Top-5 cap. Name matching is exact (existing behavior): a renamed
+ * item starts at 0 sales under its new name. Never throws: invalid shop ids
+ * and aggregation errors yield an empty Map.
+ */
+export async function getShopMonthlyBestSellerMap(shopId, now = new Date()) {
+  try {
+    const start = startOfIstMonth(now);
+    const pipeline = buildMonthlyBestSellerMapPipeline(shopId, start, now);
+    const rows = await Order.aggregate(pipeline);
+    const map = new Map();
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const name = row?.name == null ? "" : String(row.name);
+      if (!name) continue;
+      map.set(name, (map.get(name) || 0) + (Number(row.quantity) || 0));
+    }
+    return map;
+  } catch {
+    return new Map();
   }
 }
 

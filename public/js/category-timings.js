@@ -21,10 +21,14 @@
   function updateRowNames(row, index) {
     var selects = row.querySelectorAll("select, input");
     selects.forEach(function (el) {
-      var name = el.getAttribute("name");
+      var name = el.getAttribute("name") || el.getAttribute("data-name-template");
       if (name) {
-        el.setAttribute("name", name.replace(/__INDEX__/g, String(index)).replace(/\[\d+\]/, "[" + index + "]"));
+        el.setAttribute(
+          "name",
+          name.replace(/__INDEX__/g, String(index)).replace(/\[\d+\]/, "[" + index + "]"),
+        );
       }
+      el.disabled = false;
     });
     row.setAttribute("data-timing-index", String(index));
   }

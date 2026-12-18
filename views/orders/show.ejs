@@ -7,11 +7,17 @@
   <span>...<%= String(order._id).slice(-6) %></span>
 </div>
 
-<% const studentLabel = order.status === "pending_payment" ? "Payment pending" : order.status === "paid" ? "Paid - waiting for canteen" : order.status === "accepted" ? "Order Accepted" : order.status === "ready_for_pickup" ? "Ready for pickup" : order.status === "completed" ? "Completed" : order.status; %>
-<% const tagClass = order.status === "completed" ? "ok" : order.status === "ready_for_pickup" ? "pending" : order.status === "accepted" ? "pending" : order.status === "paid" ? "pending" : "muted"; %>
+<% const studentLabel = order.status === "pending_payment" ? "Payment pending" : order.status === "paid" ? "Paid - waiting for canteen" : order.status === "accepted" ? "Order Accepted" : order.status === "out_for_delivery" ? "Out for Delivery" : order.status === "ready_for_pickup" ? "Ready for pickup" : order.status === "completed" ? "Completed" : order.status; %>
+<% const tagClass = order.status === "completed" ? "ok" : order.status === "ready_for_pickup" ? "pending" : order.status === "out_for_delivery" ? "pending" : order.status === "accepted" ? "pending" : order.status === "paid" ? "pending" : "muted"; %>
 <% const displayLabel = order.status === "cancelled" ? "Order Cancelled" : studentLabel; %>
 <% const displayTagClass = order.status === "cancelled" ? "warn" : tagClass; %>
-<% const stepIndex = order.status === "completed" ? 5 : order.status === "ready_for_pickup" ? 4 : order.status === "accepted" ? 3 : order.pickupTime ? 2 : order.status === "pending_payment" ? 1 : 0; %>
+<% const isDeliveryOrder = order.fulfillmentType === "delivery"; %>
+<% const stepIndex = isDeliveryOrder
+  ? (order.status === "completed" ? 4 : order.status === "out_for_delivery" ? 3 : order.status === "accepted" ? 2 : 1)
+  : (order.status === "completed" ? 5 : order.status === "ready_for_pickup" ? 4 : order.status === "accepted" ? 3 : order.pickupTime ? 2 : order.status === "pending_payment" ? 1 : 0); %>
+<% const progressSteps = isDeliveryOrder
+  ? [["Order Placed", 1], ["Order Accepted", 2], ["Out for Delivery", 3], ["Delivered", 4]]
+  : [["Order Placed", 1], ["Pickup Scheduled", 2], ["Order Accepted", 3], ["Ready For Pickup", 4], ["Collected By Customer", 5]]; %>
 <% const isAdjusted = !!(order.adjustedAt); %>
 <% const removedItems = isAdjusted ? order.items.filter(function(i) { return i.status === "removed"; }) : []; %>
 <% displayLabelAdj = (isAdjusted && order.status !== "completed" && order.status !== "cancelled") ? "Order Updated" : displayLabel; %>
@@ -28,7 +34,16 @@
   <p class="muted portal-soft"><%= order.shop?.name || "Canteen" %> &middot; <%= new Date(order.createdAt).toLocaleString("en-IN", {
   timeZone: "Asia/Kolkata"
 }) %></p>
-  <p class="pickup-meta"><strong><%= (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong>Pickup time:</strong> <%= formatPickupTime(order.pickupTime) %></p>
+  <p class="pickup-meta"><strong><%= order.fulfillmentType === "delivery" ? "Delivery" : (order.orderType || "dinein") === "parcel" ? "Parcel" : "Dine In" %></strong> &middot; <strong><%= order.fulfillmentType === "delivery" ? "Delivery time:" : "Pickup time:" %></strong> <%= formatPickupTime(order.pickupTime) %></p>
+  <% if (order.fulfillmentType === "delivery" && order.deliveryAddress && order.deliveryAddress.landmark) { %>
+    <div class="delivery-landmark">
+      <span class="delivery-landmark__icon" aria-hidden="true">📍</span>
+      <span class="delivery-landmark__body">
+        <span class="delivery-landmark__label">DELIVERY LANDMARK</span>
+        <span class="delivery-landmark__value"><%= order.deliveryAddress.landmark %></span>
+      </span>
+    </div>
+  <% } %>
 
   <%- include("../partials/vendor-contact", { vendorContact: order.vendorContact }) %>
 
@@ -48,13 +63,7 @@
 
   <% if (order.status !== "cancelled") { %>
     <ol class="progress-tracker" aria-label="Order progress">
-      <% [
-        ["Order Placed", 1],
-        ["Pickup Scheduled", 2],
-        ["Order Accepted", 3],
-        ["Ready For Pickup", 4],
-        ["Collected By Customer", 5],
-      ].forEach(([label, index]) => { %>
+      <% progressSteps.forEach(([label, index]) => { %>
         <li class="progress-tracker__step <%= stepIndex >= index ? "is-complete" : "" %> <%= stepIndex === index ? "is-current" : "" %>">
           <span class="progress-tracker__dot"><% if (stepIndex >= index) { %>&#10003;<% } else { %><%= index %><% } %></span>
           <span><%= label %></span>
@@ -83,8 +92,24 @@
         <p class="muted small">The canteen can scan this instead of typing the code.</p>
       </div>
     <% } %>
+  <% } else if (order.status === "out_for_delivery") { %>
+    <p class="muted">Your order is out for delivery.</p>
+    <div class="otp-box">
+      <p class="otp-box__label">Delivery code</p>
+      <p class="otp-box__code"><%= order.pickupOtp %></p>
+      <p class="muted small">Share this code with the delivery person when your order arrives.</p>
+    </div>
+    <% if (typeof pickupQr !== "undefined" && pickupQr) { %>
+      <div class="qr-box" style="text-align:center;margin-top:14px;">
+        <p class="otp-box__label">Or let them scan this QR</p>
+        <img src="<%= pickupQr.dataUrl %>" alt="Delivery QR code" width="240" height="240" style="border-radius:8px;background:#fff;padding:8px;" />
+        <p class="muted small">The delivery person can scan this instead of typing the code.</p>
+      </div>
+    <% } %>
   <% } else if (order.status === "completed") { %>
-    <% if (order.pickupMethod === "manual") { %>
+    <% if (isDeliveryOrder) { %>
+      <p class="muted">This delivery order was completed.</p>
+    <% } else if (order.pickupMethod === "manual") { %>
       <p class="muted">This order was picked up and the vendor confirmed collection.</p>
     <% } else if (order.pickupMethod === "daily_number") { %>
       <p class="muted">This order was picked up. Counter number used: <strong class="mono"><%= order.dailyOrderNumber != null ? String(order.dailyOrderNumber).padStart(3, "0") : "—" %></strong>.</p>
@@ -126,6 +151,9 @@
   </ul>
   <% if (order.parcelCharge) { %>
     <p class="cart-total portal-ink"><strong>Parcel Charge:</strong> &#8377;<%= Number(order.parcelCharge).toFixed(2) %></p>
+  <% } %>
+  <% if (order.deliveryFeePaise > 0) { %>
+    <p class="cart-total portal-ink"><strong>Delivery Fee:</strong> &#8377;<%= (Number(order.deliveryFeePaise) / 100).toFixed(2) %></p>
   <% } %>
   <p class="cart-total portal-ink"><strong>Total:</strong> &#8377;<%= (order.updatedTotal || order.total).toFixed(2) %></p>
   <% if (typeof customInvoice !== "undefined" && customInvoice) { %>

@@ -213,3 +213,36 @@ the next ordinary coding step, test run or phase.
 
 Locked product decisions override older descriptions wherever they appear. Archived
 documents are never instructions.
+
+## 16. Autonomous delivery loop
+
+Mission, locked decisions and acceptance criteria live in `.AI/GOAL.md`.
+The machine-readable criterion list lives in `.AI/DELIVERY_ACCEPTANCE.json`
+(fields: `id`, `description`, `command`, `phase`, `deferred`,
+`expectedPassSignal`). Run it with:
+
+```bash
+node scripts/check-goal.mjs                 # all non-deferred criteria
+node scripts/check-goal.mjs --phase 3       # one phase
+node scripts/check-goal.mjs --id C7,C8      # selected criteria
+node scripts/check-goal.mjs --list          # show commands, run nothing
+```
+
+The checker runs each criterion command, prints its RAW output and a PASS/FAIL
+result, and exits non-zero if any selected non-deferred criterion fails. No
+criterion may be marked complete from a summary or from a prior session.
+
+Autonomous loop for a future session:
+
+1. Read `.AI/GOAL.md`, `.AI/DELIVERY_ACCEPTANCE.json` and the active plan.
+2. Run `node scripts/check-goal.mjs --list` to see pending criteria.
+3. For the next failing criterion, plan → run → implement the smallest change
+   required by `.AI/GOAL.md`, without touching files outside the phase scope.
+4. Re-run that criterion and the related criteria. Paste raw output.
+5. When all non-deferred criteria PASS, run the full-suite gate:
+   `node scripts/orchestrator.mjs verify --full`. Accept only `fail 2` with
+   exactly `tests/unit/inventory.test.js:658` and
+   `tests/unit/shop-hours.test.js:1621`; any other failure is a BLOCKER.
+6. Record evidence in the handoff file and History; call `report`.
+7. Never fix the two deferred overflow failures here. Never claim green
+   without the raw output that shows it.

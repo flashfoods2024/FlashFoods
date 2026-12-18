@@ -17,6 +17,7 @@ import { cartRouter } from "../../routes/cart.js";
 import { buildOrderItemsFromCart } from "../../routes/orders.js";
 import { decorateMenuItem, isMenuItemOrderable } from "../../utils/inventory.js";
 import {
+  categoryTimingState,
   getCategoryWindow,
   isWithinCategoryWindow,
   normalizeCategoryTimings,
@@ -65,6 +66,10 @@ test("normalizeCategoryTimings rejects bad, duplicate and incomplete rows", () =
 // 2026-12-11T05:00:00Z = 10:30 IST.
 const TEN_THIRTY_IST = new Date("2026-12-11T05:00:00.000Z");
 
+function istAt(hours, minutes) {
+  return new Date(Date.UTC(2026, 11, 11, hours, minutes) - 330 * 60 * 1000);
+}
+
 test("isWithinCategoryWindow handles same-day windows", () => {
   const window = { start: 9 * 60, end: 11 * 60 };
   assert.equal(isWithinCategoryWindow(window, TEN_THIRTY_IST), true);
@@ -81,6 +86,39 @@ test("isWithinCategoryWindow handles windows that cross midnight", () => {
   assert.equal(isWithinCategoryWindow(window, new Date("2026-12-11T18:30:00.000Z")), true);
 });
 
+test("categoryTimingState same-day before/open/closed boundaries", () => {
+  const timing = { startTime: "09:00", endTime: "11:00" };
+  assert.equal(categoryTimingState(timing, istAt(8, 59)), "before");
+  assert.equal(categoryTimingState(timing, istAt(9, 0)), "open");
+  assert.equal(categoryTimingState(timing, istAt(10, 59)), "open");
+  assert.equal(categoryTimingState(timing, istAt(11, 0)), "closed");
+  assert.equal(categoryTimingState(timing, istAt(23, 0)), "closed");
+  // Same timing shifted to the next IST day is before/open again.
+  assert.equal(
+    categoryTimingState(timing, new Date(istAt(8, 0).getTime() + 24 * 60 * 60 * 1000)),
+    "before",
+  );
+});
+
+test("categoryTimingState past-midnight window uses midpoint gap split", () => {
+  const timing = { startTime: "22:00", endTime: "02:00" };
+  assert.equal(categoryTimingState(timing, istAt(21, 59)), "before");
+  assert.equal(categoryTimingState(timing, istAt(22, 0)), "open");
+  assert.equal(categoryTimingState(timing, istAt(23, 30)), "open");
+  assert.equal(categoryTimingState(timing, istAt(0, 0)), "open");
+  assert.equal(categoryTimingState(timing, istAt(1, 59)), "open");
+  assert.equal(categoryTimingState(timing, istAt(2, 0)), "closed");
+  assert.equal(categoryTimingState(timing, istAt(3, 0)), "closed");
+  assert.equal(categoryTimingState(timing, istAt(11, 59)), "closed");
+  assert.equal(categoryTimingState(timing, istAt(12, 0)), "before");
+});
+
+test("categoryTimingState returns none for invalid or missing timing", () => {
+  assert.equal(categoryTimingState(null, TEN_THIRTY_IST), "none");
+  assert.equal(categoryTimingState({ startTime: "nope", endTime: "12:00" }, TEN_THIRTY_IST), "none");
+  assert.equal(categoryTimingState({ startTime: "10:00", endTime: "10:00" }, TEN_THIRTY_IST), "none");
+});
+
 test("an untimed or invalid category is never restricted", () => {
   const timings = [
     { category: "Tea", startTime: "10:30", endTime: "12:30" },
@@ -89,11 +127,11 @@ test("an untimed or invalid category is never restricted", () => {
   assert.equal(getCategoryWindow(timings, "Lunch", TEN_THIRTY_IST), null);
   assert.equal(getCategoryWindow(timings, "Broken", TEN_THIRTY_IST), null);
   const window = getCategoryWindow(timings, "tea", TEN_THIRTY_IST);
-  assert.equal(window.active, true);
+  assert.equal(window.state, "open");
   assert.equal(window.label, "10:30 AM – 12:30 PM");
 });
 
-test("decorateMenuItem marks a timed-out category unavailable without stock loss", () => {
+test("decorateMenuItem exposes pickup window before/open and blocks only closed", () => {
   const timings = [{ category: "Breakfast", startTime: "09:00", endTime: "11:00" }];
   const item = {
     name: "Idli",
@@ -103,23 +141,48 @@ test("decorateMenuItem marks a timed-out category unavailable without stock loss
     inventoryEnabled: true,
     inventoryStock: 5,
   };
-  const active = decorateMenuItem({ ...item }, { categoryTimings: timings, now: TEN_THIRTY_IST });
-  assert.equal(active.available, true);
-  assert.equal(active.categoryTimedOut, false);
-
-  const inactive = decorateMenuItem(
+  const before = decorateMenuItem(
     { ...item },
-    { categoryTimings: timings, now: new Date("2026-12-11T08:00:00.000Z") },
+    { categoryTimings: timings, now: istAt(8, 0) },
   );
-  assert.equal(inactive.available, false);
-  assert.equal(inactive.categoryTimedOut, true);
-  assert.equal(inactive.outOfStock, false);
-  assert.equal(inactive.inventory.quantity, 5);
-  // The marker keeps later checks consistent without the shop context.
-  assert.equal(isMenuItemOrderable(inactive), false);
+  assert.equal(before.available, true);
+  assert.equal(before.categoryClosed, false);
+  assert.equal(before.categoryPickupWindow, "9:00 AM – 11:00 AM");
 
-  const untimed = decorateMenuItem({ ...item, category: "Snacks" }, { categoryTimings: timings, now: TEN_THIRTY_IST });
+  const open = decorateMenuItem(
+    { ...item },
+    { categoryTimings: timings, now: istAt(10, 30) },
+  );
+  assert.equal(open.available, true);
+  assert.equal(open.categoryClosed, false);
+  assert.equal(open.categoryPickupWindow, "9:00 AM – 11:00 AM");
+
+  const closed = decorateMenuItem(
+    { ...item },
+    { categoryTimings: timings, now: istAt(11, 0) },
+  );
+  assert.equal(closed.available, false);
+  assert.equal(closed.categoryClosed, true);
+  assert.equal(closed.categoryPickupWindow, null);
+  assert.equal(closed.outOfStock, false);
+  assert.equal(closed.inventory.quantity, 5);
+  // The marker keeps later checks consistent without the shop context.
+  assert.equal(isMenuItemOrderable(closed), false);
+
+  const untimed = decorateMenuItem(
+    { ...item, category: "Snacks" },
+    { categoryTimings: timings, now: istAt(10, 30) },
+  );
   assert.equal(untimed.available, true);
+  assert.equal(untimed.categoryPickupWindow, null);
+
+  const manualOff = decorateMenuItem(
+    { ...item, manualAvailable: false },
+    { categoryTimings: timings, now: istAt(10, 30) },
+  );
+  assert.equal(manualOff.available, false);
+  assert.equal(manualOff.categoryClosed, false);
+  assert.equal(manualOff.manualAvailable, false);
 });
 
 // ---------------------------------------------------------------------------
@@ -231,6 +294,20 @@ function windowAroundNow(deltaStart, deltaEnd) {
   return { startTime: hhmm(nowMin + deltaStart), endTime: hhmm(nowMin + deltaEnd) };
 }
 
+function closedWindowNow() {
+  const nowMin = istMinutesOfDay();
+  if (nowMin === 0) return { startTime: "23:00", endTime: "00:00" };
+  return { startTime: "00:00", endTime: hhmm(nowMin) };
+}
+
+function beforeWindowNow() {
+  const nowMin = istMinutesOfDay();
+  const start = nowMin + 1;
+  const end = nowMin + 2;
+  if (start >= 1440) return { startTime: "23:59", endTime: "00:00" };
+  return { startTime: hhmm(start), endTime: hhmm(end) };
+}
+
 test("the Shop settings page renders a row per timing plus blank rows", async () => {
   await Shop.updateOne(
     { _id: shop._id },
@@ -325,16 +402,16 @@ test("the Remove checkbox deletes a timing", async () => {
   assert.deepEqual(stored.categoryTimings.map((t) => t.category), ["Breakfast"]);
 });
 
-test("the student menu marks an out-of-window category unavailable and keeps sorting", async () => {
-  const active = windowAroundNow(-90, 90);
-  const inactive = windowAroundNow(120, 240);
+test("the student menu marks a closed category unavailable and keeps sorting", async () => {
+  const active = windowAroundNow(-1, 2);
+  const closed = closedWindowNow();
   await Shop.updateOne(
     { _id: shop._id },
     {
       $set: {
         categoryTimings: [
           { category: "Breakfast", startTime: active.startTime, endTime: active.endTime },
-          { category: "Lunch", startTime: inactive.startTime, endTime: inactive.endTime },
+          { category: "Lunch", startTime: closed.startTime, endTime: closed.endTime },
         ],
       },
     },
@@ -363,19 +440,19 @@ test("the student menu marks an out-of-window category unavailable and keeps sor
   const html = await response.text();
   assert.match(html, /Idli/);
   assert.match(html, /Thali/);
-  // The cheaper item is outside its window, so it shows as unavailable with
-  // its window hint and stays after the available item despite the price sort.
-  assert.match(html, new RegExp(`Available ${formatTimeLabel(inactive.startTime)}`));
+  // The cheaper item is closed today, so it stays after the available item
+  // despite the price sort.
+  assert.match(html, /Unavailable today/);
   assert.ok(html.indexOf("Idli") < html.indexOf("Thali"));
   const thaliRow = html.slice(html.indexOf("Thali") - 2000, html.indexOf("Thali") + 2000);
   assert.match(thaliRow, /data-available="false"/);
 });
 
-test("a direct cart add for an out-of-window item is rejected with 403", async () => {
-  const inactive = windowAroundNow(120, 240);
+test("a direct cart add for a before-window item succeeds and closed is rejected 403", async () => {
+  const before = beforeWindowNow();
   await Shop.updateOne(
     { _id: shop._id },
-    { $set: { categoryTimings: [{ category: "Lunch", startTime: inactive.startTime, endTime: inactive.endTime }] } },
+    { $set: { categoryTimings: [{ category: "Lunch", startTime: before.startTime, endTime: before.endTime }] } },
   );
   const item = await MenuItem.create({
     shop: shop._id,
@@ -387,6 +464,19 @@ test("a direct cart add for an out-of-window item is rejected with 403", async (
     variants: [{ label: "Regular", price: 120 }],
   });
 
+  const allowed = await request("/cart/add", {
+    method: "POST",
+    user: student,
+    accept: "application/json",
+    form: { menuItemId: String(item._id), quantity: "1" },
+  });
+  assert.equal(allowed.status, 302);
+
+  const closed = closedWindowNow();
+  await Shop.updateOne(
+    { _id: shop._id },
+    { $set: { categoryTimings: [{ category: "Lunch", startTime: closed.startTime, endTime: closed.endTime }] } },
+  );
   const response = await request("/cart/add", {
     method: "POST",
     user: student,
@@ -395,7 +485,8 @@ test("a direct cart add for an out-of-window item is rejected with 403", async (
   });
   assert.equal(response.status, 403);
   const body = await response.json();
-  assert.match(body.error, /Thali is available only/);
+  assert.match(body.error, /available again tomorrow/);
+  assert.match(body.error, /Pickup only/);
 });
 
 test("a cart add inside the window still succeeds", async () => {
@@ -423,11 +514,11 @@ test("a cart add inside the window still succeeds", async () => {
   assert.equal(response.status, 302);
 });
 
-test("checkout building refuses a timed-out item already in the cart", async () => {
-  const inactive = windowAroundNow(120, 240);
+test("checkout building refuses a closed category item already in the cart and allows before", async () => {
+  const closed = closedWindowNow();
   await Shop.updateOne(
     { _id: shop._id },
-    { $set: { categoryTimings: [{ category: "Lunch", startTime: inactive.startTime, endTime: inactive.endTime }] } },
+    { $set: { categoryTimings: [{ category: "Lunch", startTime: closed.startTime, endTime: closed.endTime }] } },
   );
   const item = await MenuItem.create({
     shop: shop._id,
@@ -446,17 +537,18 @@ test("checkout building refuses a timed-out item already in the cart", async () 
   );
   assert.deepEqual(built, { unavailableItems: ["Thali"] });
 
-  const active = windowAroundNow(-90, 90);
+  const before = beforeWindowNow();
   await Shop.updateOne(
     { _id: shop._id },
-    { $set: { categoryTimings: [{ category: "Lunch", startTime: active.startTime, endTime: active.endTime }] } },
+    { $set: { categoryTimings: [{ category: "Lunch", startTime: before.startTime, endTime: before.endTime }] } },
   );
-  const shopActive = await Shop.findById(shop._id).lean();
-  const okBuilt = await buildOrderItemsFromCart(
+  const shopBefore = await Shop.findById(shop._id).lean();
+  const beforeBuilt = await buildOrderItemsFromCart(
     { shopId: shop._id, items: [{ menuItemId: String(item._id), quantity: 1 }] },
-    shopActive,
+    shopBefore,
     "dinein",
   );
-  assert.equal(okBuilt.orderItems.length, 1);
-  assert.equal(okBuilt.totalPaise, 12000);
+  assert.equal(beforeBuilt.orderItems.length, 1);
+  assert.deepEqual(beforeBuilt.pickupCategories, ["Lunch"]);
+  assert.equal(beforeBuilt.totalPaise, 12000);
 });

@@ -64,3 +64,6 @@ Thumbs.db
 
 # --- Private billing documents (never serve these from public/) ---
 # (covered by storage/ above; kept explicit for safety)
+
+# --- PII backups (never commit) ---
+.AI/backups/

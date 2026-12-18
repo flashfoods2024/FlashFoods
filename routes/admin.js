@@ -7,6 +7,7 @@ import { User } from "../models/User.js";
 import { Shop } from "../models/Shop.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Promotion } from "../models/Promotion.js";
+import { PromotionClick } from "../models/PromotionClick.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, resolveAdminVendorShop } from "../middleware/auth.js";
 import {
@@ -281,7 +282,7 @@ async function loadAdminOrderList(orderMatch = {}) {
     .lean();
 }
 
-function buildOrderFilterQuery(filterValue) {
+export function buildOrderFilterQuery(filterValue) {
   if (filterValue === "today") {
     return { createdAt: { $gte: startOfIstDay() } };
   }
@@ -292,7 +293,7 @@ function buildOrderFilterQuery(filterValue) {
     return { status: "paid" };
   }
   if (filterValue === "preparing") {
-    return { status: { $in: ["paid", "accepted"] } };
+    return { status: { $in: ["paid", "accepted", "out_for_delivery"] } };
   }
   if (filterValue === "ready") {
     return { status: "ready_for_pickup" };
@@ -380,7 +381,7 @@ adminRouter.get("/", async (req, res) => {
     Order.countDocuments({ status: "completed" }),
     Order.countDocuments({ status: "completed", createdAt: { $gte: startOfIstDay() } }),
     Order.countDocuments({ status: "completed" }),
-    Order.countDocuments({ status: { $in: ["paid", "accepted"] } }),
+    Order.countDocuments({ status: { $in: ["paid", "accepted", "out_for_delivery"] } }),
     Order.find()
       .sort({ createdAt: -1 })
       .limit(8)
@@ -1482,6 +1483,44 @@ adminRouter.post(
   },
 );
 
+adminRouter.get("/promotions/:id/clicks", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const promotion = await Promotion.findById(id).lean();
+  if (!promotion) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const [clicks, recordedEvents, uniqueUserIds] = await Promise.all([
+    PromotionClick.find({ promotion: promotion._id })
+      .sort({ clickedAt: -1 })
+      .limit(500)
+      .lean(),
+    PromotionClick.countDocuments({ promotion: promotion._id }),
+    PromotionClick.distinct("user", {
+      promotion: promotion._id,
+      user: { $ne: null },
+    }),
+  ]);
+  const totalClicks = promotion.clicks || 0;
+
+  return res.render("admin/promotions/clicks", {
+    pageTitle: `Clicks - ${promotion.title}`,
+    activeSection: "promotions",
+    promotion,
+    clicks,
+    totalClicks,
+    recordedEvents,
+    uniqueUsers: uniqueUserIds.length,
+    earlierClicks: Math.max(0, totalClicks - recordedEvents),
+  });
+});
+
 adminRouter.get("/promotions/:id/edit", async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
@@ -2401,7 +2440,7 @@ adminRouter.get("/analytics/data", async (req, res) => {
             totalOrders: { $sum: 1 },
             successfulOrders: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } },
             confirmedRevenue: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, "$total", 0] } },
-            pendingOrders: { $sum: { $cond: [{ $in: ["$status", ["paid", "accepted", "ready_for_pickup"]] }, 1, 0] } },
+            pendingOrders: { $sum: { $cond: [{ $in: ["$status", ["paid", "accepted", "ready_for_pickup", "out_for_delivery"]] }, 1, 0] } },
             cancelledOrders: { $sum: { $cond: [{ $eq: ["$status", "cancelled"] }, 1, 0] } },
             paymentFailedOrders: { $sum: { $cond: [{ $eq: ["$status", "pending_payment"] }, 1, 0] } },
           },
@@ -2571,6 +2610,7 @@ adminRouter.get("/analytics/data", async (req, res) => {
       paid: "Paid",
       accepted: "Accepted",
       ready_for_pickup: "Ready",
+      out_for_delivery: "Out for delivery",
       completed: "Completed",
       cancelled: "Cancelled",
     };

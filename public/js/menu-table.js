@@ -158,17 +158,33 @@
       return isNaN(index) ? 0 : index;
     }
 
-    rows.sort(function(a, b) {
+    function monthlyRank(row) {
+      var rank = parseInt(row.getAttribute('data-monthly-rank'), 10);
+      return isNaN(rank) ? menuOrder(row) : rank;
+    }
+
+    function rowTier(row) {
+      var attr = parseInt(row.getAttribute("data-availability-tier"), 10);
+      var available = row.getAttribute("data-available") !== "false";
+      if (available) return attr === 1 ? 1 : 0;
+      if (!isNaN(attr) && attr === 1) return 1;
+      return 2;
+    }
+
+    var tiers = [[], [], []];
+    rows.forEach(function(row) {
+      tiers[rowTier(row)].push(row);
+    });
+    tiers[0].sort(function(a, b) {
+      return monthlyRank(a) - monthlyRank(b) || menuOrder(a) - menuOrder(b);
+    });
+    tiers[1].sort(function(a, b) {
+      return monthlyRank(a) - monthlyRank(b) || menuOrder(a) - menuOrder(b);
+    });
+    tiers[2].sort(function(a, b) {
       return menuOrder(a) - menuOrder(b);
     });
-
-    var available = rows.filter(function(row) {
-      return row.getAttribute('data-available') !== 'false';
-    });
-    var unavailable = rows.filter(function(row) {
-      return row.getAttribute('data-available') === 'false';
-    });
-    available.concat(unavailable).forEach(function(row) {
+    tiers[0].concat(tiers[1], tiers[2]).forEach(function(row) {
       tbody.appendChild(row);
     });
   };

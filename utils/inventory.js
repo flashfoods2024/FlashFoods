@@ -139,20 +139,40 @@ export function getSellableQuantity(item) {
  *
  * `options.categoryTimings` (Shop.categoryTimings) and `options.now` apply the
  * shop's category time windows. A decorated item also carries
- * `categoryTimedOut`, so later checks (menu sorting, templates) keep the same
- * answer without repeating the shop context.
+ * `categoryClosed`, so later checks (menu sorting, templates) keep the same
+ * answer without repeating the shop context. Only a closed category window
+ * blocks ordering; before/open windows are pickup-window guidance.
  */
 export function isMenuItemOrderable(item, options = {}) {
   if (!item || !getManualAvailability(item)) return false;
-  if (item.categoryTimedOut === true) return false;
+  if (item.categoryClosed === true) return false;
   if (
     options.categoryTimings &&
-    getCategoryWindow(options.categoryTimings, item.category, options.now)?.active === false
+    getCategoryWindow(options.categoryTimings, item.category, options.now)?.state === "closed"
   ) {
     return false;
   }
   if (item.inventoryEnabled === true) return getPhysicalQuantity(item) > 0;
   return true;
+}
+
+/**
+ * 3-tier availability order for menus:
+ *   0 = orderable now
+ *   1 = unavailable today only because the category window is closed
+ *   2 = permanently unavailable (manual off, out of stock, other reasons)
+ * Manual/stock checks win over category-closed so an item switched off stays
+ * in tier 2 even when its category window is also closed.
+ */
+export function getMenuItemAvailabilityTier(item) {
+  if (!item) return 2;
+  if (
+    item.categoryClosed === true &&
+    isMenuItemOrderable({ ...item, categoryClosed: false })
+  ) {
+    return 1;
+  }
+  return isMenuItemOrderable(item) ? 0 : 2;
 }
 
 export function isOutOfStock(item) {
@@ -249,9 +269,15 @@ export function decorateMenuItem(item, options = {}) {
   copy.categoryWindow = options.categoryTimings
     ? getCategoryWindow(options.categoryTimings, copy.category, options.now)
     : null;
-  copy.categoryTimedOut = Boolean(copy.categoryWindow && !copy.categoryWindow.active);
+  copy.categoryClosed = Boolean(copy.categoryWindow && copy.categoryWindow.state === "closed");
+  copy.categoryPickupWindow =
+    copy.categoryWindow &&
+    (copy.categoryWindow.state === "before" || copy.categoryWindow.state === "open")
+      ? copy.categoryWindow.label
+      : null;
   copy.available = isMenuItemOrderable(copy);
   copy.outOfStock = isOutOfStock(copy);
+  copy.availabilityTier = getMenuItemAvailabilityTier(copy);
   copy.defaultStock = optionalQuantity(copy.defaultStock);
   copy.prepTimeMinutes = optionalPrepTime(copy.prepTimeMinutes);
   copy.stockState = getStockState(copy);
@@ -877,7 +903,14 @@ export async function completeOrderWithInventory({ orderId, shopId, completion =
   const normalizedShopId = String(shopId || "");
   if (!mongoose.isValidObjectId(normalizedOrderId) || !mongoose.isValidObjectId(normalizedShopId)) return null;
   return withMenuMutationLock(normalizedShopId, async () => Order.findOneAndUpdate(
-    { _id: normalizedOrderId, shop: normalizedShopId, status: "ready_for_pickup" },
+    {
+      _id: normalizedOrderId,
+      shop: normalizedShopId,
+      $or: [
+        { status: "ready_for_pickup" },
+        { status: "out_for_delivery", fulfillmentType: "delivery" },
+      ],
+    },
     { $set: completion },
     { new: true },
   ));

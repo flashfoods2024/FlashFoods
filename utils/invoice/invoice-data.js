@@ -66,7 +66,28 @@ function buildLines(order) {
     });
   });
 
-  return { lines, foodSubtotalPaise };
+  // Delivery fee is a persisted integer-paise charge. It appears as its own
+  // invoice line so the bill always shows why the total includes it.
+  const deliveryFeePaise = Math.max(
+    0,
+    Math.round(Number(order.deliveryFeePaise) || 0),
+  );
+  if (deliveryFeePaise > 0) {
+    lines.push({
+      index: lines.length + 1,
+      description: "Delivery fee",
+      quantity: 1,
+      unitRatePaise: deliveryFeePaise,
+      lineAmountPaise: deliveryFeePaise,
+      unitRateText: formatPaise(deliveryFeePaise),
+      lineAmountText: formatPaise(deliveryFeePaise),
+      foodType: "",
+      sourceIndex: order.items.length,
+    });
+    foodSubtotalPaise += deliveryFeePaise;
+  }
+
+  return { lines, foodSubtotalPaise, deliveryFeePaise };
 }
 
 // Product rule: the persisted order total is GST-inclusive at a fixed 5%
@@ -132,7 +153,7 @@ export function buildInvoiceData({
   }
   if (!mapping) throw new InvoiceBuildError("missing_mapping");
 
-  const { lines, foodSubtotalPaise } = buildLines(order);
+  const { lines, foodSubtotalPaise, deliveryFeePaise } = buildLines(order);
   if (!lines.length) throw new InvoiceBuildError("no_billable_items");
 
   const payablePaise = toPaise(order.total);
@@ -202,7 +223,12 @@ export function buildInvoiceData({
       id: String(shop._id || ""),
       name: shop.name || "",
       slug: shop.slug || "",
-      orderTypeLabel: order.orderType === "parcel" ? "Parcel" : "Dine In",
+      orderTypeLabel:
+        order.fulfillmentType === "delivery"
+          ? "Delivery"
+          : order.orderType === "parcel"
+            ? "Parcel"
+            : "Dine In",
     },
     order: {
       id: String(order._id || ""),
@@ -224,11 +250,13 @@ export function buildInvoiceData({
       discountPercent,
       discountPaise,
       parcelChargePaise,
+      deliveryFeePaise,
       ...tax,
       payablePaise,
       foodSubtotalText: formatPaise(foodSubtotalPaise),
       discountText: formatPaise(-discountPaise),
       parcelChargeText: formatPaise(parcelChargePaise),
+      deliveryFeeText: formatPaise(deliveryFeePaise),
       payableText: formatPaise(payablePaise),
       amountInWords: amountInWords(payablePaise, { style: wordsStyle }),
       amountWordsStyle: wordsStyle,
@@ -331,11 +359,13 @@ export function buildSampleData({ shop, mapping, amountWordsStyle = null }) {
       discountPercent,
       discountPaise,
       parcelChargePaise,
+      deliveryFeePaise: 0,
       ...tax,
       payablePaise,
       foodSubtotalText: formatPaise(foodSubtotalPaise),
       discountText: formatPaise(-discountPaise),
       parcelChargeText: formatPaise(parcelChargePaise),
+      deliveryFeeText: formatPaise(0),
       payableText: formatPaise(payablePaise),
       amountInWords: amountInWords(payablePaise, { style: wordsStyle }),
       amountWordsStyle: wordsStyle,
