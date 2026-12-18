@@ -7,6 +7,7 @@ import { User } from "../models/User.js";
 import { Shop } from "../models/Shop.js";
 import { MenuItem } from "../models/MenuItem.js";
 import { Promotion } from "../models/Promotion.js";
+import { PromotionClick } from "../models/PromotionClick.js";
 import { requireDb } from "../middleware/requireDb.js";
 import { requireAuth, requireAdmin, resolveAdminVendorShop } from "../middleware/auth.js";
 import {
@@ -1481,6 +1482,44 @@ adminRouter.post(
     return res.redirect("/admin/promotions");
   },
 );
+
+adminRouter.get("/promotions/:id/clicks", async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const promotion = await Promotion.findById(id).lean();
+  if (!promotion) {
+    req.flash("error", "Promotion not found.");
+    return res.redirect("/admin/promotions");
+  }
+
+  const [clicks, recordedEvents, uniqueUserIds] = await Promise.all([
+    PromotionClick.find({ promotion: promotion._id })
+      .sort({ clickedAt: -1 })
+      .limit(500)
+      .lean(),
+    PromotionClick.countDocuments({ promotion: promotion._id }),
+    PromotionClick.distinct("user", {
+      promotion: promotion._id,
+      user: { $ne: null },
+    }),
+  ]);
+  const totalClicks = promotion.clicks || 0;
+
+  return res.render("admin/promotions/clicks", {
+    pageTitle: `Clicks - ${promotion.title}`,
+    activeSection: "promotions",
+    promotion,
+    clicks,
+    totalClicks,
+    recordedEvents,
+    uniqueUsers: uniqueUserIds.length,
+    earlierClicks: Math.max(0, totalClicks - recordedEvents),
+  });
+});
 
 adminRouter.get("/promotions/:id/edit", async (req, res) => {
   const { id } = req.params;
