@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-16T14:33:18.251Z",
+  "lastVerifyAt": "2026-12-18T09:50:07.884Z",
   "lastVerifyResult": "fail",
-  "activePlan": "tier-1-monthly-best-seller-sort-2026-12-16",
+  "activePlan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -244,14 +244,51 @@
       "title": "Tier 1 monthly best-seller sort",
       "status": "in-progress",
       "created": "2026-12-16T14:21:11.026Z"
+    },
+    "promo-carousel-image-only-banner-sized-like-hero-2026-12-16": {
+      "taskId": "T-20261216-10",
+      "title": "Promo carousel: image-only banner sized like hero buttons + ",
+      "status": "in-progress",
+      "created": "2026-12-16T15:19:57.424Z"
+    },
+    "scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18": {
+      "taskId": "T-20261218-01",
+      "title": "Scan codebase for mobile and desktop dimensions/breakpoints",
+      "status": "in-progress",
+      "created": "2026-12-18T08:39:51.779Z"
+    },
+    "finalize-responsive-promo-carousel-dimensions-mo-2026-12-18": {
+      "taskId": "T-20261218-02",
+      "title": "Finalize responsive promo carousel dimensions (mobile 5:2, d",
+      "status": "in-progress",
+      "created": "2026-12-18T08:45:54.692Z"
+    },
+    "banner-only-promo-carousel-with-partnered-with-h-2026-12-18": {
+      "taskId": "T-20261218-03",
+      "title": "Banner-only promo carousel with Partnered with heading",
+      "status": "in-progress",
+      "created": "2026-12-18T09:18:34.817Z"
+    },
+    "match-promo-section-to-design-goal-screenshot-3--2026-12-18": {
+      "taskId": "T-20261218-04",
+      "title": "Match promo section to design-goal screenshot (3:1 banner, c",
+      "status": "in-progress",
+      "created": "2026-12-18T09:28:11.915Z"
+    },
+    "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18": {
+      "taskId": "T-20261218-05",
+      "title": "Conservative dead-code cleanup of promo carousel leftovers",
+      "status": "in-progress",
+      "created": "2026-12-18T09:45:48.279Z"
     }
   },
   "blockers": [],
-  "rev": 167,
+  "rev": 194,
   "counters": {
     "20261211": 25,
     "20261215": 3,
-    "20261216": 9
+    "20261216": 10,
+    "20261218": 5
   },
   "lastVerifyMode": "full"
 }

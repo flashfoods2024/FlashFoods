@@ -8831,5 +8831,916 @@
     "command": "report",
     "plan": "tier-1-monthly-best-seller-sort-2026-12-16",
     "report": ".AI/reports/implementation/tier-1-monthly-best-seller-sort-2026-12-16-2026-12-16-143325.md"
+  },
+  {
+    "at": "2026-12-16T15:19:57.430Z",
+    "command": "plan",
+    "plan": "promo-carousel-image-only-banner-sized-like-hero-2026-12-16",
+    "taskId": "T-20261216-10",
+    "areas": []
+  },
+  {
+    "at": "2026-12-16T15:20:09.145Z",
+    "command": "run",
+    "plan": "promo-carousel-image-only-banner-sized-like-hero-2026-12-16",
+    "handoff": ".AI/plans/active/promo-carousel-image-only-banner-sized-like-hero-2026-12-16.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Promo banner restyle",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 2,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-16T15:26:40.032Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T15:27:06.773Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T15:29:17.757Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T15:31:05.066Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-16T15:31:11.222Z",
+    "command": "report",
+    "plan": "promo-carousel-image-only-banner-sized-like-hero-2026-12-16",
+    "report": ".AI/reports/implementation/promo-carousel-image-only-banner-sized-like-hero-2026-12-16-2026-12-16.md"
+  },
+  {
+    "at": "2026-12-18T08:39:51.788Z",
+    "command": "plan",
+    "plan": "scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18",
+    "taskId": "T-20261218-01",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T08:39:59.176Z",
+    "command": "run",
+    "plan": "scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18",
+    "handoff": ".AI/plans/active/scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Read-only dimension scan",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 6,
+      "untracked": 9,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T08:40:02.542Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T08:40:06.028Z",
+    "command": "report",
+    "plan": "scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18",
+    "report": ".AI/reports/implementation/scan-codebase-for-mobile-and-desktop-dimensions--2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T08:45:54.699Z",
+    "command": "plan",
+    "plan": "finalize-responsive-promo-carousel-dimensions-mo-2026-12-18",
+    "taskId": "T-20261218-02",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T08:46:11.699Z",
+    "command": "run",
+    "plan": "finalize-responsive-promo-carousel-dimensions-mo-2026-12-18",
+    "handoff": ".AI/plans/active/finalize-responsive-promo-carousel-dimensions-mo-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Finalizing promo banner dimensions",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 6,
+      "untracked": 14,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T08:50:50.690Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T08:52:54.849Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T08:56:50.468Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T08:58:48.445Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T08:58:52.971Z",
+    "command": "report",
+    "plan": "finalize-responsive-promo-carousel-dimensions-mo-2026-12-18",
+    "report": ".AI/reports/implementation/finalize-responsive-promo-carousel-dimensions-mo-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T09:18:34.821Z",
+    "command": "plan",
+    "plan": "banner-only-promo-carousel-with-partnered-with-h-2026-12-18",
+    "taskId": "T-20261218-03",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T09:18:39.185Z",
+    "command": "run",
+    "plan": "banner-only-promo-carousel-with-partnered-with-h-2026-12-18",
+    "handoff": ".AI/plans/active/banner-only-promo-carousel-with-partnered-with-h-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Simplifying promo carousel",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 7,
+      "untracked": 22,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T09:21:25.018Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:23:11.244Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:23:15.603Z",
+    "command": "report",
+    "plan": "banner-only-promo-carousel-with-partnered-with-h-2026-12-18",
+    "report": ".AI/reports/implementation/banner-only-promo-carousel-with-partnered-with-h-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T09:28:11.921Z",
+    "command": "plan",
+    "plan": "match-promo-section-to-design-goal-screenshot-3--2026-12-18",
+    "taskId": "T-20261218-04",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T09:28:15.707Z",
+    "command": "run",
+    "plan": "match-promo-section-to-design-goal-screenshot-3--2026-12-18",
+    "handoff": ".AI/plans/active/match-promo-section-to-design-goal-screenshot-3--2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Aligning promo section to design goal",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 8,
+      "untracked": 28,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T09:32:20.954Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:34:09.210Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:34:13.551Z",
+    "command": "report",
+    "plan": "match-promo-section-to-design-goal-screenshot-3--2026-12-18",
+    "report": ".AI/reports/implementation/match-promo-section-to-design-goal-screenshot-3--2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T09:45:48.282Z",
+    "command": "plan",
+    "plan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
+    "taskId": "T-20261218-05",
+    "areas": []
+  },
+  {
+    "at": "2026-12-18T09:45:52.370Z",
+    "command": "run",
+    "plan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
+    "handoff": ".AI/plans/active/conservative-dead-code-cleanup-of-promo-carousel-2026-12-18.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Promo dead-code cleanup",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 8,
+      "untracked": 34,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-18T09:48:21.109Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:50:07.897Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promotion.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-18T09:50:11.481Z",
+    "command": "report",
+    "plan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
+    "report": ".AI/reports/implementation/conservative-dead-code-cleanup-of-promo-carousel-2026-12-18-2026-12-18.md"
+  },
+  {
+    "at": "2026-12-18T10:32:10.819Z",
+    "command": "report",
+    "plan": "conservative-dead-code-cleanup-of-promo-carousel-2026-12-18",
+    "report": ".AI/reports/implementation/conservative-dead-code-cleanup-of-promo-carousel-2026-12-18-2026-12-18-103210.md"
   }
 ]
