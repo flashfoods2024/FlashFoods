@@ -1,8 +1,8 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-18T13:43:50.655Z",
-  "lastVerifyResult": "pass",
+  "lastVerifyAt": "2026-12-18T14:09:15.754Z",
+  "lastVerifyResult": "fail",
   "activePlan": "delete-87-1-test-orders-badam-milk-chicken-briya-2026-12-18",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
@@ -319,12 +319,12 @@
     }
   },
   "blockers": [],
-  "rev": 214,
+  "rev": 215,
   "counters": {
     "20261211": 25,
     "20261215": 3,
     "20261216": 10,
     "20261218": 11
   },
-  "lastVerifyMode": "smoke"
+  "lastVerifyMode": "full"
 }
