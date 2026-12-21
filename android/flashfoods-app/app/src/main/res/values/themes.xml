@@ -1,0 +1,9 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/flashfoods_white</item>
+        <item name="android:colorPrimary">@color/flashfoods_orange</item>
+        <item name="android:colorPrimaryDark">@color/flashfoods_orange</item>
+        <item name="android:navigationBarColor">@color/flashfoods_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

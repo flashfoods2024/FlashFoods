@@ -77,3 +77,13 @@ android/flashfoods-twa/app-release-signed.apk
 android/flashfoods-twa/app-release-bundle.aab
 android/flashfoods-twa/app-release-unsigned-aligned.apk
 android/flashfoods-twa/app-release-signed.apk.idsig
+
+# --- Standalone Flash Foods Android app build outputs ---
+android/flashfoods-app/.gradle/
+android/flashfoods-app/build/
+android/flashfoods-app/app/build/
+android/flashfoods-app/app-release-signed.apk
+
+# --- Firebase setup files (private service account; public Android config copied into app/) ---
+/flashfoods-production-firebase-adminsdk*.json
+/google-services*.json
