@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "in.flashfoods.app",
+        "sha256_cert_fingerprints": ["A2:49:11:F6:E2:CD:6B:76:B4:1E:40:85:B4:97:0B:D3:0F:02:F5:85:20:30:DC:4C:2D:C3:1B:C8:15:10:83:18"]
+      }
+    }]

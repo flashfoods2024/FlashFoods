@@ -29,6 +29,7 @@ import {
 import { attachUser } from "./middleware/auth.js";
 import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
+import { assetLinksRouter } from "./routes/asset-links.js";
 import { authMeRouter } from "./routes/api/authMe.js";
 import { shopsRouter } from "./routes/shops.js";
 import { cartRouter } from "./routes/cart.js";
@@ -175,6 +176,8 @@ app.get("/version.json", (req, res) => {
   res.set("Cache-Control", "no-cache, no-store, must-revalidate");
   res.sendFile(path.join(__dirname, "public", "version.json"));
 });
+
+app.use("/.well-known", assetLinksRouter);
 
 app.use(
   express.static(path.join(__dirname, "public"), {
