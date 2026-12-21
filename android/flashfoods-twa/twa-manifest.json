@@ -1,0 +1,58 @@
+{
+  "packageId": "in.flashfoods.app",
+  "host": "flashfoods.in",
+  "name": "Flash Foods",
+  "launcherName": "Flash Foods",
+  "display": "standalone",
+  "themeColor": "#FF7A00",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#FFFFFF",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://flashfoods.in/icon.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "keys/flashfoods-upload.p12",
+    "alias": "flashfoods-upload"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://flashfoods.in/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://flashfoods.in/",
+  "minSdkVersion": 24,
+  "orientation": "portrait-primary",
+  "fingerprints": [
+    {
+      "name": "upload-key",
+      "value": "A2:49:11:F6:E2:CD:6B:76:B4:1E:40:85:B4:97:0B:D3:0F:02:F5:85:20:30:DC:4C:2D:C3:1B:C8:15:10:83:18"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "appVersion": "1"
+}

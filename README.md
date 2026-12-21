@@ -29,6 +29,13 @@ npm run test:e2e:invoice-view
 `npm run test:e2e` (default config) connects with `MONGO_URI` and mutates data — only run
 it in a proven isolated environment.
 
+## Android TWA
+
+The Bubblewrap Android project, Digital Asset Links configuration, signed
+build script, and Play publishing steps are in
+[android/flashfoods-twa/README.md](./android/flashfoods-twa/README.md). The TWA
+loads the existing HTTPS site; it does not replace the website.
+
 ## Engineering knowledge base
 
 This repository carries a persistent AI engineering system:

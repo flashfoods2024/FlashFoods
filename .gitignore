@@ -67,3 +67,13 @@ Thumbs.db
 
 # --- PII backups (never commit) ---
 .AI/backups/
+
+# --- Android release signing material and build outputs ---
+android/flashfoods-twa/keys/
+android/flashfoods-twa/.gradle/
+android/flashfoods-twa/build/
+android/flashfoods-twa/app/build/
+android/flashfoods-twa/app-release-signed.apk
+android/flashfoods-twa/app-release-bundle.aab
+android/flashfoods-twa/app-release-unsigned-aligned.apk
+android/flashfoods-twa/app-release-signed.apk.idsig
