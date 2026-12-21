@@ -5,6 +5,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -47,12 +48,20 @@ public final class FlashFoodsNotification {
         NotificationCompat.Builder builder =
                 new NotificationCompat.Builder(context, channelId)
                         .setSmallIcon(R.mipmap.ic_launcher)
+                        .setLargeIcon(BitmapFactory.decodeResource(
+                                context.getResources(),
+                                R.mipmap.ic_launcher))
                         .setContentTitle(title)
                         .setContentText(body)
-                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                        .setStyle(new NotificationCompat.BigTextStyle()
+                                .setBigContentTitle(title)
+                                .bigText(body))
                         .setContentIntent(pendingIntent)
                         .setAutoCancel(true)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH);
+                        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setWhen(System.currentTimeMillis());
 
         if (vendorOrder) {
             builder.setSilent(true);
@@ -92,6 +101,15 @@ public final class FlashFoodsNotification {
                 ringingPlayer = null;
             }
         }
+    }
+
+    public static void cancelNotification(Context context, String orderId) {
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(orderId.hashCode());
+        }
+        stopVendorRinging();
     }
 
     private static void createChannel(

@@ -11,9 +11,11 @@ import {
 // retries, so the send call happened multiple times. It must happen exactly once.
 test("success path does not throw and does not retry", async () => {
   let calls = 0;
+  let sentPayload = null;
   const messaging = {
-    async sendEachForMulticast() {
+    async sendEachForMulticast(payload) {
       calls++;
+      sentPayload = payload;
       return {
         successCount: 2,
         failureCount: 0,
@@ -33,6 +35,10 @@ test("success path does not throw and does not retry", async () => {
   );
 
   assert.equal(calls, 1, "successful send must not be retried");
+  assert.equal(sentPayload.notification, undefined);
+  assert.deepEqual(sentPayload.android, { priority: "high", ttl: 0 });
+  assert.equal(sentPayload.webpush.notification.title, "New Order");
+  assert.equal(sentPayload.webpush.notification.body, "₹100 — 2 item(s)");
 });
 
 test("extractInvalidTokens classifies permanent failures only", () => {

@@ -80,7 +80,7 @@ test("student token + Ready → dispatch sends to the student token (1/0)", asyn
   assert.equal(sends.length, 1, "exactly one multicast send");
   assert.deepEqual(sends[0].tokens, ["student-token-1"]);
   assert.ok(
-    (sends[0].notification.title || "").includes("Ready"),
+    (sends[0].webpush.notification.title || "").includes("Ready"),
     "student payload must be the order-ready card",
   );
 });

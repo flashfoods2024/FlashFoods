@@ -26,6 +26,8 @@ export function buildNewOrderNotification(order, vendorId) {
     data: {
       vendorId: String(vendorId),
       orderId: String(order._id),
+      title: "New Order",
+      body: `₹${Number(order.total).toFixed(2)} — ${items.length} item(s)`,
       click_action: "/vendor/orders/pending",
       tag: "flashfoods-new-order-" + String(order._id),
       timestamp: String(Date.now()),
@@ -99,6 +101,10 @@ export function buildOrderReadyNotification(order, shopName) {
     data: {
       type: "order_ready",
       orderId,
+      title: "Order Ready",
+      body: shopName
+        ? `Your order from ${shopName} is ready for pickup.`
+        : "Your order is ready for pickup.",
       shopId: String(order.shop),
       shopName: shopName ? String(shopName) : "",
       click_action: `/orders/${orderId}`,
@@ -238,16 +244,18 @@ export async function sendWithRetry(
   try {
     const response = await messaging.sendEachForMulticast({
       tokens: registrationTokens,
-      notification: {
-        title: notification.title,
-        body: notification.body,
-      },
       data: data,
+      android: {
+        priority: "high",
+        ttl: 0,
+      },
       webpush: {
         headers: {
           urgency: "high",
         },
         notification: {
+          title: notification.title,
+          body: notification.body,
           icon: notification.icon || "/icons/icon-192x192.png",
           badge: "/icons/icon-192x192.png",
           tag: data.tag,

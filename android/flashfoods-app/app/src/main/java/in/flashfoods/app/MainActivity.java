@@ -80,6 +80,23 @@ public class MainActivity extends Activity {
                                 null));
                     });
         }
+
+        @JavascriptInterface
+        public void showVendorNotification(String title, String body, String orderId) {
+            FlashFoodsNotification.showOrderNotification(
+                    getApplicationContext(),
+                    title,
+                    body,
+                    true,
+                    orderId);
+        }
+
+        @JavascriptInterface
+        public void cancelVendorNotification(String orderId) {
+            FlashFoodsNotification.cancelNotification(
+                    getApplicationContext(),
+                    orderId);
+        }
     }
 
     private void configureWebView() {

@@ -192,7 +192,31 @@ class NotificationManager {
       isPlaying: this.isPlaying,
     });
     this.updateTitle();
+    this.updateNativeVendorNotification();
     this.updateSound();
+  }
+
+  updateNativeVendorNotification() {
+    const nativeBridge = window.FlashFoodsNative;
+    if (!nativeBridge) return;
+
+    if (this.pendingOrderCount > 0) {
+      if (typeof nativeBridge.showVendorNotification !== "function") return;
+      const count = this.pendingOrderCount;
+      const body = count === 1
+        ? "1 pending order"
+        : `${count} pending orders`;
+      nativeBridge.showVendorNotification(
+        "New Order",
+        body,
+        `vendor-${this.shopId}`,
+      );
+      return;
+    }
+
+    if (typeof nativeBridge.cancelVendorNotification === "function") {
+      nativeBridge.cancelVendorNotification(`vendor-${this.shopId}`);
+    }
   }
 
   updateTitle() {

@@ -17,12 +17,11 @@ public class FlashFoodsMessagingService extends FirebaseMessagingService {
             return;
         }
 
-        RemoteMessage.Notification notification = message.getNotification();
-        String title = notification != null && notification.getTitle() != null
-                ? notification.getTitle()
+        String title = data.get("title") != null
+                ? data.get("title")
                 : vendorOrder ? "New Order" : "Order Ready";
-        String body = notification != null && notification.getBody() != null
-                ? notification.getBody()
+        String body = data.get("body") != null
+                ? data.get("body")
                 : vendorOrder
                     ? "A new order has been placed."
                     : "Your order is ready for pickup.";
