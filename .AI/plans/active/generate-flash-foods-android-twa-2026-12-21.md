@@ -2,7 +2,7 @@
 
 - Plan id: `generate-flash-foods-android-twa-2026-12-21`
 - Created: 2026-12-21T00:19:36.737Z
-- Status: in-progress (signed build complete; runtime/deployment verification pending)
+- Status: in-progress (signed build and phone launch complete; live-domain verification pending)
 
 ## Requirement
 
@@ -28,7 +28,7 @@ Create a Google Bubblewrap Trusted Web Activity for https://flashfoods.in with p
 - [x] Add the narrowly scoped Digital Asset Links endpoint and focused integration test.
 - [x] Document build, key custody, deployment, and Play publishing steps.
 - [x] Verify signatures, JavaScript syntax, and the Digital Asset Links endpoint test.
-- [ ] Install and launch the APK on an Android device/emulator.
+- [x] Install and launch the APK on the user's Samsung SM-M515F phone.
 - [ ] Deploy the website changes and verify the live Digital Asset Links association.
 
 ## Verification evidence
@@ -38,6 +38,7 @@ Create a Google Bubblewrap Trusted Web Activity for https://flashfoods.in with p
 - `node --check` passed for `server.js`, `routes/asset-links.js`, and the focused test.
 - APK signature verified with v2/v3; its SHA-256 matches the checked-in association.
 - AAB JAR signature verified.
+- APK installed and launched on the user's Samsung SM-M515F phone; trusted-origin status remains unverified because the live association file has not been deployed.
 - Orchestrator smoke verification ran but reported whitespace because the pre-existing verification report has trailing spaces and Windows CRLF is flagged on changed Markdown/JavaScript lines. The implementation diff check passed with `cr-at-eol` enabled and the pre-existing report excluded.
 - No AVD or connected device is configured. Hardware acceleration is available, but AVD creation failed because Android SDK package metadata is malformed.
 - The live association URL still needs deployment; the existing endpoint returned 404 during initial inspection.
