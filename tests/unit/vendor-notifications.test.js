@@ -35,6 +35,22 @@ const FIREBASE_CLIENT_SRC = fs.readFileSync(
   path.join(ROOT, "public", "js", "firebase-client.js"),
   "utf8",
 );
+const TWA_DELEGATION_SRC = fs.readFileSync(
+  path.join(
+    ROOT,
+    "android",
+    "flashfoods-twa",
+    "app",
+    "src",
+    "main",
+    "java",
+    "in",
+    "flashfoods",
+    "app",
+    "DelegationService.java",
+  ),
+  "utf8",
+);
 
 function memoryStorage() {
   const map = new Map();
@@ -181,4 +197,29 @@ test("vendor alerts stay prominent while student order-ready is sound+popup only
   assert.match(FIREBASE_CLIENT_SRC, /Your order is ready for pickup\./);
   assert.match(SW_TEMPLATE_SRC, /url\.pathname === "\/js\/firebase-client\.js"/);
   assert.match(SW_TEMPLATE_SRC, /fetch\(req, \{ cache: "no-store" \}\)/);
+  assert.match(SW_TEMPLATE_SRC, /if \(payload\.notification\) return;/);
+  assert.match(FCM_SW_SRC, /if \(payload\.notification\) return;/);
+});
+
+test("TWA delegation loops a custom vendor ringtone but leaves student one-shot", () => {
+  const twaRoot = path.join(ROOT, "android", "flashfoods-twa", "app", "src", "main");
+  const manifest = fs.readFileSync(path.join(twaRoot, "AndroidManifest.xml"), "utf8");
+  const gradle = fs.readFileSync(
+    path.join(ROOT, "android", "flashfoods-twa", "app", "build.gradle"),
+    "utf8",
+  );
+  assert.match(manifest, /\.DelegationService/);
+  assert.match(manifest, /android:scheme="upi"/);
+  assert.ok(fs.existsSync(path.join(twaRoot, "res", "raw", "ringing_sound.mp3")));
+  assert.match(gradle, /enableNotifications: true/);
+  assert.match(TWA_DELEGATION_SRC, /IMPORTANCE_HIGH/);
+  assert.match(TWA_DELEGATION_SRC, /R\.raw\.ringing_sound/);
+  assert.match(TWA_DELEGATION_SRC, /USAGE_NOTIFICATION_RINGTONE/);
+  assert.match(TWA_DELEGATION_SRC, /FLAG_INSISTENT/);
+  assert.match(TWA_DELEGATION_SRC, /flags &= ~Notification\.FLAG_ONLY_ALERT_ONCE/);
+  assert.match(TWA_DELEGATION_SRC, /getActiveNotifications/);
+  assert.match(
+    TWA_DELEGATION_SRC,
+    /isVendorNewOrder[\s\S]*super\.onNotifyNotificationWithChannel/,
+  );
 });

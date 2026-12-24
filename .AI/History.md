@@ -1229,3 +1229,24 @@ shared ringtone Audio (skips priming while already playing) and shows a visible
 2 documented deferred failures (`inventory.test.js:658`,
 `shop-hours.test.js:1621`). Device verification still limited by no second
 student device/login; verified delivery via production service-account test push.
+
+**Vendor killed-state looping ringtone (2026-12-24/25).** TWA notification
+delegation (`DelegationService`) now overrides
+`onNotifyNotificationWithChannel`: vendor `new_order` posts on HIGH channel
+`flashfoods_vendor_new_order_v2` with `R.raw.ringing_sound.mp3`,
+`USAGE_NOTIFICATION_RINGTONE`, `FLAG_INSISTENT` + `FLAG_AUTO_CANCEL`, clears
+`FLAG_ONLY_ALERT_ONCE`, and skips replacing an already-active same tag/id;
+student `order_ready` falls through to default one-shot. Added raw sound
+resource and debug versionCode 4 / versionName 3.1; APK rebuilt/installed on
+vivo. Killed-state device test (TWA swiped from recents) with production
+service-account push (`successCount:1`): one in.flashfoods.app notification,
+`flags=0x14`, MediaPlayer looping active >17s; tap opened
+`/vendor/orders/pending` and removed notification. Student push one-shot
+MediaPlayer 0.74s, `flags=0x8`, no INSISTENT. SW template + legacy SW now skip
+`onBackgroundMessage` display when SDK already displays `payload.notification`
+to avoid duplicate alerts. Temporary device test toggles restored. Focused
+tests 53/53; `check-goal` 13/13; `verify --full` 1022 tests, 1020 pass, exactly
+the two deferred failures. Delegation on the phone required temporarily
+approving the debug TWA domain and disabling the Chrome WebAPK for that origin
+(restored after test); production requires a verified TWA or uninstalling the
+conflicting Chrome WebAPK.

@@ -19,6 +19,9 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function (payload) {
+  // FCM SDK already shows payload.notification via showNotification; skip
+  // here so the same push never produces two alerts.
+  if (payload.notification) return;
   var data = payload.data || {};
   var notification = payload.notification || {};
   var tag = data.tag || "flashfoods-order-" + (data.orderId || Date.now());
