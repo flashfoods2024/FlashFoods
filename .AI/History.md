@@ -1204,3 +1204,7 @@ No payment/webhook/auth/DB changes, no Render env changes, no APK rebuild or
 deployment. Real TWA device verification still requires Render
 `FIREBASE_*`/VAPID configuration and an on-device test (force-stop cannot
 receive FCM by Android policy).
+Follow-up same day: `webpush.fcmOptions.link` was a relative path, which FCM
+Web Push rejects; `utils/notification-dispatch.js#absoluteClickUrl` now emits
+absolute `https://flashfoods.in/...` links (relative path remains in `data`
+for the service worker). Focused notification tests 38/38 pass.

@@ -10,6 +10,7 @@ import { User } from "../../models/User.js";
 import { FcmToken } from "../../models/FcmToken.js";
 import { fcmRouter } from "../../routes/api/fcm.js";
 import {
+  absoluteClickUrl,
   buildOrderReadyNotification,
   dispatchOrderReadyNotification,
   findStudentTokens,
@@ -257,6 +258,11 @@ test("dispatch notifies only the ordering student with WhatsApp-style options", 
   assert.equal(sent[0].data.shopId, String(shopA._id));
   assert.equal(sent[0].data.shopName, "Shop A");
   assert.equal(sent[0].data.click_action, `/orders/${String(order._id)}`);
+  assert.equal(
+    sent[0].webpush.fcmOptions.link,
+    absoluteClickUrl(`/orders/${String(order._id)}`),
+  );
+  assert.match(sent[0].webpush.fcmOptions.link, /^https:\/\//);
   assert.equal(sent[0].data.tag, `order-ready-${String(order._id)}`);
   // WhatsApp-style: single ping, auto-dismiss, no stacking.
   assert.equal(sent[0].webpush.notification.requireInteraction, false);

@@ -74,7 +74,9 @@ and the dispatch (known limit); the order state itself is always correct.
 - Payloads are data-only multicast with `android: { priority: "high", ttl: 3600 }` and a
   `webpush.notification` section; the service worker displays the web notification.
   The payload is tagged per order id and deep-links to the order page: vendor
-  `click_action` is `/vendor/orders/:id`, student is `/orders/:id`.
+  `click_action` is `/vendor/orders/:id`, student is `/orders/:id`. The FCM
+  `webpush.fcmOptions.link` must be an absolute HTTPS URL (`absoluteClickUrl`);
+  relative paths in `data.click_action` are for the service worker only.
 - Vendor TWA/web pages show an explicit opt-in prompt on Pending Orders when
   notification permission is not granted or no token is cached; clicking requests
   permission and registers immediately via `window.__FCM_RETRY__`. Vendor pages

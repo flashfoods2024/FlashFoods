@@ -8,6 +8,25 @@ const RETRY_DELAY_MS = 1000;
 // (Android force-stop still blocks delivery at the OS level).
 const ANDROID_MESSAGE_TTL_SECONDS = 60 * 60;
 
+const DEFAULT_PUBLIC_ORIGIN = "https://flashfoods.in";
+
+// FCM Web Push fcmOptions.link requires an absolute HTTPS URL.
+export function absoluteClickUrl(path) {
+  const raw = String(path || "").trim();
+  if (/^https:\/\//i.test(raw)) return raw;
+  if (/^http:\/\//i.test(raw)) {
+    try {
+      return `https://${new URL(raw).host}${new URL(raw).pathname}${new URL(raw).search}`;
+    } catch {
+      /* fall through to default origin */
+    }
+  }
+  const normalized = raw ? (raw.startsWith("/") ? raw : `/${raw}`) : "/vendor/orders/pending";
+  const configured = String(process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  const origin = /^https:\/\//i.test(configured) ? configured : DEFAULT_PUBLIC_ORIGIN;
+  return `${origin}${normalized}`;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -268,7 +287,7 @@ export async function sendWithRetry(
           ...(webpushOverrides || {}),
         },
         fcmOptions: {
-          link: data.click_action || "/vendor/orders/pending",
+          link: absoluteClickUrl(data.click_action || "/vendor/orders/pending"),
         },
       },
     });

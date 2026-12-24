@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  absoluteClickUrl,
   sendWithRetry,
   extractInvalidTokens,
 } from "../../utils/notification-dispatch.js";
@@ -39,6 +40,25 @@ test("success path does not throw and does not retry", async () => {
   assert.deepEqual(sentPayload.android, { priority: "high", ttl: 3600 });
   assert.equal(sentPayload.webpush.notification.title, "New Order");
   assert.equal(sentPayload.webpush.notification.body, "₹100 — 2 item(s)");
+  assert.equal(
+    sentPayload.webpush.fcmOptions.link,
+    absoluteClickUrl("/vendor/orders/pending"),
+  );
+  assert.match(sentPayload.webpush.fcmOptions.link, /^https:\/\/[^/]+\/vendor\/orders\/pending$/);
+});
+
+test("absoluteClickUrl always returns an absolute HTTPS link", () => {
+  assert.equal(absoluteClickUrl("/orders/abc"), "https://flashfoods.in/orders/abc");
+  assert.equal(absoluteClickUrl("vendor/orders/abc"), "https://flashfoods.in/vendor/orders/abc");
+  assert.equal(
+    absoluteClickUrl("https://flashfoods.in/already"),
+    "https://flashfoods.in/already",
+  );
+  assert.equal(
+    absoluteClickUrl("http://flashfoods.in/legacy"),
+    "https://flashfoods.in/legacy",
+  );
+  assert.equal(absoluteClickUrl(""), "https://flashfoods.in/vendor/orders/pending");
 });
 
 test("extractInvalidTokens classifies permanent failures only", () => {
