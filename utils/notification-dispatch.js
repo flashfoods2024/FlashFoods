@@ -43,7 +43,7 @@ export function buildNewOrderNotification(order, vendorId) {
     notification: {
       title: "New Order",
       body: `₹${Number(order.total).toFixed(2)} — ${items.length} item(s)`,
-      icon: "/icons/icon-192x192.png",
+      icon: "/icons/icon-192.png",
     },
     data: {
       type: "new_order",
@@ -119,7 +119,7 @@ export function buildOrderReadyNotification(order, shopName) {
       body: shopName
         ? `Your order from ${shopName} is ready for pickup.`
         : "Your order is ready for pickup.",
-      icon: "/icons/icon-192x192.png",
+      icon: "/icons/icon-192.png",
     },
     data: {
       type: "order_ready",
@@ -279,8 +279,8 @@ export async function sendWithRetry(
         notification: {
           title: notification.title,
           body: notification.body,
-          icon: notification.icon || "/icons/icon-192x192.png",
-          badge: "/icons/icon-192x192.png",
+          icon: notification.icon || "/icons/icon-192.png",
+          badge: "/icons/badge-72.png",
           tag: data.tag,
           requireInteraction: true,
           renotify: false,

@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
@@ -20,6 +21,8 @@ public class DelegationService extends
     private static final String VENDOR_OLD_CHANNEL_ID = "flashfoods_vendor_new_order_v1";
     private static final String VENDOR_CHANNEL_NAME = "New order ringing";
     private static final String VENDOR_TAG_PREFIX = "flashfoods-new-order-";
+    private static final String STUDENT_CHANNEL_ID = "general_channel_id";
+    private static final int BRAND_COLOR = 0xFFFF6B00;
 
     @Override
     public void onCreate() {
@@ -67,15 +70,60 @@ public class DelegationService extends
         return title != null && "New Order".equals(title.toString());
     }
 
+    private static boolean isStudentOrderReady(Notification notification, String tag) {
+        if (tag != null && tag.contains("order-ready-")) return true;
+        if (notification == null) return false;
+        Bundle extras = notification.extras;
+        if (extras == null) return false;
+        CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
+        return title != null && "Order Ready".equals(title.toString());
+    }
+
+    private void ensureStudentChannel(String channelName) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null || manager.getNotificationChannel(STUDENT_CHANNEL_ID) != null) return;
+        NotificationChannel channel = new NotificationChannel(
+                STUDENT_CHANNEL_ID,
+                channelName != null && !channelName.isEmpty() ? channelName : "General",
+                NotificationManager.IMPORTANCE_DEFAULT);
+        manager.createNotificationChannel(channel);
+    }
+
+    private void applyBranding(Notification.Builder builder) {
+        builder.setSmallIcon(R.drawable.ic_flashfoods_small);
+        builder.setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.flashfoods_logo));
+        builder.setColor(BRAND_COLOR);
+    }
+
     @Override
     public boolean onNotifyNotificationWithChannel(String tag, int id,
             Notification notification, String channelName) {
         boolean vendorNewOrder = isVendorNewOrder(notification, tag);
+        boolean studentOrderReady = !vendorNewOrder && isStudentOrderReady(notification, tag);
         Log.i(LOG_TAG, "notify tag=" + tag + " id=" + id
-                + " channel=" + channelName + " vendorNewOrder=" + vendorNewOrder);
+                + " channel=" + channelName + " vendorNewOrder=" + vendorNewOrder
+                + " studentOrderReady=" + studentOrderReady);
+
+        if (studentOrderReady) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null || !manager.areNotificationsEnabled()) return false;
+            Notification.Builder builder = Notification.Builder.recoverBuilder(this, notification);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ensureStudentChannel(channelName);
+                NotificationChannel channel = manager.getNotificationChannel(STUDENT_CHANNEL_ID);
+                if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    return false;
+                }
+                builder.setChannelId(STUDENT_CHANNEL_ID);
+            }
+            applyBranding(builder);
+            manager.notify(tag, id, builder.build());
+            return true;
+        }
+
         if (!vendorNewOrder) {
-            // Student order-ready and all other notifications stay one-shot
-            // with the default channel sound (no FLAG_INSISTENT).
+            // All other notifications stay one-shot with the default channel.
             return super.onNotifyNotificationWithChannel(tag, id, notification, channelName);
         }
 
@@ -105,6 +153,7 @@ public class DelegationService extends
         } else {
             builder.setSound(ringtoneUri(this), notificationAttributes());
         }
+        applyBranding(builder);
 
         Notification ringing = builder.build();
         ringing.flags &= ~Notification.FLAG_ONLY_ALERT_ONCE;

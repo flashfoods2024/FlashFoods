@@ -404,8 +404,8 @@
           body: notification.body || (isStudentOrderReady
             ? "Your order is ready for pickup."
             : "A new order has been placed."),
-          icon: notification.icon || "/icons/icon-192x192.png",
-          badge: "/icons/icon-192x192.png",
+          icon: notification.icon || "/icons/icon-192.png",
+          badge: "/icons/badge-72.png",
           tag: data.tag || "flashfoods-order-" + (data.orderId || Date.now()),
           renotify: false,
           requireInteraction: !isStudentOrderReady,
