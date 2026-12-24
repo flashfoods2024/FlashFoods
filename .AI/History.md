@@ -1208,3 +1208,24 @@ Follow-up same day: `webpush.fcmOptions.link` was a relative path, which FCM
 Web Push rejects; `utils/notification-dispatch.js#absoluteClickUrl` now emits
 absolute `https://flashfoods.in/...` links (relative path remains in `data`
 for the service worker). Focused notification tests 38/38 pass.
+
+**Notification/ring verification and VAPID recovery (2026-12-24/25).** Live
+Render had a mismatched `FIREBASE_VAPID_KEY` (local dev project key) while
+serving `flashfoods-production`; FCM `fcmregistrations` returned 401 with
+`applicationPubKey`, and a test push to the stale subscription failed
+`THIRD_PARTY_PERMISSION_DENIED`. Client now ignores the env VAPID key, uses the
+FCM SDK default key, performs a one-time `sdk-default-v1` migration (clears
+Firebase IndexedDB + unsubscribes the old wrong-key PushSubscription), and
+auto-recovers once on `token-subscribe-failed`. Verified on the vivo:
+migration marker set, vendor token `cbeJNOn7…` (142 chars) registered/cached,
+and production-service-account test pushes returned `successCount:1` for both
+vendor (`flags=0x8`, no auto-cancel) and student order-ready payloads. Added a
+first-gesture audio unlock in `views/vendor/pending-orders.ejs` that primes the
+shared ringtone Audio (skips priming while already playing) and shows a visible
+“Enable sound” prompt on `NotAllowedError`; SW now fetches FCM client JS
+`no-store`; notification opt-in prompt auto-hides after token registration.
+`vendor-notifications.js` prompt timer tests extended (52 focused pass).
+`check-goal.mjs` 13/13 PASS; `verify --full` 1021 tests, 1019 pass, exactly the
+2 documented deferred failures (`inventory.test.js:658`,
+`shop-hours.test.js:1621`). Device verification still limited by no second
+student device/login; verified delivery via production service-account test push.
