@@ -3,6 +3,9 @@
       "target": {
         "namespace": "android_app",
         "package_name": "in.flashfoods.app",
-        "sha256_cert_fingerprints": ["A2:49:11:F6:E2:CD:6B:76:B4:1E:40:85:B4:97:0B:D3:0F:02:F5:85:20:30:DC:4C:2D:C3:1B:C8:15:10:83:18"]
+        "sha256_cert_fingerprints": [
+          "A2:49:11:F6:E2:CD:6B:76:B4:1E:40:85:B4:97:0B:D3:0F:02:F5:85:20:30:DC:4C:2D:C3:1B:C8:15:10:83:18",
+          "50:14:DC:8A:B4:80:35:AA:49:57:55:16:FE:F2:09:97:F9:F0:F2:10:1F:F9:F4:3F:E6:9B:04:47:FF:E8:B9:3F"
+        ]
       }
     }]
