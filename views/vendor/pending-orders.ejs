@@ -1211,6 +1211,12 @@
       if (unlocked) return Promise.resolve(true);
       var audio = getAudio();
       if (!audio) return Promise.resolve(false);
+      var manager = window._notificationManager;
+      if (manager && (manager.isPlaying || !audio.paused)) {
+        unlocked = true;
+        hidePrompt();
+        return Promise.resolve(true);
+      }
       return prime(audio).then(function () {
         unlocked = true;
         hidePrompt();
