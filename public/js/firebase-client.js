@@ -7,7 +7,12 @@
 
   var config = window.__FIREBASE_CONFIG__;
   if (!config) return;
-  var vapidKey = config.vapidKey || null;
+  // Use the FCM SDK default VAPID key. The Render FIREBASE_VAPID_KEY has
+  // belonged to a different Firebase project, which made FCM reject web-token
+  // registration with 401; the SDK default key delivers for flashfoods-production.
+  var initConfig = Object.assign({}, config);
+  delete initConfig.vapidKey;
+  var vapidKey = null;
 
   // Token ownership is keyed per user so switching accounts on the same
   // browser cannot leave a stale token bound to the previous user.
@@ -23,7 +28,7 @@
 
   if (firebase.apps.length === 0) {
     try {
-      firebase.initializeApp(config);
+      firebase.initializeApp(initConfig);
     } catch (e) {
       console.error("[FCM] Firebase init failed:", e.message);
       return;
@@ -59,6 +64,92 @@
     return String(value || "").slice(0, 8);
   }
 
+  var RECOVERY_KEY = "fcm_subscription_recovery:" + userId;
+
+  function clearFirebaseCaches() {
+    if (typeof indexedDB === "undefined" || typeof indexedDB.open !== "function") {
+      return Promise.resolve();
+    }
+    var stores = [
+      ["firebase-installations-database", "firebase-installations-store"],
+      ["firebase-messaging-database", "firebase-messaging-store"],
+    ];
+    return Promise.all(stores.map(function (pair) {
+      return new Promise(function (resolve) {
+        try {
+          var req = indexedDB.open(pair[0]);
+          req.onerror = function () { resolve(); };
+          req.onblocked = function () { resolve(); };
+          req.onsuccess = function () {
+            var db = req.result;
+            try {
+              if (!db.objectStoreNames.contains(pair[1])) {
+                db.close();
+                resolve();
+                return;
+              }
+              var tx = db.transaction(pair[1], "readwrite");
+              tx.objectStore(pair[1]).clear();
+              tx.oncomplete = tx.onerror = tx.onabort = function () {
+                try { db.close(); } catch (e) {}
+                resolve();
+              };
+            } catch (e) {
+              try { db.close(); } catch (closeErr) {}
+              resolve();
+            }
+          };
+        } catch (e) {
+          resolve();
+        }
+      });
+    })).catch(function () {});
+  }
+
+  function clearStalePushSubscription(registration) {
+    if (!registration || !registration.pushManager ||
+        typeof registration.pushManager.getSubscription !== "function") {
+      return Promise.resolve();
+    }
+    return Promise.resolve(registration.pushManager.getSubscription())
+      .then(function (sub) {
+        if (sub && typeof sub.unsubscribe === "function") {
+          return sub.unsubscribe().catch(function () {});
+        }
+        return null;
+      })
+      .catch(function () {});
+  }
+
+  function isRecoverableTokenError(err) {
+    var code = String((err && err.code) || "");
+    var message = String((err && err.message) || "");
+    return code === "messaging/token-subscribe-failed" ||
+      /token-subscribe-failed|authentication credential|UNAUTHENTICATED|invalid-vapid-key|401/i.test(message);
+  }
+
+  function clearRecoveryMarker() {
+    try { sessionStorage.removeItem(RECOVERY_KEY); } catch (e) {}
+  }
+
+  function recoverStalePushState(registration) {
+    try {
+      if (sessionStorage.getItem(RECOVERY_KEY) === "1") return Promise.resolve(false);
+      sessionStorage.setItem(RECOVERY_KEY, "1");
+    } catch (e) {
+      /* storage unavailable; continue best-effort recovery */
+    }
+    return clearFirebaseCaches()
+      .then(function () { return clearStalePushSubscription(registration); })
+      .then(function () {
+        if (typeof window !== "undefined" && window.location &&
+            typeof window.location.reload === "function") {
+          window.location.reload();
+        }
+        return true;
+      });
+  }
+
   // Persist a (possibly refreshed) token, releasing the previous one first.
   // Registration POSTs on EVERY app open (idempotent server upsert that
   // refreshes lastSeenAt), so a rotated token heals itself without the user
@@ -81,6 +172,7 @@
       .then(function (response) {
         if (response && response.ok) {
           localStorage.setItem(TOKEN_KEY, token);
+          clearRecoveryMarker();
           console.log(
             "[FCM] auto-register role=" + role + " token=" + tokenPrefix(token),
           );
@@ -156,18 +248,51 @@
 
   function getTokenWithSW() {
     return ensureServiceWorker().then(function (registration) {
-      console.log("[FCM] getToken called");
-      return messaging.getToken({
-        vapidKey: vapidKey,
-        serviceWorkerRegistration: registration,
+      return migratePushSubscription(registration).then(function () {
+        console.log("[FCM] getToken called");
+        return Promise.resolve()
+          .then(function () {
+            return messaging.getToken({
+              serviceWorkerRegistration: registration,
+            });
+          })
+          .catch(function (err) {
+            if (!isRecoverableTokenError(err)) throw err;
+            console.log("[FCM] token subscribe failed — recovering stale push state");
+            return recoverStalePushState(registration).then(function (recovering) {
+              if (recovering) return new Promise(function () {});
+              throw err;
+            });
+          });
       });
     });
+  }
+
+  var PUSH_VERSION_KEY = "fcm_push_subscription_version";
+  var PUSH_VERSION = "sdk-default-v1";
+
+  function migratePushSubscription(registration) {
+    try {
+      if (localStorage.getItem(PUSH_VERSION_KEY) === PUSH_VERSION) return Promise.resolve();
+    } catch (e) {}
+    return clearFirebaseCaches()
+      .then(function () { return clearStalePushSubscription(registration); })
+      .then(function () {
+        try { localStorage.setItem(PUSH_VERSION_KEY, PUSH_VERSION); } catch (e) {}
+      });
+  }
+
+  if (typeof window !== "undefined") {
+    window.__FCM_PREPARE_PUSH__ = function () {
+      return ensureServiceWorker().then(migratePushSubscription);
+    };
   }
 
   // Manual retry used by the banner and by in-page opt-in cards
   // (e.g. student home "Turn on order updates"). Re-runs the full
   // permission → subscribe → register chain on demand.
   function retryRegistration() {
+    clearRecoveryMarker();
     return ensureServiceWorker()
       .then(function () {
         return Notification.requestPermission();

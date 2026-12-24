@@ -41,9 +41,12 @@ async function waitFor(fn, tries = 200) {
   assert.ok(fn(), "condition never became true");
 }
 
-async function runClient({ permission = "granted", storedToken = null, messagingExtra = {}, getTokenImpl = null, serviceWorkerImpl = null, failPost = null, noBody = false } = {}) {
+async function runClient({ permission = "granted", storedToken = null, messagingExtra = {}, getTokenImpl = null, serviceWorkerImpl = null, failPost = null, noBody = false, recoveryMarker = null } = {}) {
   const fetchCalls = [];
   const logLines = [];
+  let reloads = 0;
+  const sessionStorage = memoryStorage();
+  if (recoveryMarker) sessionStorage.setItem("fcm_subscription_recovery:vendor-1", recoveryMarker);
   const localStorage = memoryStorage();
   if (storedToken) localStorage.setItem("fcm_token:vendor-1", storedToken);
 
@@ -101,6 +104,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
   const sandbox = {
     console: { error: () => {}, log: (m) => void logLines.push(String(m)), warn: () => {} },
     localStorage,
+    sessionStorage,
     document: documentStub,
     setTimeout,
     clearTimeout,
@@ -134,6 +138,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     __FIREBASE_CONFIG__: { apiKey: "x", vapidKey: "vkey" },
     __FCM_USER_ID__: "vendor-1",
     __FCM_REGISTER_RETRY_MS__: 0,
+    location: { reload: () => void (reloads += 1) },
     // The client probes capabilities on `window`.
     Notification: sandbox.Notification,
     navigator: sandbox.navigator,
@@ -149,7 +154,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     thrown = err;
   }
   const banner = sandbox.document.getElementById("fcm-off-banner");
-  return { thrown, fetchCalls, localStorage, getTokenCalls, onMessageHandler, banner, windowRef: sandbox.window, logLines, document: documentStub };
+  return { thrown, fetchCalls, localStorage, sessionStorage, getTokenCalls, onMessageHandler, banner, windowRef: sandbox.window, logLines, document: documentStub, reloads: () => reloads };
 }
 
 test("init completes without TypeError on SDKs lacking onTokenRefresh", async () => {
@@ -207,6 +212,49 @@ test("getToken failure registers nothing and shows no banner", async () => {
     0,
     "no registration POST on failure",
   );
+});
+
+test("stale token-subscribe failure triggers one push-state recovery reload", async () => {
+  const failure = new Error("Request is missing required authentication credential");
+  failure.code = "messaging/token-subscribe-failed";
+  const ctx = await runClient({ getTokenImpl: () => Promise.reject(failure) });
+  assert.equal(ctx.thrown, null);
+  assert.equal(ctx.getTokenCalls, 1);
+  assert.equal(ctx.reloads(), 1, "recoverable failure reloads once after clearing stale state");
+  assert.equal(ctx.sessionStorage.getItem("fcm_subscription_recovery:vendor-1"), "1");
+  assert.equal(
+    ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register").length,
+    0,
+  );
+});
+
+test("manual retry clears recovery marker and can recover after a failed auto-reload", async () => {
+  let calls = 0;
+  const ctx = await runClient({
+    recoveryMarker: "1",
+    getTokenImpl: () => {
+      calls += 1;
+      if (calls === 1) {
+        const failure = new Error("Request is missing required authentication credential");
+        failure.code = "messaging/token-subscribe-failed";
+        return Promise.reject(failure);
+      }
+      return Promise.resolve("recovered-after-manual");
+    },
+  });
+  assert.equal(ctx.reloads(), 0, "marker prevents a second automatic reload");
+  await ctx.windowRef.__FCM_RETRY__();
+  for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(
+    ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register").length,
+    1,
+    "manual retry registers the recovered token",
+  );
+  assert.equal(
+    ctx.localStorage.getItem("fcm_token:vendor-1"),
+    "recovered-after-manual",
+  );
+  assert.equal(ctx.sessionStorage.getItem("fcm_subscription_recovery:vendor-1"), null);
 });
 
 test("manual retry via __FCM_RETRY__ recovers after a getToken failure", async () => {

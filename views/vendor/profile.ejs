@@ -662,11 +662,10 @@
         return fail("Notification service is unavailable right now. Try again later.");
       }
 
-      // Never unregister first: subscribing without an ACTIVE worker is
-      // exactly what fails with "no active Service Worker". Reuse the
-      // single app worker (/sw.js), wait for activation, then refresh the
-      // token. Unregister-all is a last resort, only if subscribing fails.
-      var vapidKey = window.__FIREBASE_CONFIG__.vapidKey || null;
+      // One-time migration off the old mismatched VAPID subscription/cache:
+      // use the FCM SDK default key (same as firebase-client.js).
+      var initConfig = Object.assign({}, window.__FIREBASE_CONFIG__);
+      delete initConfig.vapidKey;
 
       function ensureSW() {
         var container = navigator.serviceWorker;
@@ -700,7 +699,7 @@
       }
 
       function freshToken() {
-        if (firebase.apps.length === 0) firebase.initializeApp(window.__FIREBASE_CONFIG__);
+        if (firebase.apps.length === 0) firebase.initializeApp(initConfig);
         var messaging = firebase.messaging();
         var chain = Promise.resolve();
         // Best effort: drop a rotated server-side token so the new one is
@@ -712,10 +711,14 @@
         }
         return chain.then(function () {
           return ensureSW().then(function (registration) {
-            console.log("[FCM] getToken called");
-            return messaging.getToken({
-              vapidKey: vapidKey,
-              serviceWorkerRegistration: registration,
+            var prep = typeof window.__FCM_PREPARE_PUSH__ === "function"
+              ? window.__FCM_PREPARE_PUSH__()
+              : Promise.resolve();
+            return prep.then(function () {
+              console.log("[FCM] getToken called");
+              return messaging.getToken({
+                serviceWorkerRegistration: registration,
+              });
             });
           });
         });
