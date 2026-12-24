@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
@@ -91,9 +92,19 @@ public class DelegationService extends
     }
 
     private void applyBranding(Notification.Builder builder) {
-        builder.setSmallIcon(R.drawable.ic_flashfoods_small);
-        builder.setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.flashfoods_logo));
+        // recoverBuilder uses Chrome's context, so pass an Icon bound to our
+        // package instead of letting the builder resolve the drawable in Chrome.
+        builder.setSmallIcon(Icon.createWithResource(this, R.drawable.ic_flashfoods_small));
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inScaled = false;
+        builder.setLargeIcon(BitmapFactory.decodeResource(
+                getResources(), R.drawable.flashfoods_logo, options));
         builder.setColor(BRAND_COLOR);
+    }
+
+    @Override
+    public int onGetSmallIconId() {
+        return R.drawable.ic_flashfoods_small;
     }
 
     @Override
