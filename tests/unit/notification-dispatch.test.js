@@ -36,7 +36,7 @@ test("success path does not throw and does not retry", async () => {
 
   assert.equal(calls, 1, "successful send must not be retried");
   assert.equal(sentPayload.notification, undefined);
-  assert.deepEqual(sentPayload.android, { priority: "high", ttl: 0 });
+  assert.deepEqual(sentPayload.android, { priority: "high", ttl: 3600 });
   assert.equal(sentPayload.webpush.notification.title, "New Order");
   assert.equal(sentPayload.webpush.notification.body, "₹100 — 2 item(s)");
 });

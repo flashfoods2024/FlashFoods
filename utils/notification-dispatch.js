@@ -4,6 +4,9 @@ import { Shop } from "../models/Shop.js";
 
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 1000;
+// Retain undelivered messages long enough to survive a brief offline window
+// (Android force-stop still blocks delivery at the OS level).
+const ANDROID_MESSAGE_TTL_SECONDS = 60 * 60;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -24,11 +27,12 @@ export function buildNewOrderNotification(order, vendorId) {
       icon: "/icons/icon-192x192.png",
     },
     data: {
+      type: "new_order",
       vendorId: String(vendorId),
       orderId: String(order._id),
       title: "New Order",
       body: `₹${Number(order.total).toFixed(2)} — ${items.length} item(s)`,
-      click_action: "/vendor/orders/pending",
+      click_action: `/vendor/orders/${String(order._id)}`,
       tag: "flashfoods-new-order-" + String(order._id),
       timestamp: String(Date.now()),
     },
@@ -247,7 +251,7 @@ export async function sendWithRetry(
       data: data,
       android: {
         priority: "high",
-        ttl: 0,
+        ttl: ANDROID_MESSAGE_TTL_SECONDS,
       },
       webpush: {
         headers: {

@@ -31,10 +31,11 @@ test("buildNewOrderNotification targets the shop's vendor and collapses duplicat
   assert.match(first.notification.body, /250/);
   assert.match(first.notification.body, /3 item/);
 
-  // Vendor targeting: the data carries only the owning vendor's id.
+  // Vendor targeting: the data carries only the owning vendor's id and opens
+  // the specific vendor order detail on tap.
   assert.equal(first.data.vendorId, "vendor-1");
   assert.equal(first.data.orderId, "order-1");
-  assert.equal(first.data.click_action, "/vendor/orders/pending");
+  assert.equal(first.data.click_action, "/vendor/orders/order-1");
 
   // Duplicate prevention: the tag is stable per order, so a repeat delivery of
   // the same order collapses into a single system notification.

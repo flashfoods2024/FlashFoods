@@ -251,7 +251,7 @@ test("dispatch notifies only the ordering student with WhatsApp-style options", 
   assert.deepEqual(sent[0].tokens, ["a-token"], "no cross-student or vendor leakage");
   assert.equal(sent[0].webpush.notification.title, "Order Ready");
   assert.equal(sent[0].notification, undefined);
-  assert.deepEqual(sent[0].android, { priority: "high", ttl: 0 });
+  assert.deepEqual(sent[0].android, { priority: "high", ttl: 3600 });
   assert.equal(sent[0].data.type, "order_ready");
   assert.equal(sent[0].data.orderId, String(order._id));
   assert.equal(sent[0].data.shopId, String(shopA._id));

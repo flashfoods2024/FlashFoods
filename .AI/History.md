@@ -1179,3 +1179,28 @@ stacking and auto-rotate. `promotion.test.js` stays 18/18; `verify --full`
 973 tests / 971 pass / 2 fail (same deferred Category Timings failures);
 `check-goal.mjs` 13/13. Guests still see no promos because home query stays
 inside `if (req.user)` (unchanged, noted only).
+
+**Vendor TWA push notification reliability hardening (2026-12-24).** Read-only
+audit found the TWA relies on Chrome Web Push (no native Firebase Messaging
+service), vendors lacked an explicit permission/token prompt, `header.ejs` did
+not expose vendor FCM endpoints, order notifications deep-linked to the pending
+queue, and FCM Android messages used `ttl: 0` (dropped while offline).
+Added a vendor Pending Orders notification opt-in card
+(`views/partials/vendor-notifications-prompt.ejs` +
+`public/js/vendor-notifications-prompt.js`) that requests permission on click
+and registers immediately through `window.__FCM_RETRY__`, with blocked/permission
+states; removed the old silent page-load permission request in
+`views/vendor/pending-orders.ejs`. `views/partials/header.ejs` now sets vendor
+FCM register/unregister URLs explicitly. `utils/notification-dispatch.js` sets
+vendor `click_action` to `/vendor/orders/:id` and Android `ttl: 3600`.
+`tests/unit/vendor-notifications.test.js` added; all affected FCM suites and
+new tests pass (49/49 focused). Service-worker and foreground handling now keep
+vendor new-order alerts persistent/prominent while student order-ready uses a
+normal sound+popup with short vibration and no looping ringtone; vendor
+new-order payloads carry `data.type = "new_order"`. Full `npm test`: 1017 tests,
+1015 pass, 2 fail — exactly the documented deferred
+`tests/unit/inventory.test.js:658` and `tests/unit/shop-hours.test.js:1621`.
+No payment/webhook/auth/DB changes, no Render env changes, no APK rebuild or
+deployment. Real TWA device verification still requires Render
+`FIREBASE_*`/VAPID configuration and an on-device test (force-stop cannot
+receive FCM by Android policy).

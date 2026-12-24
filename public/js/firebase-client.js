@@ -219,13 +219,19 @@
     try {
       var data = payload.data || {};
       var notification = payload.notification || {};
+      var isStudentOrderReady = data.type === "order_ready";
       navigator.serviceWorker.ready.then(function (registration) {
-        registration.showNotification(notification.title || "New Order", {
-          body: notification.body || "A new order has been placed.",
+        registration.showNotification(notification.title || (isStudentOrderReady ? "Order Ready" : "New Order"), {
+          body: notification.body || (isStudentOrderReady
+            ? "Your order is ready for pickup."
+            : "A new order has been placed."),
           icon: notification.icon || "/icons/icon-192x192.png",
           badge: "/icons/icon-192x192.png",
           tag: data.tag || "flashfoods-order-" + (data.orderId || Date.now()),
           renotify: false,
+          requireInteraction: !isStudentOrderReady,
+          silent: false,
+          vibrate: isStudentOrderReady ? [200] : [400, 200, 400, 200, 400],
           data: {
             click_action: data.click_action || DEFAULT_DASHBOARD,
             orderId: data.orderId || null,

@@ -23,6 +23,10 @@
     window.__FCM_REGISTER_URL__ = "/api/fcm/student/register";
     window.__FCM_UNREGISTER_URL__ = "/api/fcm/student/unregister";
     window.__FCM_DEFAULT_PAGE__ = "/orders";
+    <% } else if (currentUser.role === "vendor") { %>
+    window.__FCM_REGISTER_URL__ = "/api/fcm/register";
+    window.__FCM_UNREGISTER_URL__ = "/api/fcm/unregister";
+    window.__FCM_DEFAULT_PAGE__ = "/vendor/orders/pending";
     <% } %>
     </script>
     <script src="/js/firebase-client.js"></script>

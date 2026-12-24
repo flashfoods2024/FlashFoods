@@ -22,14 +22,21 @@ messaging.onBackgroundMessage(function (payload) {
   var data = payload.data || {};
   var notification = payload.notification || {};
   var tag = data.tag || "flashfoods-order-" + (data.orderId || Date.now());
+  // Student order-ready is a normal sound+popup (no persistent alert/ringing).
+  // Vendor new-order stays prominent until tapped.
+  var isStudentOrderReady = data.type === "order_ready";
 
-  self.registration.showNotification(notification.title || "New Order", {
-    body: notification.body || "A new order has been placed.",
+  self.registration.showNotification(notification.title || (isStudentOrderReady ? "Order Ready" : "New Order"), {
+    body: notification.body || (isStudentOrderReady
+      ? "Your order is ready for pickup."
+      : "A new order has been placed."),
     icon: "/icons/icon-192x192.png",
     badge: "/icons/icon-192x192.png",
     tag: tag,
     renotify: false,
-    requireInteraction: false,
+    requireInteraction: !isStudentOrderReady,
+    silent: false,
+    vibrate: isStudentOrderReady ? [200] : [400, 200, 400, 200, 400],
     data: {
       click_action: data.click_action || "/vendor/orders/pending",
       vendorId: data.vendorId || null,

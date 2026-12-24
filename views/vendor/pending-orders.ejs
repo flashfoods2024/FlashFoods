@@ -248,6 +248,9 @@
   <%- include("../partials/shop-status-toggle", { shop, shopToggleAction: "/vendor/shop/toggle", availability }) %>
 </section>
 
+<%# TWA/web push opt-in. Hidden when permission and a cached token already exist. %>
+<%- include("../partials/vendor-notifications-prompt") %>
+
 <div class="global-verify-bar" id="pickup-verification">
   <div class="card">
     <div class="global-verify-bar__head">
@@ -442,12 +445,6 @@
     var globalHandover = document.getElementById("global-handover");
     var globalQrScanBtn = document.getElementById("global-qr-scan-btn");
     var globalQrVideo = document.getElementById("global-qr-video");
-
-    // Request notification permission early so the browser prompt does not
-    // feel jarring when it appears at reminder time.
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission().catch(function () {});
-    }
 
     // Escape dynamic text before injecting into markup (item names are
     // vendor-supplied, so treat them as untrusted).

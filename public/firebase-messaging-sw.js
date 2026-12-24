@@ -25,9 +25,12 @@ messaging.onBackgroundMessage(function (payload) {
   var data = payload.data || {};
   var notification = payload.notification || {};
   var tag = data.tag || "flashfoods-order-" + (data.orderId || Date.now());
+  var isStudentOrderReady = data.type === "order_ready";
 
-  var title = notification.title || "New Order";
-  var body = notification.body || "A new order has been placed.";
+  var title = notification.title || (isStudentOrderReady ? "Order Ready" : "New Order");
+  var body = notification.body || (isStudentOrderReady
+    ? "Your order is ready for pickup."
+    : "A new order has been placed.");
 
   self.registration.showNotification(title, {
     body: body,
@@ -35,7 +38,9 @@ messaging.onBackgroundMessage(function (payload) {
     badge: BADGE,
     tag: tag,
     renotify: false,
-    requireInteraction: false,
+    requireInteraction: !isStudentOrderReady,
+    silent: false,
+    vibrate: isStudentOrderReady ? [200] : [400, 200, 400, 200, 400],
     data: {
       click_action: data.click_action || VENDOR_DASHBOARD,
       vendorId: data.vendorId || null,

@@ -1,0 +1,172 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.join(__dirname, "..", "..");
+const PROMPT_SRC = fs.readFileSync(
+  path.join(ROOT, "public", "js", "vendor-notifications-prompt.js"),
+  "utf8",
+);
+const PROMPT_EJS = fs.readFileSync(
+  path.join(ROOT, "views", "partials", "vendor-notifications-prompt.ejs"),
+  "utf8",
+);
+const HEADER_EJS = fs.readFileSync(
+  path.join(ROOT, "views", "partials", "header.ejs"),
+  "utf8",
+);
+const SW_TEMPLATE_SRC = fs.readFileSync(
+  path.join(ROOT, "public", "sw.template.js"),
+  "utf8",
+);
+const FCM_SW_SRC = fs.readFileSync(
+  path.join(ROOT, "public", "firebase-messaging-sw.js"),
+  "utf8",
+);
+const FIREBASE_CLIENT_SRC = fs.readFileSync(
+  path.join(ROOT, "public", "js", "firebase-client.js"),
+  "utf8",
+);
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => void map.set(k, v),
+  };
+}
+
+async function flush(rounds = 20) {
+  for (let i = 0; i < rounds; i++) await new Promise((r) => setImmediate(r));
+}
+
+function runPrompt({
+  permission = "default",
+  token = null,
+  requestResult = permission,
+} = {}) {
+  const localStorage = memoryStorage();
+  if (token) localStorage.setItem("fcm_token:vendor-1", token);
+  const card = { hidden: true };
+  const btn = {
+    disabled: false,
+    textContent: "",
+    listeners: {},
+    addEventListener(ev, fn) { this.listeners[ev] = fn; },
+    click() { return this.listeners.click && this.listeners.click(); },
+  };
+  const statusEl = { textContent: "" };
+  const elements = {
+    "vendor-notifications-card": card,
+    "vendor-notifications-btn": btn,
+    "vendor-notifications-status": statusEl,
+  };
+  let requestPermissionCalls = 0;
+  let retryCalls = 0;
+  let permissionValue = permission;
+  const Notification = {
+    get permission() { return permissionValue; },
+    requestPermission: () => {
+      requestPermissionCalls += 1;
+      permissionValue = requestResult;
+      return Promise.resolve(requestResult);
+    },
+  };
+  const sandbox = {
+    Promise,
+    String,
+    setTimeout: (fn) => { fn(); return 0; },
+    localStorage,
+    document: { getElementById: (id) => elements[id] || null },
+    Notification,
+    window: {
+      __FCM_USER_ID__: "vendor-1",
+      __FCM_RETRY__: () => {
+        retryCalls += 1;
+        permissionValue = "granted";
+        localStorage.setItem("fcm_token:vendor-1", "registered-token");
+        return Promise.resolve();
+      },
+    },
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(PROMPT_SRC, sandbox, { filename: "vendor-notifications-prompt.js" });
+  return {
+    card,
+    btn,
+    statusEl,
+    localStorage,
+    click: async () => {
+      btn.click();
+      await flush();
+    },
+    counts: () => ({ requestPermissionCalls, retryCalls }),
+  };
+}
+
+test("vendor prompt appears when permission is default and registers after the click", async () => {
+  const ctx = runPrompt({ permission: "default", requestResult: "granted" });
+  assert.equal(ctx.card.hidden, false);
+  assert.equal(ctx.btn.textContent, "Turn on order notifications");
+
+  await ctx.click();
+
+  const { requestPermissionCalls, retryCalls } = ctx.counts();
+  assert.equal(requestPermissionCalls, 1);
+  assert.equal(retryCalls, 1);
+  assert.equal(ctx.btn.disabled, false);
+  assert.equal(ctx.statusEl.textContent, "Order notifications are on.");
+  assert.equal(ctx.localStorage.getItem("fcm_token:vendor-1"), "registered-token");
+  assert.equal(ctx.card.hidden, true);
+});
+
+test("vendor prompt stays hidden when permission is granted and a token is cached", () => {
+  const ctx = runPrompt({ permission: "granted", token: "cached-token" });
+  assert.equal(ctx.card.hidden, true);
+  assert.deepEqual(ctx.counts(), { requestPermissionCalls: 0, retryCalls: 0 });
+});
+
+test("denied permission explains the block and never calls retry", async () => {
+  const ctx = runPrompt({ permission: "denied", requestResult: "denied" });
+  assert.equal(ctx.card.hidden, false);
+  assert.equal(ctx.btn.textContent, "Retry notifications");
+  assert.match(ctx.statusEl.textContent, /blocked/i);
+
+  await ctx.click();
+
+  const { requestPermissionCalls, retryCalls } = ctx.counts();
+  assert.equal(requestPermissionCalls, 1);
+  assert.equal(retryCalls, 0);
+  assert.match(ctx.statusEl.textContent, /blocked/i);
+  assert.equal(ctx.btn.disabled, false);
+});
+
+test("vendor header exposes explicit vendor FCM endpoints and prompt markup exists", () => {
+  assert.match(
+    HEADER_EJS,
+    /currentUser\.role === "vendor"[\s\S]*window\.__FCM_REGISTER_URL__ = "\/api\/fcm\/register"/,
+  );
+  assert.match(
+    HEADER_EJS,
+    /window\.__FCM_UNREGISTER_URL__ = "\/api\/fcm\/unregister"/,
+  );
+  assert.match(PROMPT_EJS, /id="vendor-notifications-card"/);
+  assert.match(PROMPT_EJS, /id="vendor-notifications-btn"/);
+  assert.match(PROMPT_EJS, /vendor-notifications-prompt\.js/);
+});
+
+test("vendor alerts stay prominent while student order-ready is sound+popup only", () => {
+  for (const source of [SW_TEMPLATE_SRC, FCM_SW_SRC, FIREBASE_CLIENT_SRC]) {
+    assert.match(source, /isStudentOrderReady = data\.type === "order_ready"/);
+    assert.match(source, /requireInteraction: !isStudentOrderReady/);
+    assert.match(source, /silent: false/);
+    assert.match(source, /vibrate: isStudentOrderReady \? \[200\] : \[400, 200, 400, 200, 400\]/);
+  }
+  assert.match(SW_TEMPLATE_SRC, /Your order is ready for pickup\./);
+  assert.match(FIREBASE_CLIENT_SRC, /Your order is ready for pickup\./);
+});

@@ -1,0 +1,10 @@
+<%# Vendor/TWA order-notification opt-in. Shown until permission is granted and a token is cached. %>
+<section class="card" id="vendor-notifications-card" hidden aria-label="Order notifications" style="margin: 12px 0;">
+  <p><strong>Turn on order notifications</strong></p>
+  <p class="muted small">Get an alert when a new order arrives, even when the app is closed.</p>
+  <p>
+    <button class="btn" type="button" id="vendor-notifications-btn">Turn on order notifications</button>
+  </p>
+  <p class="muted small" id="vendor-notifications-status" role="status" aria-live="polite"></p>
+</section>
+<script src="/js/vendor-notifications-prompt.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>

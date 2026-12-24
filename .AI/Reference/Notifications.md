@@ -71,7 +71,16 @@ The ready push is dispatched by whichever request/sweep won the atomic transitio
 once per successful transition. It is not replayed after a process crash between the write
 and the dispatch (known limit); the order state itself is always correct.
 
-- Payloads are data+notification, tagged per order id, deep-link to the order page.
+- Payloads are data-only multicast with `android: { priority: "high", ttl: 3600 }` and a
+  `webpush.notification` section; the service worker displays the web notification.
+  The payload is tagged per order id and deep-links to the order page: vendor
+  `click_action` is `/vendor/orders/:id`, student is `/orders/:id`.
+- Vendor TWA/web pages show an explicit opt-in prompt on Pending Orders when
+  notification permission is not granted or no token is cached; clicking requests
+  permission and registers immediately via `window.__FCM_RETRY__`. Vendor pages
+  expose explicit `/api/fcm/register` and `/api/fcm/unregister` URLs in `header.ejs`.
+- Android force-stop blocks FCM delivery until the app is reopened; this is an OS
+  restriction, not an app bug.
 - Never broadcast to all tokens; always scope by vendor/shop or student.
 - `FcmToken`: `vendorId` xor `customerId`, unique `token`, `lastSeenAt`, `failCount`,
   90-day TTL index. Tokens are pruned after 3 consecutive permanent failures and 60 days
