@@ -223,3 +223,18 @@ test("TWA delegation loops a custom vendor ringtone but leaves student one-shot"
     /isVendorNewOrder[\s\S]*super\.onNotifyNotificationWithChannel/,
   );
 });
+
+test("TWA student order-ready uses a HIGH importance heads-up channel without insistent flag", () => {
+  assert.match(TWA_DELEGATION_SRC, /STUDENT_CHANNEL_ID = "flashfoods_student_order_ready_v2"/);
+  assert.match(TWA_DELEGATION_SRC, /STUDENT_CHANNEL_NAME = "Order ready heads-up"/);
+  assert.match(TWA_DELEGATION_SRC, /STUDENT_CHANNEL_NAME[\s\S]*NotificationManager\.IMPORTANCE_HIGH/);
+  assert.match(TWA_DELEGATION_SRC, /setPriority\(Notification\.PRIORITY_HIGH\)/);
+  assert.match(TWA_DELEGATION_SRC, /setDefaults\(Notification\.DEFAULT_SOUND \| Notification\.DEFAULT_VIBRATE\)/);
+  assert.match(TWA_DELEGATION_SRC, /setAutoCancel\(true\)/);
+  assert.match(TWA_DELEGATION_SRC, /setVisibility\(Notification\.VISIBILITY_PUBLIC\)/);
+  assert.match(TWA_DELEGATION_SRC, /setOnlyAlertOnce\(false\)/);
+  assert.match(TWA_DELEGATION_SRC, /setGroupAlertBehavior\(Notification\.GROUP_ALERT_ALL\)/);
+  assert.match(TWA_DELEGATION_SRC, /USAGE_NOTIFICATION/);
+  assert.match(TWA_DELEGATION_SRC, /ready\.flags &= ~Notification\.FLAG_INSISTENT/);
+  assert.match(TWA_DELEGATION_SRC, /ready\.flags &= ~Notification\.FLAG_ONLY_ALERT_ONCE/);
+});

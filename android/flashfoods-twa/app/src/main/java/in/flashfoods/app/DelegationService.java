@@ -22,7 +22,8 @@ public class DelegationService extends
     private static final String VENDOR_OLD_CHANNEL_ID = "flashfoods_vendor_new_order_v1";
     private static final String VENDOR_CHANNEL_NAME = "New order ringing";
     private static final String VENDOR_TAG_PREFIX = "flashfoods-new-order-";
-    private static final String STUDENT_CHANNEL_ID = "general_channel_id";
+    private static final String STUDENT_CHANNEL_ID = "flashfoods_student_order_ready_v2";
+    private static final String STUDENT_CHANNEL_NAME = "Order ready heads-up";
     private static final int BRAND_COLOR = 0xFFFF6B00;
 
     @Override
@@ -80,14 +81,22 @@ public class DelegationService extends
         return title != null && "Order Ready".equals(title.toString());
     }
 
-    private void ensureStudentChannel(String channelName) {
+    private void ensureStudentChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager == null || manager.getNotificationChannel(STUDENT_CHANNEL_ID) != null) return;
         NotificationChannel channel = new NotificationChannel(
                 STUDENT_CHANNEL_ID,
-                channelName != null && !channelName.isEmpty() ? channelName : "General",
-                NotificationManager.IMPORTANCE_DEFAULT);
+                STUDENT_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("Order ready heads-up with one-shot sound");
+        AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, attributes);
+        channel.enableVibration(true);
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         manager.createNotificationChannel(channel);
     }
 
@@ -121,15 +130,24 @@ public class DelegationService extends
             if (manager == null || !manager.areNotificationsEnabled()) return false;
             Notification.Builder builder = Notification.Builder.recoverBuilder(this, notification);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ensureStudentChannel(channelName);
+                ensureStudentChannel();
                 NotificationChannel channel = manager.getNotificationChannel(STUDENT_CHANNEL_ID);
                 if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
                     return false;
                 }
                 builder.setChannelId(STUDENT_CHANNEL_ID);
             }
+            builder.setPriority(Notification.PRIORITY_HIGH);
+            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+            builder.setAutoCancel(true);
+            builder.setVisibility(Notification.VISIBILITY_PUBLIC);
+            builder.setOnlyAlertOnce(false);
+            builder.setGroupAlertBehavior(Notification.GROUP_ALERT_ALL);
             applyBranding(builder);
-            manager.notify(tag, id, builder.build());
+            Notification ready = builder.build();
+            ready.flags &= ~Notification.FLAG_INSISTENT;
+            ready.flags &= ~Notification.FLAG_ONLY_ALERT_ONCE;
+            manager.notify(tag, id, ready);
             return true;
         }
 
