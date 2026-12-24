@@ -321,6 +321,60 @@
     window.__FCM_RETRY__ = retryRegistration;
   }
 
+  // Release this device's push token before a logout form submits, so a
+  // logged-out vendor/student cannot keep receiving alerts on a shared device.
+  function releaseTokenOnLogout(token) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      }
+      var timer = setTimeout(finish, 1500);
+      if (!token) {
+        finish();
+        return;
+      }
+      jsonPost(UNREGISTER_URL, { token: token }).then(finish, finish);
+    });
+  }
+
+  function clearStoredToken() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      if (localStorage.getItem(VENDOR_KEY) === userId) {
+        localStorage.removeItem(VENDOR_KEY);
+      }
+    } catch (e) {}
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener(
+      "submit",
+      function (event) {
+        var form = event && event.target;
+        if (!form || typeof form.getAttribute !== "function") return;
+        if (form.getAttribute("action") !== "/logout") return;
+        if (form.getAttribute("data-fcm-logout-pending") === "1") return;
+        event.preventDefault();
+        if (typeof form.setAttribute === "function") {
+          form.setAttribute("data-fcm-logout-pending", "1");
+        }
+        var token = null;
+        try {
+          token = localStorage.getItem(TOKEN_KEY);
+        } catch (e) {}
+        clearStoredToken();
+        releaseTokenOnLogout(token).then(function () {
+          if (typeof form.submit === "function") form.submit();
+        });
+      },
+      true,
+    );
+  }
+
   // Removes a previously mounted banner, if any (e.g. rendered by an older
   // cached copy of this script). The banner itself is permanently retired.
   function hideOffBanner() {

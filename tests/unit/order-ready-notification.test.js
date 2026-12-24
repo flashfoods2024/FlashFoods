@@ -168,19 +168,30 @@ test("a student token cannot be hijacked by another student", async () => {
   assert.equal(String(tokens[0].customerId), String(studentA._id));
 });
 
-test("tokens cannot leak across roles", async () => {
+test("vendor cannot claim a student-held token, but a student migrates a stale vendor token", async () => {
   // Vendor endpoint cannot claim a student-held token.
   await fcmRequest("/api/fcm/student/register", { as: studentA, body: { token: "cross" } });
   const vendorClaim = await fcmRequest("/api/fcm/register", { as: vendorA, body: { token: "cross" } });
   assert.equal(vendorClaim.status, 409);
 
-  // Student endpoint cannot claim a vendor-held token.
-  await fcmRequest("/api/fcm/register", { as: vendorA, body: { token: "vendor-only" } });
-  const studentClaim = await fcmRequest("/api/fcm/student/register", {
+  // A phone previously registered to a vendor moves to the student on login.
+  await fcmRequest("/api/fcm/register", { as: vendorA, body: { token: "vendor-only", deviceInfo: "old" } });
+  const studentMigration = await fcmRequest("/api/fcm/student/register", {
     as: studentB,
-    body: { token: "vendor-only" },
+    body: { token: "vendor-only", deviceInfo: "Chrome" },
   });
-  assert.equal(studentClaim.status, 409);
+  assert.equal(studentMigration.status, 200);
+
+  const migrated = await FcmToken.find({ token: "vendor-only" }).lean();
+  assert.equal(migrated.length, 1, "one token record after migration");
+  assert.equal(String(migrated[0].customerId), String(studentB._id));
+  assert.equal(migrated[0].vendorId, undefined, "stale vendor binding removed");
+  assert.equal(migrated[0].deviceInfo, "Chrome");
+  assert.equal(
+    await FcmToken.countDocuments({ vendorId: vendorA._id, token: "vendor-only" }),
+    0,
+    "vendor no longer receives alerts for this device",
+  );
 });
 
 test("student unregister removes only the caller's own token", async () => {

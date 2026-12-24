@@ -79,17 +79,26 @@ fcmRouter.post("/student/register", requireStudent, async (req, res) => {
       return res.status(400).json({ error: "Token is required." });
     }
 
-    const ownedByOther = await FcmToken.exists({
-      token,
-      customerId: { $ne: req.user._id },
-    });
-    if (ownedByOther) {
+    const existing = await FcmToken.findOne({ token }).lean();
+    if (
+      existing &&
+      existing.customerId &&
+      String(existing.customerId) !== String(req.user._id)
+    ) {
       return res
         .status(409)
         .json({ error: "Token is already registered to another account." });
     }
 
-    const existed = await FcmToken.exists({ token });
+    // Shared device switched from a vendor to a student without a clean
+    // logout: migrate the device token to the student so the stale vendor
+    // binding cannot keep receiving new-order alerts.
+    const migratedFromVendor = !!(existing && existing.vendorId);
+    if (migratedFromVendor) {
+      await FcmToken.deleteOne({ token });
+    }
+
+    const existed = !!existing && !migratedFromVendor;
     await FcmToken.findOneAndUpdate(
       { token, customerId: req.user._id },
       {
@@ -104,7 +113,9 @@ fcmRouter.post("/student/register", requireStudent, async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
 
-    console.log(`[FCM] register role=student user=${req.user._id} token=${tokenPrefix(token)} idempotent=${!!existed}`);
+    console.log(
+      `[FCM] register role=student user=${req.user._id} token=${tokenPrefix(token)} idempotent=${existed}${migratedFromVendor ? " migratedFrom=vendor" : ""}`,
+    );
     res.json({ success: true });
   } catch (err) {
     console.error("FCM student register error:", err);

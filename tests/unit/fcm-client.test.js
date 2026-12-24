@@ -83,7 +83,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     addEventListener: (ev, fn) => void (docHandlers[ev] = fn),
     removeEventListener: (ev) => void delete docHandlers[ev],
     // Test hook: fire a DOM event (e.g. DOMContentLoaded for late mount).
-    __fire: (ev) => docHandlers[ev] && docHandlers[ev](),
+    __fire: (ev, arg) => docHandlers[ev] && docHandlers[ev](arg),
     // Test hook: simulate <head> execution (no body yet), then parsing done.
     __setBody: () => void (documentStub.body = bodyObj),
     body: noBody ? null : bodyObj,
@@ -160,6 +160,40 @@ async function runClient({ permission = "granted", storedToken = null, messaging
 test("init completes without TypeError on SDKs lacking onTokenRefresh", async () => {
   const { thrown } = await runClient();
   assert.equal(thrown, null, thrown ? `threw: ${thrown.message}` : "unexpected throw");
+});
+
+test("logout unregisters the stored device token and clears local binding", async () => {
+  const ctx = await runClient();
+  const token = ctx.localStorage.getItem("fcm_token:vendor-1");
+  assert.ok(token, "client registered a token first");
+  const start = ctx.fetchCalls.length;
+
+  let prevented = false;
+  let submitted = false;
+  const form = {
+    getAttribute(name) {
+      return name === "action" ? "/logout" : null;
+    },
+    setAttribute() {},
+    submit() {
+      submitted = true;
+    },
+  };
+  ctx.document.__fire("submit", {
+    target: form,
+    preventDefault() {
+      prevented = true;
+    },
+  });
+
+  await waitFor(() => submitted);
+  assert.equal(prevented, true, "logout waits for unregister");
+  assert.equal(submitted, true, "logout still proceeds");
+  const unreg = ctx.fetchCalls.slice(start).find((c) => c.url === "/api/fcm/unregister");
+  assert.ok(unreg, "logout should POST the unregister endpoint");
+  assert.deepEqual(JSON.parse(unreg.body), { token });
+  assert.equal(ctx.localStorage.getItem("fcm_token:vendor-1"), null);
+  assert.equal(ctx.localStorage.getItem("fcm_vendor"), null);
 });
 
 test("fresh registration calls getToken and POSTs the token to the register endpoint", async () => {

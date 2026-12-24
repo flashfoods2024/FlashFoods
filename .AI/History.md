@@ -1250,3 +1250,12 @@ the two deferred failures. Delegation on the phone required temporarily
 approving the debug TWA domain and disabling the Chrome WebAPK for that origin
 (restored after test); production requires a verified TWA or uninstalling the
 conflicting Chrome WebAPK.
+
+**Stale vendor FCM token cleanup (2026-12-24/25).** `firebase-client.js` now
+intercepts `/logout` form submits, posts the stored device token to the
+role-specific unregister endpoint (1.5s deadline), clears the local token /
+`fcm_vendor` binding, then submits logout. `/api/fcm/student/register` now
+releases/migrates a token already bound to a vendor on the same shared device
+to the logged-in student (keeping another student's token as 409). Added
+focused client logout + route migration tests. `check-goal` 13/13; `verify
+--full` 1022 tests, 1020 pass, exactly the 2 deferred failures.
