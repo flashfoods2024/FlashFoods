@@ -33,7 +33,7 @@ messaging.onBackgroundMessage(function (payload) {
     body: notification.body || (isStudentOrderReady
       ? "Your order is ready for pickup."
       : "A new order has been placed."),
-    icon: "/icons/icon-192.png",
+    icon: "/icons/icon-notification-192.png",
     badge: "/icons/badge-72.png",
     tag: tag,
     renotify: false,

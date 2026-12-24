@@ -18,7 +18,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 const VENDOR_DASHBOARD = "/vendor/orders/pending";
-const ICON = "/icons/icon-192.png";
+const ICON = "/icons/icon-notification-192.png";
 const BADGE = "/icons/badge-72.png";
 
 messaging.onBackgroundMessage(function (payload) {
