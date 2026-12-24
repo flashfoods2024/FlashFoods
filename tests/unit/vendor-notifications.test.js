@@ -15,6 +15,10 @@ const PROMPT_EJS = fs.readFileSync(
   path.join(ROOT, "views", "partials", "vendor-notifications-prompt.ejs"),
   "utf8",
 );
+const PENDING_EJS = fs.readFileSync(
+  path.join(ROOT, "views", "vendor", "pending-orders.ejs"),
+  "utf8",
+);
 const HEADER_EJS = fs.readFileSync(
   path.join(ROOT, "views", "partials", "header.ejs"),
   "utf8",
@@ -158,6 +162,10 @@ test("vendor header exposes explicit vendor FCM endpoints and prompt markup exis
   assert.match(PROMPT_EJS, /id="vendor-notifications-card"/);
   assert.match(PROMPT_EJS, /id="vendor-notifications-btn"/);
   assert.match(PROMPT_EJS, /vendor-notifications-prompt\.js/);
+  assert.match(PENDING_EJS, /id="vendor-sound-prompt"/);
+  assert.match(PENDING_EJS, /id="vendor-sound-enable-btn"/);
+  assert.match(PENDING_EJS, /gestureEvents = \["pointerdown", "touchstart", "click", "keydown"\]/);
+  assert.match(PENDING_EJS, /prime\(audio\)/);
 });
 
 test("vendor alerts stay prominent while student order-ready is sound+popup only", () => {

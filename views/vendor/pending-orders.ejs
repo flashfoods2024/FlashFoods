@@ -251,6 +251,13 @@
 <%# TWA/web push opt-in. Hidden when permission and a cached token already exist. %>
 <%- include("../partials/vendor-notifications-prompt") %>
 
+<div class="card" id="vendor-sound-prompt" hidden style="margin: 8px 0;">
+  <p><strong>Enable order ringing sound</strong></p>
+  <p class="muted small">Tap below once so the ringtone is allowed to play when a new order arrives.</p>
+  <p><button class="btn" type="button" id="vendor-sound-enable-btn">Enable sound</button></p>
+  <p class="muted small" id="vendor-sound-enable-status" role="status" aria-live="polite"></p>
+</div>
+
 <div class="global-verify-bar" id="pickup-verification">
   <div class="card">
     <div class="global-verify-bar__head">
@@ -1157,6 +1164,113 @@
         window._notificationManager = new NotificationManager(shopId);
       }
     <% } %>
+  })();
+</script>
+
+<script>
+  (function () {
+    var promptEl = document.getElementById("vendor-sound-prompt");
+    var enableBtn = document.getElementById("vendor-sound-enable-btn");
+    var statusEl = document.getElementById("vendor-sound-enable-status");
+    if (!promptEl || !enableBtn) return;
+
+    var unlocked = false;
+
+    function getAudio() {
+      return window._notificationManager && window._notificationManager.audio;
+    }
+
+    function isNotAllowed(err) {
+      return !!err && (err.name === "NotAllowedError" ||
+        /NotAllowed|not allowed to start/i.test(String(err.name || "") + " " + String(err.message || "")));
+    }
+
+    function showPrompt() {
+      promptEl.hidden = false;
+    }
+
+    function hidePrompt() {
+      promptEl.hidden = true;
+    }
+
+    function prime(audio) {
+      if (!audio) return Promise.reject(new Error("no-audio"));
+      var wasMuted = audio.muted;
+      audio.muted = true;
+      return Promise.resolve(audio.play()).then(function () {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = wasMuted;
+      }).catch(function (err) {
+        audio.muted = wasMuted;
+        throw err;
+      });
+    }
+
+    function unlock() {
+      if (unlocked) return Promise.resolve(true);
+      var audio = getAudio();
+      if (!audio) return Promise.resolve(false);
+      return prime(audio).then(function () {
+        unlocked = true;
+        hidePrompt();
+        if (statusEl) statusEl.textContent = "";
+        return true;
+      }).catch(function (err) {
+        if (isNotAllowed(err)) {
+          showPrompt();
+          if (statusEl && /play\(\)/.test(err.message || "")) {
+            statusEl.textContent = "Tap Enable sound to allow the order ringtone.";
+          }
+        }
+        return false;
+      });
+    }
+
+    function hookAudio() {
+      var audio = getAudio();
+      if (!audio || audio.__flashfoodsUnlockHooked) return;
+      audio.__flashfoodsUnlockHooked = true;
+      var originalPlay = audio.play.bind(audio);
+      audio.play = function () {
+        var promise = originalPlay();
+        if (promise && typeof promise.catch === "function") {
+          promise.catch(function (err) {
+            if (isNotAllowed(err)) showPrompt();
+          });
+        }
+        return promise;
+      };
+    }
+
+    var gestureEvents = ["pointerdown", "touchstart", "click", "keydown"];
+    var onFirstGesture = function () {
+      unlock().then(function (ok) {
+        if (!ok) return;
+        gestureEvents.forEach(function (ev) {
+          document.removeEventListener(ev, onFirstGesture, true);
+        });
+      });
+    };
+    gestureEvents.forEach(function (ev) {
+      document.addEventListener(ev, onFirstGesture, true);
+    });
+
+    enableBtn.addEventListener("click", function () {
+      if (statusEl) statusEl.textContent = "Enabling sound…";
+      unlock().then(function (ok) {
+        if (statusEl) statusEl.textContent = ok ? "Sound enabled." : "Sound is still blocked. Check site/media settings and tap again.";
+      });
+    });
+
+    hookAudio();
+    if (!getAudio()) {
+      var tries = 0;
+      var timer = setInterval(function () {
+        hookAudio();
+        if (getAudio() || ++tries > 20) clearInterval(timer);
+      }, 250);
+    }
   })();
 </script>
 
