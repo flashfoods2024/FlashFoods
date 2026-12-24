@@ -88,4 +88,13 @@
   if (permission() === "granted" && !cachedToken()) {
     setTimeout(refresh, 1500);
   }
+  // Auto-registration can finish after this script runs; keep checking while
+  // the card is visible, then stop once it hides (or token is cached).
+  var refreshTimer = card.hidden ? null : setInterval(function () {
+    refresh();
+    if (card.hidden && refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
+  }, 1500);
 })();

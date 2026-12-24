@@ -84,6 +84,8 @@ function runPrompt({
     Promise,
     String,
     setTimeout: (fn) => { fn(); return 0; },
+    setInterval: () => 1,
+    clearInterval: () => {},
     localStorage,
     document: { getElementById: (id) => elements[id] || null },
     Notification,
@@ -177,4 +179,6 @@ test("vendor alerts stay prominent while student order-ready is sound+popup only
   }
   assert.match(SW_TEMPLATE_SRC, /Your order is ready for pickup\./);
   assert.match(FIREBASE_CLIENT_SRC, /Your order is ready for pickup\./);
+  assert.match(SW_TEMPLATE_SRC, /url\.pathname === "\/js\/firebase-client\.js"/);
+  assert.match(SW_TEMPLATE_SRC, /fetch\(req, \{ cache: "no-store" \}\)/);
 });

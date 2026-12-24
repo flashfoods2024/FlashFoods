@@ -122,6 +122,16 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   if (url.pathname.startsWith("/socket.io/")) return;
   if (url.pathname === "/version.json") return;
+  // Notification clients must never be stale after a deploy.
+  if (
+    url.pathname === "/js/firebase-client.js" ||
+    url.pathname === "/js/vendor-notifications-prompt.js" ||
+    url.pathname === "/js/firebase/firebase-app-compat.js" ||
+    url.pathname === "/js/firebase/firebase-messaging-compat.js"
+  ) {
+    e.respondWith(fetch(req, { cache: "no-store" }));
+    return;
+  }
   // Unfingerprinted CSS changes without a name change: network-first so style
   // edits land on normal refresh. Cache the fresh copy for offline fallback.
   if (url.pathname.endsWith(".css")) {
