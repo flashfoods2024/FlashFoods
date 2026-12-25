@@ -82,8 +82,8 @@ const PRECACHE = [
   "/background-image.png",
   "/images/canteen-bg.png",
   "/fonts/Transcity-DEMO.otf",
-  "/icon.png",
-  "/icons/icon-192x192.png",
+  "/icon.png?v=2",
+  "/icons/icon-192x192.png?v=2",
   "/manifest.json",
 ];
 

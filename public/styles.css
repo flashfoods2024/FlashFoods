@@ -129,7 +129,7 @@ input[type="file"] {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: var(--orange) url("/icon.png") center / 24px 24px no-repeat;
+  background: var(--orange) url("/icon.png?v=2") center / 24px 24px no-repeat;
   box-shadow: 0 10px 22px rgba(255, 122, 0, 0.24);
 }
 
