@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-21T00:41:48.425Z",
+  "lastVerifyAt": "2026-12-27T12:44:33.116Z",
   "lastVerifyResult": "fail",
-  "activePlan": "generate-flash-foods-android-twa-2026-12-21",
+  "activePlan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -322,16 +322,109 @@
       "title": "Generate Flash Foods Android TWA",
       "status": "in-progress",
       "created": "2026-12-21T00:19:36.737Z"
+    },
+    "vendor-killed-state-continuous-ringing-via-notif-2026-12-24": {
+      "taskId": "T-20261224-01",
+      "title": "Vendor killed-state continuous ringing via notification dele",
+      "status": "in-progress",
+      "created": "2026-12-24T19:05:50.677Z"
+    },
+    "add-debug-cert-fingerprint-to-assetlinks-and-ver-2026-12-24": {
+      "taskId": "T-20261224-02",
+      "title": "Add debug cert fingerprint to assetlinks and verify TWA + ki",
+      "status": "in-progress",
+      "created": "2026-12-24T19:39:28.037Z"
+    },
+    "post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24": {
+      "taskId": "T-20261224-03",
+      "title": "Post-reboot verify TWA + killed-state ringing + UPI",
+      "status": "in-progress",
+      "created": "2026-12-24T20:03:12.578Z"
+    },
+    "final-automated-approval-verification-read-only-2026-12-24": {
+      "taskId": "T-20261224-04",
+      "title": "Final automated approval verification (read-only)",
+      "status": "in-progress",
+      "created": "2026-12-24T22:05:43.073Z"
+    },
+    "brand-notifications-with-flashfoods-logo-small-w-2026-12-24": {
+      "taskId": "T-20261224-05",
+      "title": "Brand notifications with FlashFoods logo (small white icon +",
+      "status": "in-progress",
+      "created": "2026-12-24T22:17:57.996Z"
+    },
+    "recognisable-flashfoods-white-silhouette-small-n-2026-12-24": {
+      "taskId": "T-20261224-06",
+      "title": "Recognisable FlashFoods white silhouette small notification ",
+      "status": "in-progress",
+      "created": "2026-12-24T22:42:57.964Z"
+    },
+    "confirm-fix-student-order-ready-heads-up-popup-2026-12-24": {
+      "taskId": "T-20261224-07",
+      "title": "Confirm + fix student order_ready heads-up popup",
+      "status": "in-progress",
+      "created": "2026-12-24T22:48:45.856Z"
+    },
+    "diagnose-no-notification-after-reinstall-2026-12-24": {
+      "taskId": "T-20261224-08",
+      "title": "Diagnose no-notification after reinstall",
+      "status": "in-progress",
+      "created": "2026-12-24T23:05:02.428Z"
+    },
+    "replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24": {
+      "taskId": "T-20261224-09",
+      "title": "Replace FlashFoods logo across web/PWA/TWA with new artwork",
+      "status": "in-progress",
+      "created": "2026-12-24T23:27:11.104Z"
+    },
+    "silhouette-large-icon-white-outline-small-icon-f-2026-12-24": {
+      "taskId": "T-20261224-10",
+      "title": "Silhouette large icon + white-outline small icon for notific",
+      "status": "in-progress",
+      "created": "2026-12-24T23:33:50.439Z"
+    },
+    "fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24": {
+      "taskId": "T-20261224-11",
+      "title": "Fix branding: full-colour new logo launcher/web icons; keep ",
+      "status": "in-progress",
+      "created": "2026-12-24T23:47:15.562Z"
+    },
+    "post-reconnect-device-verify-fix-student-heads-u-2026-12-25": {
+      "taskId": "T-20261225-01",
+      "title": "Post-reconnect device verify + fix student heads-up/branding",
+      "status": "in-progress",
+      "created": "2026-12-25T00:00:46.190Z"
+    },
+    "fix-header-logo-to-new-icon-2026-12-25": {
+      "taskId": "T-20261225-02",
+      "title": "Fix header logo to new icon",
+      "status": "in-progress",
+      "created": "2026-12-25T00:05:21.332Z"
+    },
+    "enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27": {
+      "taskId": "T-20261227-01",
+      "title": "Enlarge inner header FlashFoods mark by 10px across all brea",
+      "status": "in-progress",
+      "created": "2026-12-27T12:30:34.752Z"
+    },
+    "header-logo-box-background-size-2px-across-all-b-2026-12-27": {
+      "taskId": "T-20261227-02",
+      "title": "Header logo box = background-size + 2px across all breakpoin",
+      "status": "in-progress",
+      "created": "2026-12-27T12:40:17.013Z"
     }
   },
   "blockers": [],
-  "rev": 218,
+  "rev": 276,
   "counters": {
     "20261211": 25,
     "20261215": 3,
     "20261216": 10,
     "20261218": 11,
-    "20261221": 1
+    "20261221": 1,
+    "20261224": 11,
+    "20261225": 2,
+    "20261227": 2
   },
-  "lastVerifyMode": "smoke"
+  "lastVerifyMode": "full"
 }

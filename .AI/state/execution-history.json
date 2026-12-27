@@ -10568,5 +10568,1606 @@
     "command": "report",
     "plan": "generate-flash-foods-android-twa-2026-12-21",
     "report": ".AI\\reports\\implementation\\generate-flash-foods-android-twa-2026-12-21-2026-12-21-004311.md"
+  },
+  {
+    "at": "2026-12-24T18:13:07.468Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T18:33:11.397Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T18:40:18.889Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T19:05:50.684Z",
+    "command": "plan",
+    "plan": "vendor-killed-state-continuous-ringing-via-notif-2026-12-24",
+    "taskId": "T-20261224-01",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T19:05:53.450Z",
+    "command": "run",
+    "plan": "vendor-killed-state-continuous-ringing-via-notif-2026-12-24",
+    "handoff": ".AI/plans/active/vendor-killed-state-continuous-ringing-via-notif-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Existing .AI verification state/report artifacts plus notification task changes",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 5,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T19:26:37.900Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/firebase-messaging-sw.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-notifications.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T19:39:28.045Z",
+    "command": "plan",
+    "plan": "add-debug-cert-fingerprint-to-assetlinks-and-ver-2026-12-24",
+    "taskId": "T-20261224-02",
+    "areas": []
+  },
+  {
+    "at": "2026-12-24T19:39:32.633Z",
+    "command": "run",
+    "plan": "add-debug-cert-fingerprint-to-assetlinks-and-ver-2026-12-24",
+    "handoff": ".AI/plans/active/add-debug-cert-fingerprint-to-assetlinks-and-ver-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Existing .AI verification state/report artifacts from prior tasks",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 6,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T20:03:12.589Z",
+    "command": "plan",
+    "plan": "post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24",
+    "taskId": "T-20261224-03",
+    "areas": []
+  },
+  {
+    "at": "2026-12-24T20:03:16.006Z",
+    "command": "run",
+    "plan": "post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24",
+    "handoff": ".AI/plans/active/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Post-reboot device verification state",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 9,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T20:22:27.590Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T20:22:48.136Z",
+    "command": "report",
+    "plan": "post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24",
+    "report": ".AI/reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T20:31:39.826Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/api/fcm.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm-client.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-ready-notification.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T20:33:47.239Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/api/fcm.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm-client.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/order-ready-notification.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:05:43.089Z",
+    "command": "plan",
+    "plan": "final-automated-approval-verification-read-only-2026-12-24",
+    "taskId": "T-20261224-04",
+    "areas": []
+  },
+  {
+    "at": "2026-12-24T22:05:43.171Z",
+    "command": "run",
+    "plan": "final-automated-approval-verification-read-only-2026-12-24",
+    "handoff": ".AI/plans/active/final-automated-approval-verification-read-only-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Final TWA/delivery approval verification",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 16,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T22:10:07.663Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:12:23.473Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:13:12.234Z",
+    "command": "report",
+    "plan": "final-automated-approval-verification-read-only-2026-12-24",
+    "report": ".AI/reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T22:17:58.003Z",
+    "command": "plan",
+    "plan": "brand-notifications-with-flashfoods-logo-small-w-2026-12-24",
+    "taskId": "T-20261224-05",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T22:18:01.923Z",
+    "command": "run",
+    "plan": "brand-notifications-with-flashfoods-logo-small-w-2026-12-24",
+    "handoff": ".AI/plans/active/brand-notifications-with-flashfoods-logo-small-w-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Notification branding",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 23,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T22:21:06.974Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/firebase-messaging-sw.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/notification-dispatch.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:23:00.095Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/firebase-messaging-sw.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/notification-dispatch.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:23:06.388Z",
+    "command": "report",
+    "plan": "brand-notifications-with-flashfoods-logo-small-w-2026-12-24",
+    "report": ".AI/reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T22:37:21.640Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:42:57.971Z",
+    "command": "plan",
+    "plan": "recognisable-flashfoods-white-silhouette-small-n-2026-12-24",
+    "taskId": "T-20261224-06",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T22:43:27.197Z",
+    "command": "run",
+    "plan": "recognisable-flashfoods-white-silhouette-small-n-2026-12-24",
+    "handoff": ".AI/plans/active/recognisable-flashfoods-white-silhouette-small-n-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "White silhouette icon",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 30,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T22:45:43.542Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:47:40.355Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:48:37.110Z",
+    "command": "report",
+    "plan": "recognisable-flashfoods-white-silhouette-small-n-2026-12-24",
+    "report": ".AI/reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T22:48:45.863Z",
+    "command": "plan",
+    "plan": "confirm-fix-student-order-ready-heads-up-popup-2026-12-24",
+    "taskId": "T-20261224-07",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T22:49:03.176Z",
+    "command": "run",
+    "plan": "confirm-fix-student-order-ready-heads-up-popup-2026-12-24",
+    "handoff": ".AI/plans/active/confirm-fix-student-order-ready-heads-up-popup-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Student order_ready heads-up",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 36,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T22:51:41.135Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-notifications.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T22:52:05.642Z",
+    "command": "report",
+    "plan": "confirm-fix-student-order-ready-heads-up-popup-2026-12-24",
+    "report": ".AI/reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T23:05:02.435Z",
+    "command": "plan",
+    "plan": "diagnose-no-notification-after-reinstall-2026-12-24",
+    "taskId": "T-20261224-08",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T23:10:57.124Z",
+    "command": "run",
+    "plan": "diagnose-no-notification-after-reinstall-2026-12-24",
+    "handoff": ".AI/plans/active/diagnose-no-notification-after-reinstall-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Diagnose permission/token",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 41,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T23:11:09.339Z",
+    "command": "verify",
+    "full": false,
+    "checkOnly": false,
+    "mode": "smoke",
+    "ok": true,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:11:09.392Z",
+    "command": "report",
+    "plan": "diagnose-no-notification-after-reinstall-2026-12-24",
+    "report": ".AI/reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T23:27:11.112Z",
+    "command": "plan",
+    "plan": "replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24",
+    "taskId": "T-20261224-09",
+    "areas": []
+  },
+  {
+    "at": "2026-12-24T23:28:04.092Z",
+    "command": "run",
+    "plan": "replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24",
+    "handoff": ".AI/plans/active/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Logo replacement",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 46,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T23:30:28.322Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:32:41.831Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:32:55.263Z",
+    "command": "report",
+    "plan": "replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24",
+    "report": ".AI/reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T23:33:50.444Z",
+    "command": "plan",
+    "plan": "silhouette-large-icon-white-outline-small-icon-f-2026-12-24",
+    "taskId": "T-20261224-10",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T23:35:30.379Z",
+    "command": "run",
+    "plan": "silhouette-large-icon-white-outline-small-icon-f-2026-12-24",
+    "handoff": ".AI/plans/active/silhouette-large-icon-white-outline-small-icon-f-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Notification silhouette icons",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 52,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T23:37:40.915Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/firebase-messaging-sw.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/notification-dispatch.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:39:58.940Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/firebase-messaging-sw.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/notification-dispatch.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:40:12.017Z",
+    "command": "report",
+    "plan": "silhouette-large-icon-white-outline-small-icon-f-2026-12-24",
+    "report": ".AI/reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-24T23:43:56.048Z",
+    "command": "report",
+    "plan": "silhouette-large-icon-white-outline-small-icon-f-2026-12-24",
+    "report": ".AI/reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md"
+  },
+  {
+    "at": "2026-12-24T23:47:15.569Z",
+    "command": "plan",
+    "plan": "fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24",
+    "taskId": "T-20261224-11",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-24T23:47:22.335Z",
+    "command": "run",
+    "plan": "fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24",
+    "handoff": ".AI/plans/active/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Branding logo fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 59,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-24T23:51:08.357Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:53:21.508Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-24T23:53:33.044Z",
+    "command": "report",
+    "plan": "fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24",
+    "report": ".AI/reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md"
+  },
+  {
+    "at": "2026-12-25T00:00:46.200Z",
+    "command": "plan",
+    "plan": "post-reconnect-device-verify-fix-student-heads-u-2026-12-25",
+    "taskId": "T-20261225-01",
+    "areas": []
+  },
+  {
+    "at": "2026-12-25T00:00:53.260Z",
+    "command": "run",
+    "plan": "post-reconnect-device-verify-fix-student-heads-u-2026-12-25",
+    "handoff": ".AI/plans/active/post-reconnect-device-verify-fix-student-heads-u-2026-12-25.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Device verify + fixes",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 65,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-25T00:02:54.476Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-25T00:04:59.539Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-25T00:05:21.338Z",
+    "command": "plan",
+    "plan": "fix-header-logo-to-new-icon-2026-12-25",
+    "taskId": "T-20261225-02",
+    "areas": []
+  },
+  {
+    "at": "2026-12-25T00:05:30.866Z",
+    "command": "run",
+    "plan": "fix-header-logo-to-new-icon-2026-12-25",
+    "handoff": ".AI/plans/active/fix-header-logo-to-new-icon-2026-12-25.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Header logo fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 7,
+      "untracked": 70,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-25T00:05:30.926Z",
+    "command": "report",
+    "plan": "fix-header-logo-to-new-icon-2026-12-25",
+    "report": ".AI/reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md"
+  },
+  {
+    "at": "2026-12-27T12:30:34.760Z",
+    "command": "plan",
+    "plan": "enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27",
+    "taskId": "T-20261227-01",
+    "areas": []
+  },
+  {
+    "at": "2026-12-27T12:31:38.427Z",
+    "command": "run",
+    "plan": "enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27",
+    "handoff": ".AI/plans/active/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Header logo +10px",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 3,
+      "untracked": 74,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-27T12:33:36.571Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-27T12:35:32.582Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-27T12:35:45.182Z",
+    "command": "report",
+    "plan": "enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27",
+    "report": ".AI/reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md"
+  },
+  {
+    "at": "2026-12-27T12:40:17.021Z",
+    "command": "plan",
+    "plan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
+    "taskId": "T-20261227-02",
+    "areas": []
+  },
+  {
+    "at": "2026-12-27T12:40:23.332Z",
+    "command": "run",
+    "plan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
+    "handoff": ".AI/plans/active/header-logo-box-background-size-2px-across-all-b-2026-12-27.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Header logo box +2px",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 80,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-27T12:42:30.291Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-27T12:44:33.124Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-27T12:44:40.481Z",
+    "command": "report",
+    "plan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
+    "report": ".AI/reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md"
   }
 ]
