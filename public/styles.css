@@ -126,10 +126,10 @@ input[type="file"] {
 
 .brand::before {
   content: "";
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
-  background: var(--orange) url("/icon.png?v=2") center / 24px 24px no-repeat;
+  background: var(--orange) url("/icon.png?v=2") center / 34px 34px no-repeat;
   box-shadow: 0 10px 22px rgba(255, 122, 0, 0.24);
 }
 
@@ -1617,9 +1617,9 @@ fieldset.fieldset legend {
     font-size: 22px;
   }
   .brand::before {
-    width: 28px;
-    height: 28px;
-    background-size: 18px 18px;
+    width: 38px;
+    height: 38px;
+    background-size: 28px 28px;
     box-shadow: 0 6px 14px rgba(255, 122, 0, 0.2);
   }
   .topbar__actions {
@@ -1681,9 +1681,9 @@ fieldset.fieldset legend {
     font-size: 20px;
   }
   .brand::before {
-    width: 24px;
-    height: 24px;
-    background-size: 16px 16px;
+    width: 34px;
+    height: 34px;
+    background-size: 26px 26px;
   }
   .nav-toggle {
     width: 34px;
@@ -3267,9 +3267,9 @@ html.liquidgl-pending .portal-nav {
     font-size: clamp(22px, 0.5vw + 18px, 30px);
   }
   body.student-mobile-shell .brand::before {
-    width: 28px;
-    height: 28px;
-    background-size: 18px 18px;
+    width: 38px;
+    height: 38px;
+    background-size: 28px 28px;
     box-shadow: 0 6px 14px rgba(255, 122, 0, 0.2);
   }
   body.student-mobile-shell .topbar__actions {
