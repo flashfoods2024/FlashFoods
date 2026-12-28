@@ -1488,6 +1488,10 @@ fieldset.fieldset legend {
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
 }
+.admin-hero-image,
+.admin-preview:not(.food-thumb) {
+  height: auto;
+}
 
 @media (max-width: 1176px) {
   .admin-shell {
@@ -2323,6 +2327,7 @@ fieldset.fieldset legend {
 .home-dish-media { position: relative; }
 .home-dish-img {
   width: 100%;
+  height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 12px;
