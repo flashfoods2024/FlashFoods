@@ -1394,9 +1394,9 @@ test("add to cart is blocked while the shop is outside its hours", async () => {
     form: { menuItemId: String(itemInClosedShop._id), quantity: "1" },
   });
 
-  assert.equal(res.status, 302);
-  assert.equal(lastFlash.type, "error");
-  assert.match(lastFlash.message, /closed/i);
+  assert.equal(res.status, 403);
+  assert.match(await res.text(), /closed/i);
+  assert.equal(res.headers.get("location"), null);
 });
 
 test("add to cart succeeds while the shop is within its hours", async () => {
@@ -1521,8 +1521,8 @@ test("shops without configured hours keep the manual open/close behaviour", asyn
     user: student,
     form: { menuItemId: String(item._id), quantity: "1" },
   });
-  assert.equal(blocked.status, 302);
-  assert.match(lastFlash.message, /closed/i);
+  assert.equal(blocked.status, 403);
+  assert.match(await blocked.text(), /closed/i);
 
   // Manually opened, no hours -> allowed.
   await Shop.updateOne({ _id: shopNoHours._id }, { $set: { isOpen: true } });

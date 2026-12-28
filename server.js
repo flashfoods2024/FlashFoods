@@ -326,10 +326,14 @@ app.get("/", async (req, res) => {
           .sort({ name: 1 })
           .limit(4)
           .lean();
-        featuredItems = items.map(decorateMenuItem).filter(isMenuItemOrderable).map((item) => ({
-          ...item,
-          shopName: byId.get(String(item.shop))?.name || "",
-        }));
+        featuredItems = items.map(decorateMenuItem).filter(isMenuItemOrderable).map((item) => {
+          const shop = byId.get(String(item.shop));
+          return {
+            ...item,
+            shopName: shop?.name || "",
+            shopAvailable: isShopAvailable(shop),
+          };
+        });
       }
       activeOrder = await Order.findOne({
         customer: req.user._id,

@@ -35,20 +35,25 @@
   <% if (typeof featuredItems !== "undefined" && featuredItems.length) { %>
   <div class="dish-grid">
     <% featuredItems.forEach(function(item) { %>
+    <% var itemOpen = item.shopAvailable !== false; %>
     <article class="glass-card home-dish-card">
       <div class="home-dish-media">
         <img class="home-dish-img" src="<%= item.image || '/food-placeholder.svg' %>" alt="<%= item.name %>" loading="lazy" />
-        <span class="pill-status pill-status--ok home-dish-open">Open</span>
+        <span class="pill-status <%= itemOpen ? 'pill-status--ok' : 'pill-status--warn' %> home-dish-open"><%= itemOpen ? 'Open' : 'Closed' %></span>
       </div>
       <p class="dish-cat"><%= item.shopName %></p>
       <h3 class="dish-name"><%= item.name %></h3>
       <p class="dish-price">₹<%= Number(item.price).toFixed(2) %></p>
+      <% if (itemOpen) { %>
       <form method="post" action="/cart/add">
         <input type="hidden" name="menuItemId" value="<%= item._id %>" />
         <input type="hidden" name="redirect" value="/" />
         <input type="hidden" name="quantity" value="1" />
         <button type="submit" class="btn-orange-grad dish-add">+ Add</button>
       </form>
+      <% } else { %>
+      <button type="button" class="btn-orange-grad dish-add" disabled aria-disabled="true">Closed</button>
+      <% } %>
     </article>
     <% }); %>
   </div>

@@ -338,8 +338,8 @@ test("ordering is blocked when the shop is outside its hours", async () => {
     user: student,
     form: { menuItemId: String(closedItem._id), quantity: "1" },
   });
-  assert.equal(add.status, 302);
-  assert.match(lastFlash.message, /closed/i);
+  assert.equal(add.status, 403);
+  assert.match(await add.text(), /closed/i);
 });
 
 // ---------------------------------------------------------------------------

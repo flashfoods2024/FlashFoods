@@ -56,6 +56,13 @@
   <% } %>
 </section>
 
+<% var shopUnavailable = typeof shopAvailable !== "undefined" && shopAvailable === false; %>
+<% if (shop && shopUnavailable) { %>
+  <div class="card portal-card" role="alert" data-shop-closed-notice>
+    <p><strong>This shop is currently closed.</strong> Checkout is disabled until it reopens.</p>
+  </div>
+<% } %>
+
 <% if (!lines.length) { %>
   <div class="card portal-card">
     <p>Your cart is empty.</p>
@@ -256,15 +263,15 @@
       </form>
 
       <% if (shop && shop.paymentGateway === "razorpay") { %>
-        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="rzp-button" <%= !allVariantsSelected || !cartOrderable || shopUnavailable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with Razorpay
         </button>
       <% } else if (shop && shop.paymentGateway === "easebuzz") { %>
-        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="easebuzz-button" <%= !allVariantsSelected || !cartOrderable || shopUnavailable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with Easebuzz
         </button>
       <% } else if (shop && shop.paymentGateway === "phonepe") { %>
-        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected || !cartOrderable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
+        <button class="btn portal-btn" id="phonepe-button" <%= !allVariantsSelected || !cartOrderable || shopUnavailable || (typeof pickupBlocked !== "undefined" && pickupBlocked) ? 'disabled' : '' %>>
           Pay with PhonePe
         </button>
       <% } else { %>
@@ -303,6 +310,7 @@
   totalPaise: subtotalPaise - discountPaise + parcelChargePaise,
   allVariantsSelected,
   cartOrderable,
+  shopAvailable: typeof shopAvailable !== "undefined" ? shopAvailable !== false : true,
   pickupBlocked: typeof pickupBlocked !== "undefined" ? pickupBlocked === true : false,
   pickupNotice: typeof pickupNotice !== "undefined" ? pickupNotice : "",
   empty: lines.length === 0,
@@ -319,6 +327,7 @@
 
   var allVariantsSelected = cartInitialState.allVariantsSelected;
   var cartOrderable = cartInitialState.cartOrderable;
+  var shopAvailable = cartInitialState.shopAvailable !== false;
   var pickupBlocked = cartInitialState.pickupBlocked === true;
   var pickupNotice = cartInitialState.pickupNotice || "";
 
@@ -371,7 +380,7 @@
 
   function updatePayButtons() {
     document.querySelectorAll("#rzp-button, #easebuzz-button, #phonepe-button").forEach(function(btn) {
-      btn.disabled = !allVariantsSelected || !cartOrderable || pickupBlocked;
+      btn.disabled = !allVariantsSelected || !cartOrderable || pickupBlocked || !shopAvailable;
     });
   }
 

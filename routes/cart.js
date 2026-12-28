@@ -209,10 +209,12 @@ cartRouter.get(
     const deliveryEnabled = shop?.deliveryEnabled === true;
     const deliveryWindow = getDeliveryWindowSummary(shop, now);
     const deliveryAvailable = deliveryEnabled && deliveryWindow.active;
+    const shopAvailable = shop ? isShopAvailable(shop, now) : true;
 
     return res.render("cart/index", {
       pageTitle: "Cart",
       shop,
+      shopAvailable,
       lines,
       subtotal,
       parcelCharge,
@@ -265,22 +267,28 @@ cartRouter.post(
       now: new Date(),
     });
     const wantsJson = String(req.get("accept") || "").includes("application/json");
-    if (item?.categoryClosed) {
+    if (!item) {
+      req.flash("error", "That item is not available.");
+      return res.redirect(safeRedirect(redirect, "/shops"));
+    }
+    if (!isShopAvailable(shop)) {
+      const error = "This shop is currently closed.";
+      if (wantsJson) return res.status(403).json({ error });
+      req.flash("error", error);
+      return res.status(403).type("text/plain").send(error);
+    }
+    if (item.categoryClosed) {
       const error = `${item.name} is available again tomorrow. Pickup only ${item.categoryWindow.label}.`;
       if (wantsJson) return res.status(403).json({ error });
       req.flash("error", error);
       return res.redirect(safeRedirect(redirect, "/shops"));
     }
-    if (!item || !isMenuItemOrderable(item)) {
+    if (!isMenuItemOrderable(item)) {
       req.flash("error", "That item is not available.");
       return res.redirect(safeRedirect(redirect, "/shops"));
     }
 
     const shopIdStr = String(item.shop);
-    if (!isShopAvailable(shop)) {
-      req.flash("error", "This shop is currently closed.");
-      return res.redirect(safeRedirect(redirect, "/shops"));
-    }
 
     const cart = getCart(req);
 
