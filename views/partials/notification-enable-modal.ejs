@@ -1,0 +1,20 @@
+<% if (currentUser && (currentUser.role === "vendor" || currentUser.role === "student")) { %>
+<div class="notif-modal" id="notif-enable-modal" data-role="<%= currentUser.role %>" role="dialog" aria-modal="true" aria-labelledby="notif-enable-modal-title" hidden>
+  <div class="notif-modal__backdrop" aria-hidden="true"></div>
+  <div class="notif-modal__card">
+    <div class="notif-modal__mark" aria-hidden="true"><img src="/icon.png?v=2" alt="" width="28" height="28" /></div>
+    <h2 class="notif-modal__title" id="notif-enable-modal-title"><% if (currentUser.role === "vendor") { %>Turn on notifications to hear new orders ring.<% } else { %>Turn on notifications to know when your order is ready.<% } %></h2>
+    <p class="muted small notif-modal__message"><% if (currentUser.role === "vendor") { %>Get a ring and popup when a new order arrives.<% } else { %>Get a popup and sound when your order is ready for pickup.<% } %></p>
+    <div class="notif-modal__actions">
+      <button class="btn" type="button" data-notif-enable>Enable notifications</button>
+      <button class="btn btn--ghost" type="button" data-notif-dismiss>Not now</button>
+      <button class="btn btn--ghost btn--small" type="button" data-notif-help>How to enable?</button>
+    </div>
+    <p class="muted small notif-modal__instructions" data-notif-instructions hidden>If the prompt doesn't appear again: Settings → Apps → Flash Foods → Notifications → Allow</p>
+    <p class="muted small notif-modal__settings-hint" data-notif-settings-wrap hidden>
+      <a class="notif-modal__settings-link" href="intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=in.flashfoods.app;end" data-notif-settings>Try opening Settings (if this doesn't work, use the path above)</a>
+    </p>
+  </div>
+</div>
+<script src="/js/notif-enable-modal.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>-notif2"></script>
+<% } %>

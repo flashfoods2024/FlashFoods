@@ -742,3 +742,4 @@ test("menu reset ignores deprecated reservation metadata", async () => {
   assert.equal(reset.ok, true);
   assert.equal(await MenuItem.countDocuments({ shop: shop._id }), 0);
 });
+import "./helpers/notification-modal-test-setup.js";

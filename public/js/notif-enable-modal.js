@@ -3,9 +3,7 @@
 
   var DISMISS_KEY = "notif_prompt_dismissed_at";
   var DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
-  var INTENT_URI = "intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=in.flashfoods.app;end";
-  var FALLBACK = "Settings → Apps → Flash Foods → Notifications → Allow";
-  var FALLBACK_AFTER_INTENT = "If Settings didn't open: Settings → Apps → Flash Foods → Notifications → Allow";
+  var INSTRUCTIONS = "If the prompt doesn't appear again: Settings → Apps → Flash Foods → Notifications → Allow";
 
   function storageGet(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -43,27 +41,31 @@
   }
 
   function init() {
-    var root = document.getElementById("notif-enable-prompt");
+    var root = document.getElementById("notif-enable-modal");
     if (!root) return;
     var role = root.getAttribute("data-role") || "";
     if (role !== "vendor" && role !== "student") return;
     var enableBtn = root.querySelector("[data-notif-enable]");
-    var settingsLink = root.querySelector("[data-notif-settings]");
     var dismissBtn = root.querySelector("[data-notif-dismiss]");
     var helpBtn = root.querySelector("[data-notif-help]");
     var instructions = root.querySelector("[data-notif-instructions]");
+    var settingsWrap = root.querySelector("[data-notif-settings-wrap]");
     if (!enableBtn || !dismissBtn || !instructions) return;
-    if (settingsLink) settingsLink.setAttribute("href", INTENT_URI);
 
+    var dismissedThisSession = false;
     var registering = false;
     var lastPermission = getPermission();
 
     function hide() {
       root.hidden = true;
     }
-    function showInstructions(text) {
-      instructions.textContent = text || FALLBACK;
+    function showInstructions() {
+      instructions.textContent = INSTRUCTIONS;
       instructions.hidden = false;
+    }
+    function showDeniedState() {
+      showInstructions();
+      if (settingsWrap) settingsWrap.hidden = false;
     }
     function registerAfterGrant() {
       if (registering || hasFcmToken()) return;
@@ -92,20 +94,12 @@
         hide();
         return;
       }
-      if (hasFcmToken() || isDismissed()) {
+      if (dismissedThisSession || hasFcmToken() || isDismissed()) {
         hide();
         return;
       }
       root.hidden = false;
-      if (current === "denied") showInstructions(FALLBACK_AFTER_INTENT);
-    }
-    function deniedState(triggerIntent) {
-      showInstructions(FALLBACK_AFTER_INTENT);
-      if (!settingsLink) return;
-      settingsLink.hidden = false;
-      if (triggerIntent) {
-        try { settingsLink.click(); } catch (e) {}
-      }
+      if (current === "denied") showDeniedState();
     }
 
     enableBtn.addEventListener("click", function () {
@@ -115,17 +109,22 @@
         refresh();
         return;
       }
-      if (current === "denied") {
-        deniedState(true);
+      if (typeof Notification === "undefined" ||
+          (current === "denied" && typeof Notification.requestPermission !== "function")) {
+        showDeniedState();
         return;
       }
-      if (typeof Notification === "undefined" || typeof Notification.requestPermission !== "function") {
-        showInstructions(FALLBACK);
+      if (typeof Notification.requestPermission !== "function") {
+        showInstructions();
         return;
       }
       enableBtn.disabled = true;
       var request;
-      try { request = Notification.requestPermission(); } catch (e) { request = Promise.resolve(getPermission()); }
+      try {
+        request = Notification.requestPermission();
+      } catch (e) {
+        request = Promise.resolve(getPermission());
+      }
       Promise.resolve(request).then(function (outcome) {
         enableBtn.disabled = false;
         var next = outcome || getPermission();
@@ -134,30 +133,27 @@
           hide();
           registerAfterGrant();
         } else {
-          deniedState(false);
+          showDeniedState();
         }
       }).catch(function () {
         enableBtn.disabled = false;
-        deniedState(false);
+        showDeniedState();
       });
     });
 
-    if (settingsLink) {
-      settingsLink.addEventListener("click", function () {
-        showInstructions(FALLBACK_AFTER_INTENT);
-      });
-    }
     dismissBtn.addEventListener("click", function () {
+      dismissedThisSession = true;
       storageSet(DISMISS_KEY, String(Date.now()));
       hide();
     });
+
     if (helpBtn) {
       helpBtn.addEventListener("click", function () {
         if (!instructions.hidden) {
           instructions.hidden = true;
           return;
         }
-        showInstructions(getPermission() === "denied" ? FALLBACK_AFTER_INTENT : FALLBACK);
+        showInstructions();
       });
     }
 

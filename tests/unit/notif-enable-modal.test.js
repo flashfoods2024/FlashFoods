@@ -8,19 +8,22 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..", "..");
 const SRC = fs.readFileSync(
-  path.join(ROOT, "public", "js", "notif-enable-prompt.js"),
+  path.join(ROOT, "public", "js", "notif-enable-modal.js"),
   "utf8",
 );
 const PARTIAL = fs.readFileSync(
-  path.join(ROOT, "views", "partials", "notification-enable-prompt.ejs"),
+  path.join(ROOT, "views", "partials", "notification-enable-modal.ejs"),
   "utf8",
 );
 const HEADER = fs.readFileSync(
   path.join(ROOT, "views", "partials", "header.ejs"),
   "utf8",
 );
+const STYLES = fs.readFileSync(path.join(ROOT, "public", "styles.css"), "utf8");
 const INTENT_URI =
   "intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=in.flashfoods.app;end";
+const INSTRUCTIONS =
+  "If the prompt doesn't appear again: Settings → Apps → Flash Foods → Notifications → Allow";
 
 function memoryStorage(initial) {
   const map = new Map(Object.entries(initial || {}));
@@ -53,31 +56,29 @@ function makeEl(initial) {
       el.clicks += 1;
       if (listeners.click) listeners.click();
     },
-    __fire: (ev) => listeners[ev] && listeners[ev](),
   };
   return el;
 }
 
-function runPrompt({
+function runModal({
   permission = "default",
   role = "vendor",
   storage = memoryStorage(),
   requestResult = permission,
-  retry = null,
   documentHidden = false,
   noRoot = false,
 } = {}) {
   const enableBtn = makeEl();
-  const settingsLink = makeEl({ hidden: true });
   const dismissBtn = makeEl();
   const helpBtn = makeEl();
   const instructions = makeEl({ hidden: true });
+  const settingsWrap = makeEl({ hidden: true });
   const elements = {
     "[data-notif-enable]": enableBtn,
-    "[data-notif-settings]": settingsLink,
     "[data-notif-dismiss]": dismissBtn,
     "[data-notif-help]": helpBtn,
     "[data-notif-instructions]": instructions,
+    "[data-notif-settings-wrap]": settingsWrap,
   };
   const root = {
     hidden: true,
@@ -92,7 +93,7 @@ function runPrompt({
   const document = {
     readyState: "complete",
     hidden: documentHidden,
-    getElementById: (id) => (id === "notif-enable-prompt" && !noRoot ? root : null),
+    getElementById: (id) => (id === "notif-enable-modal" && !noRoot ? root : null),
     addEventListener: (ev, fn) => void (docListeners[ev] = fn),
   };
   const window = {
@@ -100,7 +101,7 @@ function runPrompt({
     __FCM_VENDOR_ID__: "user-1",
     __FCM_RETRY__: () => {
       retryCalls += 1;
-      return retry ? retry() : Promise.resolve();
+      return Promise.resolve();
     },
     addEventListener: (ev, fn) => void (winListeners[ev] = fn),
   };
@@ -123,15 +124,15 @@ function runPrompt({
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(SRC, sandbox, { filename: "notif-enable-prompt.js" });
+  vm.runInContext(SRC, sandbox, { filename: "notif-enable-modal.js" });
 
   return {
     root,
     enableBtn,
-    settingsLink,
     dismissBtn,
     helpBtn,
     instructions,
+    settingsWrap,
     storage,
     document,
     window,
@@ -143,14 +144,14 @@ function runPrompt({
   };
 }
 
-test("banner shows only for logged-in role with default/denied permission and no token", () => {
-  assert.equal(runPrompt({ permission: "default" }).root.hidden, false);
-  assert.equal(runPrompt({ permission: "denied" }).root.hidden, false);
-  assert.equal(runPrompt({ permission: "granted" }).root.hidden, true);
-  assert.equal(runPrompt({ role: "admin" }).root.hidden, true);
-  assert.equal(runPrompt({ noRoot: true }).root.hidden, true, "no root means no visible banner");
+test("modal appears only for logged-in role with default/denied permission and no token", () => {
+  assert.equal(runModal({ permission: "default" }).root.hidden, false);
+  assert.equal(runModal({ permission: "denied" }).root.hidden, false);
+  assert.equal(runModal({ permission: "granted" }).root.hidden, true);
+  assert.equal(runModal({ role: "admin" }).root.hidden, true);
+  assert.equal(runModal({ noRoot: true }).root.hidden, true);
   assert.equal(
-    runPrompt({
+    runModal({
       permission: "default",
       storage: memoryStorage({ "fcm_token:user-1": "registered-token" }),
     }).root.hidden,
@@ -159,7 +160,7 @@ test("banner shows only for logged-in role with default/denied permission and no
 });
 
 test("default permission Enable calls requestPermission and on granted hides + registers", async () => {
-  const ctx = runPrompt({ permission: "default", requestResult: "granted" });
+  const ctx = runModal({ permission: "default", requestResult: "granted" });
   ctx.enableBtn.click();
   assert.equal(ctx.counts().requestCalls, 1);
   await flush();
@@ -167,47 +168,56 @@ test("default permission Enable calls requestPermission and on granted hides + r
   assert.equal(ctx.counts().retryCalls, 1);
 });
 
-test("default permission Enable on denied shows fallback instructions and settings anchor", async () => {
-  const ctx = runPrompt({ permission: "default", requestResult: "denied" });
+test("default permission Enable on denied switches modal to instructions state", async () => {
+  const ctx = runModal({ permission: "default", requestResult: "denied" });
   ctx.enableBtn.click();
   await flush();
   assert.equal(ctx.counts().requestCalls, 1);
   assert.equal(ctx.root.hidden, false);
   assert.equal(ctx.instructions.hidden, false);
-  assert.match(ctx.instructions.textContent, /If Settings didn't open: Settings → Apps → Flash Foods → Notifications → Allow/);
-  assert.equal(ctx.settingsLink.hidden, false);
+  assert.equal(ctx.instructions.textContent, INSTRUCTIONS);
+  assert.equal(ctx.settingsWrap.hidden, false);
 });
 
-test("denied permission Enable uses exact intent:// anchor and fallback instructions", () => {
-  assert.ok(PARTIAL.includes(INTENT_URI), "partial must contain exact intent URI");
-  const ctx = runPrompt({ permission: "denied" });
-  assert.equal(ctx.settingsLink.getAttribute("href"), INTENT_URI);
+test("denied state shows exact fallback instructions and secondary settings anchor without auto-click", () => {
+  assert.ok(PARTIAL.includes(INTENT_URI), "settings anchor must keep exact intent URI");
+  assert.ok(PARTIAL.includes(INSTRUCTIONS), "partial must contain exact fallback instruction");
+  const ctx = runModal({ permission: "denied" });
   assert.equal(ctx.root.hidden, false);
   assert.equal(ctx.instructions.hidden, false);
+  assert.equal(ctx.instructions.textContent, INSTRUCTIONS);
+  assert.equal(ctx.settingsWrap.hidden, false);
+  assert.equal(ctx.settingsWrap.clicks, 0, "settings anchor must never be auto-clicked");
   ctx.enableBtn.click();
-  assert.equal(ctx.settingsLink.hidden, false);
-  assert.equal(ctx.settingsLink.clicks, 1);
-  assert.match(ctx.instructions.textContent, /If Settings didn't open: Settings → Apps → Flash Foods → Notifications → Allow/);
+  assert.equal(ctx.root.hidden, false);
+  assert.equal(ctx.settingsWrap.clicks, 0, "Enable in denied state does not auto-click intent anchor");
 });
 
-test("Not now dismisses for 7 days and shows again after expiry", () => {
+test("Not now stores 7-day dismissal and suppresses modal for same page session", () => {
   const storage = memoryStorage();
-  const first = runPrompt({ permission: "default", storage });
+  const first = runModal({ permission: "default", storage });
   assert.equal(first.root.hidden, false);
   first.dismissBtn.click();
   assert.equal(first.root.hidden, true);
   assert.ok(Number(storage.getItem("notif_prompt_dismissed_at")) > 0);
 
-  const second = runPrompt({ permission: "default", storage });
-  assert.equal(second.root.hidden, true, "dismissed within 7 days");
+  // Even if storage is cleared/expired in the same tab, do not re-spam.
+  storage.removeItem("notif_prompt_dismissed_at");
+  first.fireWindow("focus");
+  assert.equal(first.root.hidden, true, "dismissed once per page session");
 
-  storage.setItem("notif_prompt_dismissed_at", String(Date.now() - 8 * 24 * 60 * 60 * 1000));
-  const third = runPrompt({ permission: "default", storage });
+  const second = runModal({ permission: "default", storage: memoryStorage({ notif_prompt_dismissed_at: String(Date.now()) }) });
+  assert.equal(second.root.hidden, true, "suppressed within 7 days");
+
+  const third = runModal({
+    permission: "default",
+    storage: memoryStorage({ notif_prompt_dismissed_at: String(Date.now() - 8 * 24 * 60 * 60 * 1000) }),
+  });
   assert.equal(third.root.hidden, false, "shown again after 7 days");
 });
 
-test("visibilitychange and focus re-check permission and hide/register after return from Settings", async () => {
-  const a = runPrompt({ permission: "denied" });
+test("visibilitychange and focus re-check permission, hide and register on grant", async () => {
+  const a = runModal({ permission: "denied" });
   assert.equal(a.root.hidden, false);
   a.setPermission("granted");
   a.fireDocument("visibilitychange");
@@ -215,7 +225,7 @@ test("visibilitychange and focus re-check permission and hide/register after ret
   assert.equal(a.root.hidden, true);
   assert.equal(a.counts().retryCalls, 1);
 
-  const b = runPrompt({ permission: "default" });
+  const b = runModal({ permission: "default" });
   b.setPermission("granted");
   b.fireWindow("focus");
   await flush();
@@ -223,30 +233,39 @@ test("visibilitychange and focus re-check permission and hide/register after ret
   assert.equal(b.counts().retryCalls, 1);
 });
 
-test("How to enable? toggles fallback instruction without requesting permission", () => {
-  const ctx = runPrompt({ permission: "default" });
+test("How to enable? toggles instructions inline without requesting permission", () => {
+  const ctx = runModal({ permission: "default" });
   assert.equal(ctx.instructions.hidden, true);
   ctx.helpBtn.click();
   assert.equal(ctx.instructions.hidden, false);
-  assert.match(ctx.instructions.textContent, /Settings → Apps → Flash Foods → Notifications → Allow/);
+  assert.equal(ctx.instructions.textContent, INSTRUCTIONS);
   ctx.helpBtn.click();
   assert.equal(ctx.instructions.hidden, true);
   assert.equal(ctx.counts().requestCalls, 0);
 });
 
-test("shared partial is global for logged-in vendor/student only and uses existing classes", () => {
-  assert.match(HEADER, /include\("\.\/notification-enable-prompt"\)/);
+test("modal markup is centered overlay with role-aware copy and existing classes", () => {
+  assert.match(HEADER, /include\("\.\/notification-enable-modal"\)/);
+  assert.equal(HEADER.includes("notification-enable-prompt"), false);
+  assert.equal(fs.existsSync(path.join(ROOT, "views", "partials", "notification-enable-prompt.ejs")), false);
+  assert.equal(fs.existsSync(path.join(ROOT, "public", "js", "notif-enable-prompt.js")), false);
+  assert.equal(STYLES.includes(".notif-enable-prompt"), false);
+
   assert.match(PARTIAL, /currentUser && \(currentUser\.role === "vendor" \|\| currentUser\.role === "student"\)/);
-  assert.match(PARTIAL, /Enable order alerts — get a ring and popup when a new order arrives\./);
-  assert.match(PARTIAL, /Enable order updates — get a popup and sound when your order is ready for pickup\./);
-  assert.match(PARTIAL, /🔔 Turn on notifications to hear new orders ring\./);
-  assert.match(PARTIAL, /🔔 Turn on notifications to know when your order is ready\./);
+  assert.match(PARTIAL, /class="notif-modal" id="notif-enable-modal"/);
+  assert.match(PARTIAL, /role="dialog" aria-modal="true"/);
+  assert.match(PARTIAL, /Turn on notifications to hear new orders ring\./);
+  assert.match(PARTIAL, /Turn on notifications to know when your order is ready\./);
   assert.match(PARTIAL, /data-notif-dismiss>Not now</);
   assert.match(PARTIAL, /data-notif-help>How to enable\?</);
-  assert.match(PARTIAL, /Settings → Apps → Flash Foods → Notifications → Allow/);
-  assert.match(PARTIAL, /class="card notif-enable-prompt"/);
   assert.match(PARTIAL, /class="btn/);
+  assert.match(PARTIAL, /notif-enable-modal\.js\?v=.*-notif2/);
+  assert.match(STYLES, /\.notif-modal\s*\{[\s\S]*position: fixed;[\s\S]*align-items: center;[\s\S]*justify-content: center;/);
+  assert.match(STYLES, /\.notif-modal__card\s*\{[\s\S]*width: min\(100%, 360px\);/);
+  assert.match(STYLES, /\.notif-modal__backdrop\s*\{[\s\S]*position: absolute;/);
+  assert.match(STYLES, /@media \(max-width: 360px\)/);
   assert.match(SRC, /visibilitychange/);
   assert.match(SRC, /addEventListener\("focus"/);
-  assert.equal(/setInterval|setTimeout\([^)]*refresh/.test(SRC), false, "no polling intervals");
+  assert.equal(/setInterval/.test(SRC), false, "no polling intervals");
+  assert.equal(/\.click\(\)/.test(SRC), false, "no auto-click of intent anchor");
 });

@@ -1841,3 +1841,4 @@ test("shop toggle failure does not roll back a newer socket-confirmed status", a
     await context.close();
   }
 });
+import "./helpers/notification-modal-test-setup.js";

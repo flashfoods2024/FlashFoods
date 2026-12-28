@@ -129,7 +129,7 @@ self.addEventListener("fetch", function (e) {
   if (
     url.pathname === "/js/firebase-client.js" ||
     url.pathname === "/js/vendor-notifications-prompt.js" ||
-    url.pathname === "/js/notif-enable-prompt.js" ||
+    url.pathname === "/js/notif-enable-modal.js" ||
     url.pathname === "/js/firebase/firebase-app-compat.js" ||
     url.pathname === "/js/firebase/firebase-messaging-compat.js"
   ) {

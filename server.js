@@ -182,7 +182,7 @@ app.get("/version.json", (req, res) => {
 app.get(
   [
     "/js/firebase-client.js",
-    "/js/notif-enable-prompt.js",
+    "/js/notif-enable-modal.js",
     "/js/firebase/firebase-app-compat.js",
     "/js/firebase/firebase-messaging-compat.js",
   ],
