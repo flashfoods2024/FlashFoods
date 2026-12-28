@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { bumpAll as cacheBump } from "../utils/cache.js";
 
 const shopSchema = new mongoose.Schema(
   {
@@ -169,5 +170,9 @@ const shopSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+for (const hook of ["save", "updateOne", "updateMany", "findOneAndUpdate", "findOneAndDelete", "deleteOne", "deleteMany", "insertMany", "bulkWrite"]) {
+  shopSchema.post(hook, () => cacheBump());
+}
 
 export const Shop = mongoose.model("Shop", shopSchema);

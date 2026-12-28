@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { FOOD_TYPE_UNKNOWN, FOOD_TYPE_VALUES } from "../utils/food-type.js";
+import { bumpAll as cacheBump } from "../utils/cache.js";
 
 const variantSchema = new mongoose.Schema(
   {
@@ -54,5 +55,9 @@ const menuItemSchema = new mongoose.Schema(
 
 menuItemSchema.index({ shop: 1, name: 1 });
 menuItemSchema.index({ shop: 1, available: 1, inventoryEnabled: 1 });
+
+for (const hook of ["save", "updateOne", "updateMany", "findOneAndUpdate", "findOneAndDelete", "deleteOne", "deleteMany", "insertMany", "bulkWrite"]) {
+  menuItemSchema.post(hook, () => cacheBump());
+}
 
 export const MenuItem = mongoose.model("MenuItem", menuItemSchema);

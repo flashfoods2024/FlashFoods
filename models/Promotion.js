@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { bumpAll as cacheBump } from "../utils/cache.js";
 
 // Admin-managed promotional slides shown on the student home page.
 //
@@ -29,5 +30,9 @@ const promotionSchema = new mongoose.Schema(
 );
 
 promotionSchema.index({ isActive: 1, sortOrder: 1, startsAt: 1, endsAt: 1 });
+
+for (const hook of ["save", "updateOne", "updateMany", "findOneAndUpdate", "findOneAndDelete", "deleteOne", "deleteMany", "insertMany", "bulkWrite"]) {
+  promotionSchema.post(hook, () => cacheBump());
+}
 
 export const Promotion = mongoose.model("Promotion", promotionSchema);

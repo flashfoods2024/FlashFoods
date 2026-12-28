@@ -17,6 +17,7 @@ import { activePromotionQuery } from "./utils/promotions.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
 import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
 import { cloudinaryImageUrl } from "./utils/cloudinary-url.js";
+import { getOrLoad } from "./utils/cache.js";
 import {
   collectPendingPaymentHoldIds,
   reconcilePendingRazorpayPayments,
@@ -318,25 +319,34 @@ app.get("/", async (req, res) => {
   let promotions = [];
   if (req.user) {
     try {
-      promotions = await Promotion.find(activePromotionQuery())
-        .sort({ sortOrder: 1, createdAt: -1 })
-        .limit(8)
-        .lean();
-      const shops = await Shop.find({ isActive: { $ne: false } })
-        .sort({ name: 1 })
-        .lean();
+      promotions = await getOrLoad("promos_live", 60_000, () =>
+        Promotion.find(activePromotionQuery())
+          .sort({ sortOrder: 1, createdAt: -1 })
+          .limit(8)
+          .lean(),
+      );
+      const homeData = await getOrLoad("home_featured", 60_000, async () => {
+        const shops = await Shop.find({ isActive: { $ne: false } })
+          .sort({ name: 1 })
+          .lean();
+        const shopIds = shops.map((shop) => shop._id);
+        const items = shopIds.length
+          ? await MenuItem.find({ shop: { $in: shopIds }, available: true })
+              .sort({ name: 1 })
+              .lean()
+          : [];
+        return { shops, items };
+      });
+      const shops = homeData.shops;
       const openIds = shops
         .filter((shop) => isShopAvailable(shop))
         .map((shop) => shop._id);
       if (openIds.length) {
+        const openSet = new Set(openIds.map(String));
         const byId = new Map(shops.map((shop) => [String(shop._id), shop]));
-        const items = await MenuItem.find({
-          shop: { $in: openIds },
-          available: true,
-        })
-          .sort({ name: 1 })
-          .limit(4)
-          .lean();
+        const items = homeData.items
+          .filter((item) => openSet.has(String(item.shop)))
+          .slice(0, 4);
         featuredItems = items.map(decorateMenuItem).filter(isMenuItemOrderable).map((item) => {
           const shop = byId.get(String(item.shop));
           return {
