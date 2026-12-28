@@ -15,6 +15,15 @@
     return Number.isFinite(time) ? time : null;
   }
 
+  // Server HTML is the baseline: ignore socket snapshots evaluated before paint.
+  roots.forEach(function (root) {
+    var id = root.getAttribute("data-shop-id");
+    var renderedAt = millis(root.getAttribute("data-shop-evaluated-at"));
+    if (id && renderedAt !== null) {
+      statusVersions[id] = { updatedAt: null, evaluatedAt: renderedAt, deleted: false };
+    }
+  });
+
   function applyStatus(status) {
     if (!status || !status.shopId || typeof status.available !== "boolean") return;
     var updatedAt = millis(status.updatedAt);

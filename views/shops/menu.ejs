@@ -7,7 +7,7 @@
   <span><%= shop.name %></span>
 </div>
 
-<section class="hero hero--compact" data-shop-availability data-shop-id="<%= shop._id %>" data-shop-available="<%= availability.available %>">
+<section class="hero hero--compact" data-shop-availability data-shop-id="<%= shop._id %>" data-shop-available="<%= availability.available %>" data-shop-evaluated-at="<%= typeof availabilityNow !== 'undefined' ? availabilityNow : '' %>">
   <h1 class="portal-ink"><%= shop.name %></h1>
   <% var availability = locals.availability || { available: shop.isOpen && shop.isActive !== false, label: shop.isOpen && shop.isActive !== false ? "Open" : "Closed", configured: false, hoursLabel: "Hours not set" }; %>
   <p>

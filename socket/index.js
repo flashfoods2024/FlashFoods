@@ -59,7 +59,7 @@ export function initSocket(server) {
       socket.join(`shop:${shopId}`);
       try {
         const shop = await Shop.findById(shopId)
-          .select("isOpen isActive openingTime closingTime updatedAt")
+          .select("isOpen isActive openingTime closingTime manualOverrideAt updatedAt")
           .lean();
         socket.emit("pending-count", await countPendingOrders(shopId));
         socket.emit("shop-status", shopStatusPayload(shop, shopId));
@@ -75,7 +75,7 @@ export function initSocket(server) {
       socket.join(`shop-availability:${shopId}`);
       try {
         const shop = await Shop.findById(shopId)
-          .select("isOpen isActive openingTime closingTime updatedAt")
+          .select("isOpen isActive openingTime closingTime manualOverrideAt updatedAt")
           .lean();
         socket.emit("shop-availability", shopStatusPayload(shop, shopId));
       } catch (err) {

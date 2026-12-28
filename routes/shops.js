@@ -21,7 +21,11 @@ shopsRouter.get("/shops", requireDb, async (req, res) => {
     ...shop,
     availability: getShopAvailability(shop, now),
   }));
-  return res.render("shops/index", { pageTitle: "Canteens", shops: rows });
+  return res.render("shops/index", {
+    pageTitle: "Canteens",
+    shops: rows,
+    availabilityNow: now.toISOString(),
+  });
 });
 
 shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
@@ -31,7 +35,8 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
     return res.redirect("/shops");
   }
   if (typeof shop.isOpen !== "boolean") shop.isOpen = true;
-  const availability = getShopAvailability(shop);
+  const now = new Date();
+  const availability = getShopAvailability(shop, now);
   // Availability first, then the existing name order inside each group.
   // Keep the pre-partition position for live updates; the rendered index is
   // post-partition and therefore cannot restore a restocked item's place.
@@ -43,7 +48,6 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
   // Category time windows (Shop.categoryTimings) are applied while decorating,
   // before any sort runs, so an out-of-window item is classified unavailable
   // and keeps the price/best-seller partitions intact.
-  const now = new Date();
   const categoryTimings = shop.categoryTimings || [];
   const nameOrderedItems = (await MenuItem.find({ shop: shop._id }).sort({ name: 1 }).lean())
     .map((item) => decorateMenuItem(item, { categoryTimings, now }));
@@ -74,5 +78,12 @@ shopsRouter.get("/shops/:slug", requireDb, async (req, res) => {
     });
     menuItems = sortMenuItemsByAvailability(nameOrderedItems, { monthlySales });
   }
-  return res.render("shops/menu", { pageTitle: shop.name, shop, availability, menuItems, sort });
+  return res.render("shops/menu", {
+    pageTitle: shop.name,
+    shop,
+    availability,
+    availabilityNow: now.toISOString(),
+    menuItems,
+    sort,
+  });
 });

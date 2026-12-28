@@ -203,6 +203,15 @@ app.use(
   }),
 );
 
+// Server-rendered HTML (including shop availability) is authoritative and must
+// never be reused from a browser or proxy cache after a status change.
+app.use((req, res, next) => {
+  if (req.method === "GET" && !path.extname(req.path)) {
+    res.set("Cache-Control", "no-store");
+  }
+  next();
+});
+
 // Razorpay webhooks must be mounted BEFORE express.json() so the route-level
 // express.raw() middleware receives the unparsed body for signature checks.
 app.use(webhooksRouter);

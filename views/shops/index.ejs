@@ -29,7 +29,7 @@
   <div class="canteen-list">
     <% shops.forEach((s) => { %>
       <% var availability = s.availability || { available: s.isOpen && s.isActive !== false, label: s.isOpen && s.isActive !== false ? "Open" : "Closed", hoursLabel: "Hours not set" }; %>
-      <a class="card portal-card canteen-card" data-shop-availability data-shop-id="<%= s._id %>" data-shop-available="<%= availability.available %>" data-shop-name="<%= String(s.name || "").toLowerCase() %>" href="/shops/<%= s.slug %>">
+      <a class="card portal-card canteen-card" data-shop-availability data-shop-id="<%= s._id %>" data-shop-available="<%= availability.available %>" data-shop-evaluated-at="<%= typeof availabilityNow !== 'undefined' ? availabilityNow : '' %>" data-shop-name="<%= String(s.name || "").toLowerCase() %>" href="/shops/<%= s.slug %>">
         <span class="canteen-card__media" aria-hidden="true">
           <% if (s.image) { %>
             <img class="canteen-card__img" src="<%= s.image %>" alt="" loading="lazy" />

@@ -118,8 +118,9 @@ self.addEventListener("message", function (e) {
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
-  if (req.mode === "navigate") {
-    e.respondWith(fetch(req));
+  // Navigations are server-authoritative: never serve a cached HTML document.
+  if (req.mode === "navigate" || req.destination === "document") {
+    e.respondWith(fetch(req, { cache: "no-store" }));
     return;
   }
   var url = new URL(req.url);
