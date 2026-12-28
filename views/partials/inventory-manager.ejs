@@ -1192,8 +1192,8 @@
     if (item.image) {
       var image = card.querySelector("[data-inv-image]");
       if (image) {
-        image.src = item.image.indexOf("res.cloudinary.com") !== -1
-          ? item.image + (item.image.indexOf("?") !== -1 ? "&" : "?") + "f_auto,q_auto,w_240"
+        image.src = item.image.indexOf("res.cloudinary.com") !== -1 && item.image.indexOf("/image/upload/") !== -1
+          ? item.image.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_240/")
           : item.image;
       }
     }

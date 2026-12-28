@@ -2102,8 +2102,8 @@
         var item = body.item;
         var preview = row.querySelector("[data-display-image]");
         if (preview && item.image) {
-          var displayImage = item.image.indexOf("res.cloudinary.com") !== -1
-            ? item.image + (item.image.indexOf("?") !== -1 ? "&" : "?") + "f_auto,q_auto,w_500"
+          var displayImage = item.image.indexOf("res.cloudinary.com") !== -1 && item.image.indexOf("/image/upload/") !== -1
+            ? item.image.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_500/")
             : item.image;
           preview.src = displayImage;
         }

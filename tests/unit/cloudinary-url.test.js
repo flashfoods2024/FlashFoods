@@ -4,16 +4,20 @@ import { cloudinaryImageUrl } from "../../utils/cloudinary-url.js";
 
 test("cloudinaryImageUrl adds f_auto,q_auto and optional width to Cloudinary URLs", () => {
   assert.equal(
-    cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/x.jpg", { width: 500 }),
-    "https://res.cloudinary.com/demo/image/upload/x.jpg?f_auto,q_auto,w_500",
+    cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/v123/x.jpg", { width: 500 }),
+    "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_500/v123/x.jpg",
   );
   assert.equal(
-    cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/x.jpg?foo=1", { width: 240 }),
-    "https://res.cloudinary.com/demo/image/upload/x.jpg?foo=1&f_auto,q_auto,w_240",
+    cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/v123/x.jpg", { width: 240 }),
+    "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_240/v123/x.jpg",
+  );
+  assert.equal(
+    cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_500/v123/x.jpg", { width: 500 }),
+    "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_500/v123/x.jpg",
   );
   assert.equal(
     cloudinaryImageUrl("https://res.cloudinary.com/demo/image/upload/x.jpg"),
-    "https://res.cloudinary.com/demo/image/upload/x.jpg?f_auto,q_auto",
+    "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto/x.jpg",
   );
 });
 
