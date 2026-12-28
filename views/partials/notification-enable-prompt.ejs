@@ -1,0 +1,14 @@
+<% if (currentUser && (currentUser.role === "vendor" || currentUser.role === "student")) { %>
+<section class="card notif-enable-prompt" id="notif-enable-prompt" data-role="<%= currentUser.role %>" hidden aria-label="Enable notifications" style="margin: 12px 0;">
+  <p><strong><% if (currentUser.role === "vendor") { %>Enable order alerts — get a ring and popup when a new order arrives.<% } else { %>Enable order updates — get a popup and sound when your order is ready for pickup.<% } %></strong></p>
+  <p class="muted small"><% if (currentUser.role === "vendor") { %>🔔 Turn on notifications to hear new orders ring.<% } else { %>🔔 Turn on notifications to know when your order is ready.<% } %></p>
+  <p class="row">
+    <button class="btn" type="button" data-notif-enable>Enable notifications</button>
+    <a class="btn" href="intent:#Intent;action=android.settings.APP_NOTIFICATION_SETTINGS;S.android.provider.extra.APP_PACKAGE=in.flashfoods.app;end" data-notif-settings hidden>Enable notifications</a>
+    <button class="btn btn--ghost" type="button" data-notif-dismiss>Not now</button>
+    <button class="btn btn--ghost btn--small" type="button" data-notif-help>How to enable?</button>
+  </p>
+  <p class="muted small" data-notif-instructions hidden>Settings → Apps → Flash Foods → Notifications → Allow</p>
+</section>
+<script src="/js/notif-enable-prompt.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>-notif1"></script>
+<% } %>

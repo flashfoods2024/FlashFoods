@@ -4493,3 +4493,9 @@ section[aria-label="Partnered with"] .express-title {
   font-size: 24px;
   line-height: 1;
 }
+
+/* Notification enable prompt: rely on existing card/btn classes. */
+.notif-enable-prompt[hidden],
+.notif-enable-prompt [hidden] {
+  display: none !important;
+}

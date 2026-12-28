@@ -139,3 +139,5 @@
         <% if (flash?.error?.length) { %>
           <div class="flash flash--error"><%= flash.error[0] %></div>
         <% } %>
+
+        <%- include("./notification-enable-prompt") %>

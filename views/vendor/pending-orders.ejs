@@ -248,9 +248,6 @@
   <%- include("../partials/shop-status-toggle", { shop, shopToggleAction: "/vendor/shop/toggle", availability }) %>
 </section>
 
-<%# TWA/web push opt-in. Hidden when permission and a cached token already exist. %>
-<%- include("../partials/vendor-notifications-prompt") %>
-
 <div class="card" id="vendor-sound-prompt" hidden style="margin: 8px 0;">
   <p><strong>Enable order ringing sound</strong></p>
   <p class="muted small">Tap below once so the ringtone is allowed to play when a new order arrives.</p>
