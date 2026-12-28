@@ -33,6 +33,16 @@ public class LauncherActivity
     private static final String TAG = "FlashFoods";
 
     @Override
+    protected boolean shouldLaunchImmediately() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        return super.shouldLaunchImmediately();
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -61,6 +71,7 @@ public class LauncherActivity
             boolean granted = grantResults.length > 0 &&
                     grantResults[0] == PackageManager.PERMISSION_GRANTED;
             Log.i(TAG, "POST_NOTIFICATIONS result granted=" + granted);
+            launchTwa();
         }
     }
 
