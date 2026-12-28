@@ -4596,3 +4596,24 @@ section[aria-label="Partnered with"] .express-title {
     max-height: calc(100vh - 24px);
   }
 }
+/* Pagination for the long order lists (20 rows per page). */
+.pagination {
+  margin: 14px 0;
+}
+.pagination__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pagination__status {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  text-align: center;
+}
+.pagination .is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

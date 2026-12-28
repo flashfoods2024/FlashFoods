@@ -43,6 +43,7 @@ import { cancelOrderPaid, describeError } from "../utils/order-cancel.js";
 import { adjustOrderPaid } from "../utils/order-adjust.js";
 import { menuMutationLock } from "../utils/menu-reset.js";
 import { formatContactPhone } from "../utils/vendor-contact.js";
+import { buildPagination, parsePage, PAGE_SIZE } from "../utils/pagination.js";
 import { getBillingCardState } from "../utils/invoice/template-service.js";
 import { parseFoodType } from "../utils/food-type.js";
 import { ensureInvoiceForOrder } from "../utils/invoice/invoice-resolver.js";
@@ -1965,19 +1966,45 @@ vendorRouter.get(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
-    const orders = await Order.find({
+    const match = {
       shop: req.vendorShopId,
       $or: [
         { status: "completed" },
         { status: "cancelled", cancellationActor: "vendor" },
       ],
-    })
-      .sort({ createdAt: -1 })
-      // Intentionally no hard cap: the page filters client-side, so the complete
-      // authorized history must be rendered for search to cover it (not just the
-      // first 50 cards). Authorization stays shop-scoped via req.vendorShopId.
-      .populate("customer", "name phone")
-      .lean();
+    };
+    const requestedPage = parsePage(req.query.page);
+    const initialSkip = (requestedPage - 1) * PAGE_SIZE;
+    const [total, completedTotal, cancelledTotal, initialOrders] = await Promise.all([
+      Order.countDocuments(match),
+      Order.countDocuments({ shop: req.vendorShopId, status: "completed" }),
+      Order.countDocuments({
+        shop: req.vendorShopId,
+        status: "cancelled",
+        cancellationActor: "vendor",
+      }),
+      Order.find(match)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(initialSkip)
+        .limit(PAGE_SIZE)
+        .populate("customer", "name phone")
+        .lean(),
+    ]);
+    const pagination = buildPagination(
+      total,
+      requestedPage,
+      req.query,
+      "/vendor/orders/completed",
+    );
+    const orders =
+      pagination.page === requestedPage
+        ? initialOrders
+        : await Order.find(match)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(pagination.skip)
+            .limit(pagination.pageSize)
+            .populate("customer", "name phone")
+            .lean();
 
     // Attach render-only student contact data; nothing is written back.
     const cards = orders.map((order) => ({
@@ -1987,15 +2014,16 @@ vendorRouter.get(
     }));
 
     const counts = {
-      total: orders.length,
-      completed: orders.filter((o) => o.status === "completed").length,
-      cancelled: orders.filter((o) => o.status === "cancelled" && o.cancellationActor === "vendor").length,
+      total,
+      completed: completedTotal,
+      cancelled: cancelledTotal,
     };
 
     return res.render("vendor/completed-orders", {
       pageTitle: "Completed & Cancelled Orders",
       orders: cards,
       counts,
+      pagination,
     });
   },
 );

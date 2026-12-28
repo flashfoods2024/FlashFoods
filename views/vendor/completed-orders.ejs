@@ -34,6 +34,7 @@
     </div>
   </div>
 
+  <%- include("../partials/pagination", { pagination }) %>
   <div class="vendor-order-grid">
     <% orders.forEach((order) => { %>
       <% const isDeliveryOrder = order.fulfillmentType === "delivery"; %>
@@ -128,6 +129,7 @@
       </article>
     <% }) %>
   </div>
+  <%- include("../partials/pagination", { pagination }) %>
 
   <div class="card empty-state" id="vendor-order-search-empty" hidden>
     <p><strong>No orders found</strong></p>
@@ -135,9 +137,8 @@
   </div>
 
   <script>
-    // Client-side search + status filtering over the vendor's complete
-    // authorized completed/cancelled history (rendered server-side). No request
-    // per keystroke; OTP and item names are matched as strings.
+    // Client-side search + status filtering over the current page of the
+    // vendor's authorized completed/cancelled history. No request per keystroke.
     (function () {
       document.addEventListener("click", function (e) {
         if (e.target.closest(".delivery-view-location")) e.stopPropagation();

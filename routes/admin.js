@@ -38,6 +38,7 @@ import { toPaise, fromPaise } from "../utils/money.js";
 import { FOOD_TYPE_OPTIONS, parseFoodType } from "../utils/food-type.js";
 import { computeParcelTotals } from "../utils/order-math.js";
 import { validateOperatingHours } from "../utils/shop-hours.js";
+import { buildPagination, parsePage, PAGE_SIZE } from "../utils/pagination.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
 import {
@@ -264,9 +265,11 @@ function humanizeTimeHour(hour) {
   return `${value} ${suffix}`;
 }
 
-async function loadAdminOrderList(orderMatch = {}) {
+async function loadAdminOrderList(orderMatch = {}, pagination = { skip: 0, limit: 20 }) {
   return Order.find(orderMatch)
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(pagination.skip)
+    .limit(pagination.limit)
     .populate({
       path: "customer",
       select: "name email role isActive",
@@ -1298,7 +1301,20 @@ adminRouter.get("/orders", async (req, res) => {
     orderMatch._id = { $in: await findOrdersBySearch(search) };
   }
 
-  const orders = await loadAdminOrderList(orderMatch);
+  const requestedPage = parsePage(req.query.page);
+  const initialSkip = (requestedPage - 1) * PAGE_SIZE;
+  const [total, initialOrders] = await Promise.all([
+    Order.countDocuments(orderMatch),
+    loadAdminOrderList(orderMatch, { skip: initialSkip, limit: PAGE_SIZE }),
+  ]);
+  const pagination = buildPagination(total, requestedPage, req.query, "/admin/orders");
+  const orders =
+    pagination.page === requestedPage
+      ? initialOrders
+      : await loadAdminOrderList(orderMatch, {
+          skip: pagination.skip,
+          limit: pagination.pageSize,
+        });
 
   const rows = orders.map((order) => ({
       ...order,
@@ -1316,6 +1332,7 @@ adminRouter.get("/orders", async (req, res) => {
     orders: rows,
     filter,
     search,
+    pagination,
   });
 });
 

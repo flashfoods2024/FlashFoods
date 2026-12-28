@@ -39,6 +39,7 @@ import { signaturesMatch } from "../utils/signature.js";
 import { toPaise, fromPaise } from "../utils/money.js";
 import { isShopAvailable } from "../utils/shop-hours.js";
 import { getShopDiscount, computeDiscountPaise } from "../utils/discount.js";
+import { buildPagination, parsePage, PAGE_SIZE } from "../utils/pagination.js";
 import { createPickupQr } from "../utils/qr-pickup.js";
 import QRCode from "qrcode";
 import { verifyPhonePeCompletedPayment } from "../utils/payment-verification.js";
@@ -1546,20 +1547,43 @@ ordersRouter.get(
   requireAuth,
   requireStudent,
   async (req, res) => {
-    const orders = await Order.find({
+    const match = {
       customer: req.session.userId,
       status: { $ne: "pending_payment" },
-    })
-      .sort({ createdAt: -1 })
-      .populate({
-        path: "shop",
-        select: "name slug vendor",
-        populate: { path: "vendor", select: "phone" },
-      })
-      .lean();
+    };
+    const requestedPage = parsePage(req.query.page);
+    const initialSkip = (requestedPage - 1) * PAGE_SIZE;
+    const [total, initialOrders] = await Promise.all([
+      Order.countDocuments(match),
+      Order.find(match)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(initialSkip)
+        .limit(PAGE_SIZE)
+        .populate({
+          path: "shop",
+          select: "name slug vendor",
+          populate: { path: "vendor", select: "phone" },
+        })
+        .lean(),
+    ]);
+    const pagination = buildPagination(total, requestedPage, req.query, "/orders");
+    const orders =
+      pagination.page === requestedPage
+        ? initialOrders
+        : await Order.find(match)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(pagination.skip)
+            .limit(pagination.pageSize)
+            .populate({
+              path: "shop",
+              select: "name slug vendor",
+              populate: { path: "vendor", select: "phone" },
+            })
+            .lean();
     return res.render("orders/index", {
       pageTitle: "Orders",
       orders: orders.map(withVendorContact),
+      pagination,
     });
   },
 );

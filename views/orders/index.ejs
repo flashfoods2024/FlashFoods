@@ -21,6 +21,7 @@
 <% if (!orders.length) { %>
   <div class="card portal-card"><p class="muted portal-soft">No orders yet.</p></div>
 <% } else { %>
+  <%- include("../partials/pagination", { pagination }) %>
   <ul class="order-list">
     <% orders.forEach((o) => { %>
       <% const isAdjusted = !!(o.adjustedAt); %>
@@ -77,6 +78,7 @@
       </li>
     <% }) %>
   </ul>
+  <%- include("../partials/pagination", { pagination }) %>
   <div class="card portal-card orders-search-empty" id="orders-search-empty" hidden>
     <p><strong>No orders found</strong></p>
     <p class="muted portal-soft">Try searching by shop name, OTP or item name.</p>
@@ -84,8 +86,8 @@
 <% } %>
 
 <script>
-  // Client-side search over the student's own orders. The page renders the
-  // complete authorized history, so filtering needs no request per keystroke.
+  // Client-side search over the student's own orders on the current page.
+  // Filtering needs no request per keystroke.
   (function () {
     var input = document.getElementById("orders-search-input");
     var empty = document.getElementById("orders-search-empty");

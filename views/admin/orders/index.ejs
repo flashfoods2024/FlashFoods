@@ -37,6 +37,7 @@
   <% if (!orders.length) { %>
     <p class="muted">No orders match the current search or filter.</p>
   <% } else { %>
+    <%- include("../../partials/pagination", { pagination }) %>
     <div style="overflow-x: auto;">
       <table class="table admin-table">
         <thead>
@@ -69,6 +70,7 @@
         </tbody>
       </table>
     </div>
+    <%- include("../../partials/pagination", { pagination }) %>
   <% } %>
 </div>
 
