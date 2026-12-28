@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-27T12:44:33.116Z",
+  "lastVerifyAt": "2026-12-28T04:33:35.983Z",
   "lastVerifyResult": "fail",
-  "activePlan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
+  "activePlan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -412,10 +412,46 @@
       "title": "Header logo box = background-size + 2px across all breakpoin",
       "status": "in-progress",
       "created": "2026-12-27T12:40:17.013Z"
+    },
+    "ship-self-healing-stale-push-state-migration-pus-2026-12-28": {
+      "taskId": "T-20261228-01",
+      "title": "Ship self-healing stale push state migration (PUSH_VERSION b",
+      "status": "in-progress",
+      "created": "2026-12-28T01:49:54.163Z"
+    },
+    "enable-notifications-prompt-with-settings-deep-l-2026-12-28": {
+      "taskId": "T-20261228-02",
+      "title": "Enable-notifications prompt with settings deep-link + fallba",
+      "status": "in-progress",
+      "created": "2026-12-28T02:07:45.901Z"
+    },
+    "replace-inline-enable-banner-with-centered-modal-2026-12-28": {
+      "taskId": "T-20261228-03",
+      "title": "Replace inline enable banner with centered modal popup style",
+      "status": "in-progress",
+      "created": "2026-12-28T02:27:32.286Z"
+    },
+    "reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28": {
+      "taskId": "T-20261228-04",
+      "title": "Reject closed-shop add-to-cart + filter home featured items ",
+      "status": "in-progress",
+      "created": "2026-12-28T03:21:24.104Z"
+    },
+    "eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28": {
+      "taskId": "T-20261228-05",
+      "title": "Eliminate closed-shop flash of wrong state on Browse, menu, ",
+      "status": "in-progress",
+      "created": "2026-12-28T03:41:14.716Z"
+    },
+    "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28": {
+      "taskId": "T-20261228-06",
+      "title": "Fix fresh-reinstall onboarding: native POST_NOTIFICATIONS re",
+      "status": "in-progress",
+      "created": "2026-12-28T04:23:07.021Z"
     }
   },
   "blockers": [],
-  "rev": 276,
+  "rev": 305,
   "counters": {
     "20261211": 25,
     "20261215": 3,
@@ -424,7 +460,8 @@
     "20261221": 1,
     "20261224": 11,
     "20261225": 2,
-    "20261227": 2
+    "20261227": 2,
+    "20261228": 6
   },
   "lastVerifyMode": "full"
 }

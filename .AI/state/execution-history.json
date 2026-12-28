@@ -12169,5 +12169,1804 @@
     "command": "report",
     "plan": "header-logo-box-background-size-2px-across-all-b-2026-12-27",
     "report": ".AI/reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md"
+  },
+  {
+    "at": "2026-12-28T01:49:54.172Z",
+    "command": "plan",
+    "plan": "ship-self-healing-stale-push-state-migration-pus-2026-12-28",
+    "taskId": "T-20261228-01",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T01:52:23.443Z",
+    "command": "run",
+    "plan": "ship-self-healing-stale-push-state-migration-pus-2026-12-28",
+    "handoff": ".AI/plans/active/ship-self-healing-stale-push-state-migration-pus-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Self-healing FCM migration",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 44,
+      "untracked": 4,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T01:57:33.024Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/api/fcm.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm-client.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T01:59:43.865Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/firebase-client.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/api/fcm.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm-client.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/fcm.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T01:59:59.131Z",
+    "command": "report",
+    "plan": "ship-self-healing-stale-push-state-migration-pus-2026-12-28",
+    "report": ".AI/reports/implementation/ship-self-healing-stale-push-state-migration-pus-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T02:07:45.906Z",
+    "command": "plan",
+    "plan": "enable-notifications-prompt-with-settings-deep-l-2026-12-28",
+    "taskId": "T-20261228-02",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T02:10:53.496Z",
+    "command": "run",
+    "plan": "enable-notifications-prompt-with-settings-deep-l-2026-12-28",
+    "handoff": ".AI/plans/active/enable-notifications-prompt-with-settings-deep-l-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Enable-notifications prompt",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 50,
+      "untracked": 12,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T02:12:44.147Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:14:47.156Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:15:04.446Z",
+    "command": "report",
+    "plan": "enable-notifications-prompt-with-settings-deep-l-2026-12-28",
+    "report": ".AI/reports/implementation/enable-notifications-prompt-with-settings-deep-l-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T02:27:32.293Z",
+    "command": "plan",
+    "plan": "replace-inline-enable-banner-with-centered-modal-2026-12-28",
+    "taskId": "T-20261228-03",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T02:27:37.121Z",
+    "command": "run",
+    "plan": "replace-inline-enable-banner-with-centered-modal-2026-12-28",
+    "handoff": ".AI/plans/active/replace-inline-enable-banner-with-centered-modal-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Enable-notifications modal popup",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 44,
+      "untracked": 15,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T02:33:36.598Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:38:19.825Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:50:48.074Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-import-all.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/student-vendor-contact.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-completed-orders.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:53:03.695Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-import-all.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/student-vendor-contact.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-completed-orders.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:55:31.658Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-import-all.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/student-vendor-contact.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-completed-orders.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:58:00.418Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/category-timings-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/delivery-browser-flow.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/inventory.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-availability-sort.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-food-type.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-import-all.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/menu-sort-dropdown.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/promo-carousel-browser.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/student-vendor-contact.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-completed-orders.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/vendor-inventory.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T02:58:14.799Z",
+    "command": "report",
+    "plan": "replace-inline-enable-banner-with-centered-modal-2026-12-28",
+    "report": ".AI/reports/implementation/replace-inline-enable-banner-with-centered-modal-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T03:21:24.113Z",
+    "command": "plan",
+    "plan": "reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28",
+    "taskId": "T-20261228-04",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T03:21:29.616Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T03:22:02.463Z",
+    "command": "run",
+    "plan": "reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28",
+    "handoff": ".AI/plans/active/reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Closed-shop cart guard",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 44,
+      "untracked": 26,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T03:25:34.680Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/stage1-comprehensive.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T03:28:00.176Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/cart.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/shop-hours.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/stage1-comprehensive.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T03:29:38.157Z",
+    "command": "report",
+    "plan": "reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28",
+    "report": ".AI/reports/implementation/reject-closed-shop-add-to-cart-filter-home-featu-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T03:41:14.725Z",
+    "command": "plan",
+    "plan": "eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28",
+    "taskId": "T-20261228-05",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "models/MenuItem.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T03:41:21.119Z",
+    "command": "run",
+    "plan": "eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28",
+    "handoff": ".AI/plans/active/eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Closed-shop no-flash",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 44,
+      "untracked": 32,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T03:46:09.166Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/shop-availability.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "socket/index.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T03:48:39.466Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/shop-availability.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "socket/index.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T03:50:22.231Z",
+    "command": "report",
+    "plan": "eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28",
+    "report": ".AI/reports/implementation/eliminate-closed-shop-flash-of-wrong-state-on-br-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T04:23:07.029Z",
+    "command": "plan",
+    "plan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
+    "taskId": "T-20261228-06",
+    "areas": [
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T04:23:09.702Z",
+    "command": "run",
+    "plan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
+    "handoff": ".AI/plans/active/fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Onboarding fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 44,
+      "untracked": 38,
+      "deleted": [
+        ".AI/Reports/implementation/brand-notifications-with-flashfoods-logo-small-w-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/confirm-fix-student-order-ready-heads-up-popup-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/diagnose-no-notification-after-reinstall-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/enlarge-inner-header-flashfoods-mark-by-10px-acr-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/final-automated-approval-verification-read-only-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/final-twa-delivery-approval-2026-12-25.md",
+        ".AI/Reports/implementation/fix-branding-full-colour-new-logo-launcher-web-i-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/fix-header-logo-to-new-icon-2026-12-25-2026-12-25.md",
+        ".AI/Reports/implementation/header-logo-box-background-size-2px-across-all-b-2026-12-27-2026-12-27.md",
+        ".AI/Reports/implementation/post-reboot-verify-twa-killed-state-ringing-upi-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/recognisable-flashfoods-white-silhouette-small-n-2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/replace-flashfoods-logo-across-web-pwa-twa-with--2026-12-24-2026-12-24.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24-234356.md",
+        ".AI/Reports/implementation/silhouette-large-icon-white-outline-small-icon-f-2026-12-24-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-24-183311.md",
+        ".AI/Reports/testing/verify-2026-12-24-184018.md",
+        ".AI/Reports/testing/verify-2026-12-24-192637.md",
+        ".AI/Reports/testing/verify-2026-12-24-202227.md",
+        ".AI/Reports/testing/verify-2026-12-24-203139.md",
+        ".AI/Reports/testing/verify-2026-12-24-203347.md",
+        ".AI/Reports/testing/verify-2026-12-24-221007.md",
+        ".AI/Reports/testing/verify-2026-12-24-221223.md",
+        ".AI/Reports/testing/verify-2026-12-24-222106.md",
+        ".AI/Reports/testing/verify-2026-12-24-222300.md",
+        ".AI/Reports/testing/verify-2026-12-24-223721.md",
+        ".AI/Reports/testing/verify-2026-12-24-224543.md",
+        ".AI/Reports/testing/verify-2026-12-24-224740.md",
+        ".AI/Reports/testing/verify-2026-12-24-225141.md",
+        ".AI/Reports/testing/verify-2026-12-24-231109.md",
+        ".AI/Reports/testing/verify-2026-12-24-233028.md",
+        ".AI/Reports/testing/verify-2026-12-24-233241.md",
+        ".AI/Reports/testing/verify-2026-12-24-233740.md",
+        ".AI/Reports/testing/verify-2026-12-24-233958.md",
+        ".AI/Reports/testing/verify-2026-12-24-235108.md",
+        ".AI/Reports/testing/verify-2026-12-24-235321.md",
+        ".AI/Reports/testing/verify-2026-12-24.md",
+        ".AI/Reports/testing/verify-2026-12-25-000459.md",
+        ".AI/Reports/testing/verify-2026-12-25.md",
+        ".AI/Reports/testing/verify-2026-12-27-123532.md",
+        ".AI/Reports/testing/verify-2026-12-27-124230.md",
+        ".AI/Reports/testing/verify-2026-12-27-124433.md",
+        ".AI/Reports/testing/verify-2026-12-27.md"
+      ]
+    }
+  },
+  {
+    "at": "2026-12-28T04:31:18.771Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/notif-enable-modal.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/notif-enable-modal.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T04:33:35.992Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/js/notif-enable-modal.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/notif-enable-modal.test.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T04:44:28.996Z",
+    "command": "report",
+    "plan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
+    "report": ".AI/reports/implementation/fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28-2026-12-28.md"
   }
 ]
