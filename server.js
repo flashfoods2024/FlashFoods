@@ -177,6 +177,20 @@ app.get("/version.json", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "version.json"));
 });
 
+// Notification client/migration scripts must always be fresh so stale
+// Chrome/FCM state can self-heal without a manual cache clear.
+app.get(
+  [
+    "/js/firebase-client.js",
+    "/js/firebase/firebase-app-compat.js",
+    "/js/firebase/firebase-messaging-compat.js",
+  ],
+  (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.sendFile(path.join(__dirname, "public", req.path), { cacheControl: false });
+  },
+);
+
 app.use("/.well-known", assetLinksRouter);
 
 app.use(

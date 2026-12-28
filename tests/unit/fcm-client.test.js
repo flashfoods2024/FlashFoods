@@ -18,9 +18,11 @@ const CLIENT_SRC = fs.readFileSync(
   "utf8",
 );
 
-function memoryStorage() {
-  const map = new Map();
+function memoryStorage(initial) {
+  const map = new Map(Object.entries(initial || {}));
   return {
+    get length() { return map.size; },
+    key: (index) => Array.from(map.keys())[index] ?? null,
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => void map.set(k, v),
     removeItem: (k) => void map.delete(k),
@@ -41,14 +43,43 @@ async function waitFor(fn, tries = 200) {
   assert.ok(fn(), "condition never became true");
 }
 
-async function runClient({ permission = "granted", storedToken = null, messagingExtra = {}, getTokenImpl = null, serviceWorkerImpl = null, failPost = null, noBody = false, recoveryMarker = null } = {}) {
+async function runClient({ permission = "granted", storedToken = null, messagingExtra = {}, getTokenImpl = null, serviceWorkerImpl = null, failPost = null, noBody = false, recoveryMarker = null, sharedStorage = null, seed = null } = {}) {
   const fetchCalls = [];
   const logLines = [];
   let reloads = 0;
+  const deletedDatabases = [];
+  let unsubscribed = 0;
   const sessionStorage = memoryStorage();
   if (recoveryMarker) sessionStorage.setItem("fcm_subscription_recovery:vendor-1", recoveryMarker);
-  const localStorage = memoryStorage();
+  const localStorage = sharedStorage || memoryStorage();
+  if (seed) {
+    for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
+  }
   if (storedToken) localStorage.setItem("fcm_token:vendor-1", storedToken);
+  const indexedDBStub = {
+    deleteDatabase: (name) => {
+      deletedDatabases.push(name);
+      const req = {};
+      Promise.resolve().then(() => {
+        if (typeof req.onsuccess === "function") req.onsuccess();
+      });
+      return req;
+    },
+  };
+  const defaultRegistration = {
+    scope: "https://x.test/",
+    active: {},
+    installing: null,
+    waiting: null,
+    pushManager: {
+      getSubscription: () => Promise.resolve({
+        unsubscribe: () => {
+          unsubscribed += 1;
+          return Promise.resolve(true);
+        },
+      }),
+    },
+  };
 
   // Minimal document stub for the offline banner path.
   const elements = {};
@@ -105,6 +136,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     console: { error: () => {}, log: (m) => void logLines.push(String(m)), warn: () => {} },
     localStorage,
     sessionStorage,
+    indexedDB: indexedDBStub,
     document: documentStub,
     setTimeout,
     clearTimeout,
@@ -123,9 +155,9 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     navigator: {
       userAgent: "test-agent",
       serviceWorker: serviceWorkerImpl || {
-        ready: Promise.resolve({ scope: "https://x.test/" }),
-        getRegistration: () => Promise.resolve({ scope: "https://x.test/", active: {}, installing: null, waiting: null }),
-        register: () => Promise.resolve({ scope: "https://x.test/", active: {}, installing: null, waiting: null }),
+        ready: Promise.resolve(defaultRegistration),
+        getRegistration: () => Promise.resolve(defaultRegistration),
+        register: () => Promise.resolve(defaultRegistration),
       },
     },
     firebase: {
@@ -154,7 +186,7 @@ async function runClient({ permission = "granted", storedToken = null, messaging
     thrown = err;
   }
   const banner = sandbox.document.getElementById("fcm-off-banner");
-  return { thrown, fetchCalls, localStorage, sessionStorage, getTokenCalls, onMessageHandler, banner, windowRef: sandbox.window, logLines, document: documentStub, reloads: () => reloads };
+  return { thrown, fetchCalls, localStorage, sessionStorage, getTokenCalls, onMessageHandler, banner, windowRef: sandbox.window, logLines, document: documentStub, reloads: () => reloads, deletedDatabases, unsubscribed: () => unsubscribed };
 }
 
 test("init completes without TypeError on SDKs lacking onTokenRefresh", async () => {
@@ -383,4 +415,122 @@ test("register POST failing twice retries once and shows no banner", async () =>
     "exactly one retry, then give up silently",
   );
   assert.equal(ctx.document.getElementById("fcm-off-banner"), null, "retired banner must never mount");
+});
+
+test("PUSH_VERSION mismatch runs full migration: unsub, clear IDB/FCM markers, fresh token, register, new version", async () => {
+  const ctx = await runClient({
+    seed: {
+      fcm_push_subscription_version: "sdk-default-v1",
+      "fcm_token:old-user": "old-token",
+      fcm_vendor: "old-user",
+      "fcm_token:vendor-1": "stale-token",
+      "unrelated-key": "keep-me",
+    },
+  });
+  assert.equal(ctx.thrown, null);
+  await waitFor(() => ctx.localStorage.getItem("fcm_push_subscription_version") === "sdk-default-v2");
+  assert.ok(ctx.deletedDatabases.includes("firebase-messaging-database"));
+  assert.ok(ctx.deletedDatabases.includes("firebase-installations-database"));
+  assert.equal(ctx.unsubscribed(), 1);
+  assert.equal(ctx.localStorage.getItem("fcm_token:old-user"), null);
+  assert.equal(ctx.localStorage.getItem("fcm_token:vendor-1"), "fresh-fcm-token");
+  assert.equal(ctx.localStorage.getItem("fcm_vendor"), "vendor-1");
+  assert.equal(ctx.localStorage.getItem("unrelated-key"), "keep-me");
+  assert.equal(ctx.getTokenCalls, 1);
+  const regs = ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register");
+  assert.equal(regs.length, 1);
+  assert.equal(JSON.parse(regs[0].body).token, "fresh-fcm-token");
+});
+
+test("matching PUSH_VERSION is idempotent: later load skips migration cleanup", async () => {
+  const sharedStorage = memoryStorage({
+    fcm_push_subscription_version: "sdk-default-v2",
+    "fcm_token:vendor-1": "cached-token",
+  });
+  const ctx = await runClient({ sharedStorage });
+  assert.equal(ctx.thrown, null);
+  await waitFor(() => ctx.fetchCalls.some((c) => c.url === "/api/fcm/register"));
+  assert.equal(ctx.unsubscribed(), 0, "no unsubscribe when already migrated");
+  assert.equal(ctx.deletedDatabases.length, 0, "no IDB deletion when already migrated");
+  assert.equal(ctx.getTokenCalls, 1);
+  assert.equal(ctx.localStorage.getItem("fcm_push_subscription_version"), "sdk-default-v2");
+  assert.equal(ctx.localStorage.getItem("fcm_token:vendor-1"), "fresh-fcm-token");
+});
+
+test("migration stops after 3 failures and shows Repair notifications hint", async () => {
+  const ctx = await runClient({
+    noBody: true,
+    seed: {
+      fcm_push_subscription_version: "sdk-default-v1",
+      fcm_migration_failures: "3",
+    },
+  });
+  assert.equal(ctx.thrown, null);
+  assert.equal(ctx.getTokenCalls, 0, "no repeated automatic subscribe after failure cap");
+  assert.equal(ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register").length, 0);
+  assert.equal(ctx.windowRef.__FCM_NEEDS_REPAIR__, true);
+  assert.equal(ctx.localStorage.getItem("fcm_push_subscription_version"), "sdk-default-v1");
+});
+
+test("repair notifications forces migration, fresh token, re-register, and preserves unrelated keys", async () => {
+  const sharedStorage = memoryStorage({
+    fcm_push_subscription_version: "sdk-default-v2",
+    "fcm_token:vendor-1": "cached-token",
+    "unrelated-key": "keep-me",
+  });
+  let tokenSeq = 0;
+  let deleteTokenCalls = 0;
+  const ctx = await runClient({
+    sharedStorage,
+    getTokenImpl: () => Promise.resolve("token-" + (++tokenSeq)),
+    messagingExtra: {
+      deleteToken: () => {
+        deleteTokenCalls += 1;
+        return Promise.resolve();
+      },
+    },
+  });
+  assert.equal(ctx.thrown, null);
+  await waitFor(() => ctx.fetchCalls.some((c) => c.url === "/api/fcm/register"));
+  const beforeUnsub = ctx.unsubscribed();
+  const beforeDeletes = ctx.deletedDatabases.length;
+  const beforeRegs = ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register").length;
+
+  const result = await ctx.windowRef.__FCM_REPAIR__();
+  await waitFor(() => ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register").length === beforeRegs + 1);
+  assert.equal(result.ok, true);
+  assert.equal(result.status, "repaired");
+  assert.equal(deleteTokenCalls, 1);
+  assert.ok(ctx.unsubscribed() > beforeUnsub);
+  assert.ok(ctx.deletedDatabases.length > beforeDeletes);
+  assert.equal(ctx.localStorage.getItem("fcm_push_subscription_version"), "sdk-default-v2");
+  assert.equal(ctx.localStorage.getItem("fcm_token:vendor-1"), "token-2");
+  assert.equal(ctx.localStorage.getItem("unrelated-key"), "keep-me");
+  const regs = ctx.fetchCalls.filter((c) => c.url === "/api/fcm/register");
+  assert.equal(JSON.parse(regs[regs.length - 1].body).token, "token-2");
+});
+
+test("repair notifications reports permission blocked when denied", async () => {
+  const ctx = await runClient({ permission: "denied" });
+  const result = await ctx.windowRef.__FCM_REPAIR__();
+  assert.equal(result.ok, false);
+  assert.equal(result.status, "permission-blocked");
+  assert.match(result.message, /permission blocked/i);
+  assert.match(result.message, /Settings/);
+});
+
+test("Repair notifications button markup exists on vendor and student profile pages", () => {
+  const vendorProfile = fs.readFileSync(
+    path.join(__dirname, "..", "..", "views", "vendor", "profile.ejs"),
+    "utf8",
+  );
+  const studentProfile = fs.readFileSync(
+    path.join(__dirname, "..", "..", "views", "profile", "index.ejs"),
+    "utf8",
+  );
+  for (const src of [vendorProfile, studentProfile]) {
+    assert.match(src, /data-repair-notifications/);
+    assert.match(src, />Repair notifications</);
+    assert.match(src, /data-repair-status/);
+  }
 });

@@ -39,9 +39,12 @@ fcmRouter.post("/register", requireVendor, async (req, res) => {
           lastFailureAt: null,
         },
         $setOnInsert: { token, vendorId: req.user._id },
+        $unset: { customerId: "" },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
+    // Only the latest token for this vendor should receive alerts.
+    await FcmToken.deleteMany({ vendorId: req.user._id, token: { $ne: token } });
 
     console.log(`[FCM] register role=vendor user=${req.user._id} token=${tokenPrefix(token)} idempotent=${!!existed}`);
     res.json({ success: true });
@@ -109,9 +112,12 @@ fcmRouter.post("/student/register", requireStudent, async (req, res) => {
           lastFailureAt: null,
         },
         $setOnInsert: { token, customerId: req.user._id },
+        $unset: { vendorId: "" },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
+    // Only the latest token for this student should receive order-ready alerts.
+    await FcmToken.deleteMany({ customerId: req.user._id, token: { $ne: token } });
 
     console.log(
       `[FCM] register role=student user=${req.user._id} token=${tokenPrefix(token)} idempotent=${existed}${migratedFromVendor ? " migratedFrom=vendor" : ""}`,

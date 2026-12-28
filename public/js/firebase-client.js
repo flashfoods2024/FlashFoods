@@ -65,45 +65,92 @@
   }
 
   var RECOVERY_KEY = "fcm_subscription_recovery:" + userId;
+  var PUSH_VERSION_KEY = "fcm_push_subscription_version";
+  var PUSH_VERSION = "sdk-default-v2";
+  var MIGRATION_FAILURES_KEY = "fcm_migration_failures";
+  var MAX_MIGRATION_FAILURES = 3;
+  var REPAIR_PENDING_KEY = "fcm_repair_pending";
+  var migrationPending = false;
+  var migrationResultPromise = null;
+
+  function deleteFirebaseDatabase(name) {
+    return new Promise(function (resolve) {
+      if (typeof indexedDB === "undefined" || typeof indexedDB.deleteDatabase !== "function") {
+        resolve();
+        return;
+      }
+      var settled = false;
+      var timer = setTimeout(finish, 1000);
+      function finish() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      }
+      try {
+        var req = indexedDB.deleteDatabase(name);
+        req.onsuccess = finish;
+        req.onerror = finish;
+        req.onblocked = finish;
+      } catch (e) {
+        finish();
+      }
+    });
+  }
+
+  var FIREBASE_DATABASES = [
+    "firebase-messaging-database",
+    "firebase-installations-database",
+    "firebase-heartbeat-database",
+    "fcm_token_details_db",
+    "fcm_vapid_details_db",
+  ];
 
   function clearFirebaseCaches() {
-    if (typeof indexedDB === "undefined" || typeof indexedDB.open !== "function") {
-      return Promise.resolve();
-    }
-    var stores = [
-      ["firebase-installations-database", "firebase-installations-store"],
-      ["firebase-messaging-database", "firebase-messaging-store"],
-    ];
-    return Promise.all(stores.map(function (pair) {
-      return new Promise(function (resolve) {
-        try {
-          var req = indexedDB.open(pair[0]);
-          req.onerror = function () { resolve(); };
-          req.onblocked = function () { resolve(); };
-          req.onsuccess = function () {
-            var db = req.result;
-            try {
-              if (!db.objectStoreNames.contains(pair[1])) {
-                db.close();
-                resolve();
-                return;
-              }
-              var tx = db.transaction(pair[1], "readwrite");
-              tx.objectStore(pair[1]).clear();
-              tx.oncomplete = tx.onerror = tx.onabort = function () {
-                try { db.close(); } catch (e) {}
-                resolve();
-              };
-            } catch (e) {
-              try { db.close(); } catch (closeErr) {}
-              resolve();
-            }
-          };
-        } catch (e) {
-          resolve();
+    return Promise.all(FIREBASE_DATABASES.map(deleteFirebaseDatabase)).catch(function () {});
+  }
+
+  function clearStaleFcmMarkers() {
+    try {
+      var keys = [];
+      if (typeof localStorage.length === "number" && typeof localStorage.key === "function") {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && (k === VENDOR_KEY || k.indexOf("fcm_token:") === 0)) keys.push(k);
         }
-      });
-    })).catch(function () {});
+      }
+      for (var j = 0; j < keys.length; j++) localStorage.removeItem(keys[j]);
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(VENDOR_KEY);
+    } catch (e) {}
+  }
+
+  function migrationFailureCount() {
+    try {
+      var n = parseInt(localStorage.getItem(MIGRATION_FAILURES_KEY) || "0", 10);
+      return isFinite(n) && n > 0 ? n : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function clearMigrationFailures() {
+    try { localStorage.removeItem(MIGRATION_FAILURES_KEY); } catch (e) {}
+  }
+
+  function noteMigrationFailure(err) {
+    if (!migrationPending) return;
+    var n = migrationFailureCount() + 1;
+    try { localStorage.setItem(MIGRATION_FAILURES_KEY, String(n)); } catch (e) {}
+    console.error(
+      "[FCM] push migration failed (" + n + "/" + MAX_MIGRATION_FAILURES + "):",
+      (err && err.message) || err,
+    );
+    if (n >= MAX_MIGRATION_FAILURES) {
+      migrationPending = false;
+      migrationResultPromise = null;
+      showRepairHint();
+    }
   }
 
   function clearStalePushSubscription(registration) {
@@ -125,7 +172,7 @@
     var code = String((err && err.code) || "");
     var message = String((err && err.message) || "");
     return code === "messaging/token-subscribe-failed" ||
-      /token-subscribe-failed|authentication credential|UNAUTHENTICATED|invalid-vapid-key|401/i.test(message);
+      /token-subscribe-failed|authentication credential|UNAUTHENTICATED|invalid-vapid-key|401|object store.*not found|specified object stores was not found|IDBDatabase/i.test(message);
   }
 
   function clearRecoveryMarker() {
@@ -139,9 +186,10 @@
     } catch (e) {
       /* storage unavailable; continue best-effort recovery */
     }
-    return clearFirebaseCaches()
-      .then(function () { return clearStalePushSubscription(registration); })
+    return clearStalePushSubscription(registration)
+      .then(function () { return clearFirebaseCaches(); })
       .then(function () {
+        clearStaleFcmMarkers();
         if (typeof window !== "undefined" && window.location &&
             typeof window.location.reload === "function") {
           window.location.reload();
@@ -155,7 +203,7 @@
   // refreshes lastSeenAt), so a rotated token heals itself without the user
   // tapping anything. A failed POST retries once, then surfaces the banner.
   function registerToken(token, attempt) {
-    if (!token) return Promise.resolve();
+    if (!token) return Promise.resolve(false);
     attempt = attempt || 0;
     var previous = localStorage.getItem(TOKEN_KEY);
     var chain = Promise.resolve();
@@ -172,11 +220,26 @@
       .then(function (response) {
         if (response && response.ok) {
           localStorage.setItem(TOKEN_KEY, token);
+          localStorage.setItem(VENDOR_KEY, userId);
           clearRecoveryMarker();
+          if (migrationPending) {
+            try { localStorage.setItem(PUSH_VERSION_KEY, PUSH_VERSION); } catch (e) {}
+            clearMigrationFailures();
+            migrationPending = false;
+            migrationResultPromise = null;
+            console.log("[FCM] push migration complete version=" + PUSH_VERSION);
+            var repairPending = false;
+            try {
+              repairPending = sessionStorage.getItem(REPAIR_PENDING_KEY) === "1";
+              sessionStorage.removeItem(REPAIR_PENDING_KEY);
+            } catch (e) {}
+            if (repairPending) showRepairToast("Notifications repaired");
+          }
           console.log(
             "[FCM] auto-register role=" + role + " token=" + tokenPrefix(token),
           );
           hideOffBanner();
+          return true;
         } else if (attempt < 1) {
           return new Promise(function (resolve) {
             setTimeout(function () {
@@ -185,6 +248,7 @@
           });
         } else {
           showOffBanner();
+          return false;
         }
       })
       .catch(function () {
@@ -196,6 +260,7 @@
           });
         }
         showOffBanner();
+        return false;
       });
   }
 
@@ -246,9 +311,11 @@
     }
   }
 
-  function getTokenWithSW() {
+  function getTokenWithSW(forceMigration) {
     return ensureServiceWorker().then(function (registration) {
-      return migratePushSubscription(registration).then(function () {
+      return migratePushSubscription(registration, !!forceMigration).then(function (migration) {
+        if (migration && migration.blocked) return null;
+        if (migration && migration.migrated) migrationPending = true;
         console.log("[FCM] getToken called");
         return Promise.resolve()
           .then(function () {
@@ -259,8 +326,7 @@
           .catch(function (err) {
             if (!isRecoverableTokenError(err)) throw err;
             console.log("[FCM] token subscribe failed — recovering stale push state");
-            return recoverStalePushState(registration).then(function (recovering) {
-              if (recovering) return new Promise(function () {});
+            return recoverStalePushState(registration).then(function () {
               throw err;
             });
           });
@@ -268,24 +334,198 @@
     });
   }
 
-  var PUSH_VERSION_KEY = "fcm_push_subscription_version";
-  var PUSH_VERSION = "sdk-default-v1";
-
-  function migratePushSubscription(registration) {
-    try {
-      if (localStorage.getItem(PUSH_VERSION_KEY) === PUSH_VERSION) return Promise.resolve();
-    } catch (e) {}
-    return clearFirebaseCaches()
-      .then(function () { return clearStalePushSubscription(registration); })
+  function migratePushSubscription(registration, force) {
+    var stored = null;
+    try { stored = localStorage.getItem(PUSH_VERSION_KEY); } catch (e) {}
+    if (!force && stored === PUSH_VERSION) {
+      return Promise.resolve({ migrated: false, blocked: false });
+    }
+    if (!force && migrationFailureCount() >= MAX_MIGRATION_FAILURES) {
+      console.warn("[FCM] push migration stopped after 3 failures — Repair notifications required");
+      showRepairHint();
+      return Promise.resolve({ migrated: false, blocked: true });
+    }
+    if (force) {
+      migrationResultPromise = null;
+    } else if (migrationResultPromise) {
+      return migrationResultPromise;
+    }
+    console.log("[FCM] push migration start " + (stored || "none") + " -> " + PUSH_VERSION);
+    migrationPending = true;
+    migrationResultPromise = clearStalePushSubscription(registration)
+      .then(function () { return clearFirebaseCaches(); })
       .then(function () {
-        try { localStorage.setItem(PUSH_VERSION_KEY, PUSH_VERSION); } catch (e) {}
+        clearStaleFcmMarkers();
+        return { migrated: true, blocked: false };
       });
+    return migrationResultPromise;
   }
 
   if (typeof window !== "undefined") {
     window.__FCM_PREPARE_PUSH__ = function () {
-      return ensureServiceWorker().then(migratePushSubscription);
+      return ensureServiceWorker().then(function (registration) {
+        return migratePushSubscription(registration);
+      });
     };
+  }
+
+  function showRepairToast(text) {
+    if (typeof document === "undefined" || !document.body ||
+        typeof document.createElement !== "function") return;
+    try {
+      var el = document.getElementById("fcm-repair-toast");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "fcm-repair-toast";
+        el.setAttribute("role", "status");
+        el.style.position = "fixed";
+        el.style.left = "50%";
+        el.style.bottom = "24px";
+        el.style.transform = "translateX(-50%)";
+        el.style.zIndex = "9999";
+        el.style.background = "rgba(31,31,31,.92)";
+        el.style.color = "#fff";
+        el.style.padding = "10px 16px";
+        el.style.borderRadius = "999px";
+        el.style.fontSize = "14px";
+        el.style.maxWidth = "90vw";
+        el.style.textAlign = "center";
+        el.style.boxShadow = "0 6px 20px rgba(0,0,0,.2)";
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.hidden = false;
+      clearTimeout(el._fcmTimer);
+      el._fcmTimer = setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 3500);
+    } catch (e) {}
+  }
+
+  function showRepairHint() {
+    if (typeof window !== "undefined") window.__FCM_NEEDS_REPAIR__ = true;
+    var message = "Notifications need repair — tap Repair notifications.";
+    console.warn("[FCM] " + message);
+    if (typeof document !== "undefined") {
+      if (document.body) {
+        showRepairToast(message);
+      } else if (typeof document.addEventListener === "function") {
+        document.addEventListener("DOMContentLoaded", function () {
+          showRepairToast(message);
+        });
+      }
+    }
+  }
+
+  function waitForPermission() {
+    if (Notification.permission === "granted") return Promise.resolve("granted");
+    if (Notification.permission === "denied") return Promise.resolve("denied");
+    if (typeof Notification.requestPermission !== "function") {
+      return Promise.resolve(Notification.permission || "denied");
+    }
+    return Promise.resolve(Notification.requestPermission()).catch(function () {
+      return Notification.permission;
+    });
+  }
+
+  function repairNotifications() {
+    return waitForPermission().then(function (permission) {
+      if (permission !== "granted") {
+        return {
+          ok: false,
+          status: "permission-blocked",
+          message: "Permission blocked — enable in Settings",
+        };
+      }
+      try {
+        localStorage.removeItem(PUSH_VERSION_KEY);
+        localStorage.removeItem(MIGRATION_FAILURES_KEY);
+      } catch (e) {}
+      clearRecoveryMarker();
+      migrationPending = false;
+      migrationResultPromise = null;
+      var chain = Promise.resolve();
+      if (messaging && typeof messaging.deleteToken === "function") {
+        chain = chain.then(function () {
+          return Promise.resolve().then(function () {
+            return messaging.deleteToken();
+          }).catch(function () {});
+        });
+      }
+      return chain
+        .then(function () { return ensureServiceWorker(); })
+        .then(function () { return getTokenWithSW(true); })
+        .then(function (token) {
+          if (!token) {
+            return {
+              ok: false,
+              status: "failed",
+              message: "Could not get a fresh notification token. Try again.",
+            };
+          }
+          return registerToken(token).then(function (ok) {
+            if (!ok) {
+              noteMigrationFailure(new Error("repair registration failed"));
+              return {
+                ok: false,
+                status: "failed",
+                message: "Could not register notifications. Try again.",
+              };
+            }
+            return { ok: true, status: "repaired", message: "Notifications repaired" };
+          });
+        })
+        .catch(function (err) {
+          noteMigrationFailure(err);
+          if (isRecoverableTokenError(err)) {
+            try { sessionStorage.setItem(REPAIR_PENDING_KEY, "1"); } catch (e) {}
+            if (typeof window !== "undefined" && window.location &&
+                typeof window.location.reload === "function") {
+              window.location.reload();
+              return { ok: false, status: "reloading", message: "Repairing notifications…" };
+            }
+          }
+          return {
+            ok: false,
+            status: "failed",
+            message: "Could not repair notifications. Check your connection and try again.",
+          };
+        });
+    });
+  }
+
+  function initRepairButtons() {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    var buttons = document.querySelectorAll("[data-repair-notifications]");
+    for (var i = 0; i < buttons.length; i++) {
+      (function (btn) {
+        if (btn.getAttribute("data-repair-bound") === "1") return;
+        btn.setAttribute("data-repair-bound", "1");
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          btn.disabled = true;
+          var status = null;
+          try {
+            var scope = btn.closest ? btn.closest("section, .card") : null;
+            status = scope && scope.querySelector
+              ? scope.querySelector("[data-repair-status]")
+              : document.querySelector("[data-repair-status]");
+          } catch (e) {}
+          function setStatus(text) { if (status) status.textContent = text || ""; }
+          setStatus("Repairing notifications…");
+          Promise.resolve(window.__FCM_REPAIR__()).then(function (result) {
+            btn.disabled = false;
+            var message = (result && result.message) || "Notifications repaired";
+            setStatus(message);
+            if (result && result.status !== "reloading") showRepairToast(message);
+          }).catch(function () {
+            btn.disabled = false;
+            setStatus("Could not repair notifications. Try again.");
+            showRepairToast("Could not repair notifications. Try again.");
+          });
+        });
+      })(buttons[i]);
+    }
   }
 
   // Manual retry used by the banner and by in-page opt-in cards
@@ -309,16 +549,21 @@
           showOffBanner(true);
           return null;
         }
-        return registerToken(token);
+        return registerToken(token).then(function (ok) {
+          if (!ok) noteMigrationFailure(new Error("token registration failed"));
+          return ok;
+        });
       })
       .then(hideOffBanner)
-      .catch(function () {
+      .catch(function (err) {
+        noteMigrationFailure(err);
         showOffBanner(true);
       });
   }
 
   if (typeof window !== "undefined") {
     window.__FCM_RETRY__ = retryRegistration;
+    window.__FCM_REPAIR__ = repairNotifications;
   }
 
   // Release this device's push token before a logout form submits, so a
@@ -428,6 +673,14 @@
   // every fresh registration re-registers the live value. Calling the
   // removed method throws and would abort registration entirely.
 
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initRepairButtons);
+    } else {
+      initRepairButtons();
+    }
+  }
+
   // Auto-register on every app open while permission is granted: silent and
   // idempotent (the server upsert refreshes lastSeenAt), so a rotated or
   // server-pruned token heals itself with zero taps. Permission is never
@@ -436,13 +689,32 @@
     getTokenWithSW()
       .then(function (token) {
         if (!token) return null;
-        return registerToken(token);
+        return registerToken(token).then(function (ok) {
+          if (!ok) noteMigrationFailure(new Error("token registration failed"));
+          return ok;
+        });
       })
       .catch(function (err) {
+        noteMigrationFailure(err);
         console.error("[FCM] Token registration failed:", err && err.message);
         showOffBanner(true);
       });
   } else {
+    // Clear stale FCM state for signed-in users even before permission is
+    // granted; fresh token registration happens once permission is enabled.
+    ensureServiceWorker()
+      .then(function (registration) {
+        return migratePushSubscription(registration);
+      })
+      .then(function (migration) {
+        if (migration && migration.migrated) {
+          try { localStorage.setItem(PUSH_VERSION_KEY, PUSH_VERSION); } catch (e) {}
+          clearMigrationFailures();
+          migrationPending = false;
+          migrationResultPromise = null;
+        }
+      })
+      .catch(function () {});
     showOffBanner();
   }
 })();

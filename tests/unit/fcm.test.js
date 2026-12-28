@@ -379,3 +379,55 @@ test("emitPendingCount is a safe no-op before the socket server is initialized",
 test("emitNewOrder is a safe no-op before the socket server is initialized", () => {
   assert.doesNotThrow(() => emitNewOrder(shopA._id, "order-1"));
 });
+
+test("vendor register removes older duplicate tokens for the same vendor only", async () => {
+  await FcmToken.create([
+    { vendorId: vendorA._id, token: "vendor-old-1" },
+    { vendorId: vendorA._id, token: "vendor-old-2" },
+    { vendorId: vendorB._id, token: "vendor-b-token" },
+  ]);
+  const res = await fcmRequest("/api/fcm/register", {
+    as: vendorA,
+    body: { token: "vendor-new", deviceInfo: "new-device" },
+  });
+  assert.equal(res.status, 200);
+  const vendorATokens = await FcmToken.find({ vendorId: vendorA._id }).lean();
+  assert.deepEqual(vendorATokens.map((t) => t.token), ["vendor-new"]);
+  assert.equal(await FcmToken.countDocuments({ token: "vendor-b-token" }), 1);
+});
+
+test("student register removes older duplicate tokens for the same student only", async () => {
+  const otherStudent = await User.create({
+    name: "Other Student",
+    email: "other.student@flashfoods.test",
+    passwordHash: "hash",
+    role: "student",
+  });
+  await FcmToken.create([
+    { customerId: student._id, token: "student-old-1" },
+    { customerId: student._id, token: "student-old-2" },
+    { customerId: otherStudent._id, token: "other-student-token" },
+  ]);
+  const res = await fcmRequest("/api/fcm/student/register", {
+    as: student,
+    body: { token: "student-new", deviceInfo: "new-device" },
+  });
+  assert.equal(res.status, 200);
+  const studentTokens = await FcmToken.find({ customerId: student._id }).lean();
+  assert.deepEqual(studentTokens.map((t) => t.token), ["student-new"]);
+  assert.equal(await FcmToken.countDocuments({ token: "other-student-token" }), 1);
+});
+
+test("student register migrates a vendor-bound token and drops stale role duplicate", async () => {
+  await FcmToken.create({ vendorId: vendorA._id, token: "shared-migrate" });
+  await FcmToken.create({ customerId: student._id, token: "student-stale" });
+  const res = await fcmRequest("/api/fcm/student/register", {
+    as: student,
+    body: { token: "shared-migrate" },
+  });
+  assert.equal(res.status, 200);
+  const tokens = await FcmToken.find({ customerId: student._id }).lean();
+  assert.deepEqual(tokens.map((t) => t.token), ["shared-migrate"]);
+  assert.equal(tokens[0].vendorId, undefined);
+  assert.equal(await FcmToken.countDocuments({ vendorId: vendorA._id }), 0);
+});
