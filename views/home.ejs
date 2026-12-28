@@ -38,7 +38,7 @@
     <% var itemOpen = item.shopAvailable !== false; %>
     <article class="glass-card home-dish-card">
       <div class="home-dish-media">
-        <img class="home-dish-img" src="<%= item.image || '/food-placeholder.svg' %>" alt="<%= item.name %>" loading="lazy" />
+        <img class="home-dish-img" src="<%= (typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(item.image, { width: 500 }) : item.image) || '/food-placeholder.svg' %>" alt="<%= item.name %>" width="500" height="500" loading="lazy" />
         <span class="pill-status <%= itemOpen ? 'pill-status--ok' : 'pill-status--warn' %> home-dish-open"><%= itemOpen ? 'Open' : 'Closed' %></span>
       </div>
       <p class="dish-cat"><%= item.shopName %></p>

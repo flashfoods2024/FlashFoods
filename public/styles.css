@@ -57,7 +57,7 @@ body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: url("/background-image.png");
+  background-image: url("/background-image.webp");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -270,7 +270,7 @@ a:focus-visible {
   padding: clamp(34px, 7vw, 74px);
   overflow: hidden;
   border-radius: 8px;
-  background-image: url("/background-image.png");
+  background-image: url("/background-image.webp");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1148,7 +1148,7 @@ fieldset.fieldset legend {
     min-height: auto;
     margin-top: 10px;
     padding: 34px 20px;
-    background-image: url("/background-image.png");
+    background-image: url("/background-image.webp");
     background-position: center right;
     background-size: cover;
     background-repeat: no-repeat;
@@ -2414,7 +2414,7 @@ fieldset.fieldset legend {
 /* ── Student home hero layer ── */
 /* NOTE: the line-art illustration block (::before + its 480px companion)
    was removed as dead — it carried no background image. The remaining
-   background-image.png references (.page-background, .hero--home) are
+   background-image.webp references (.page-background, .hero--home) are
    intentionally untouched. */
 .student-home .home-hero {
   position: relative;
@@ -2664,7 +2664,7 @@ body.student-portal::before {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url("/images/student_home_background.png");
+  background-image: url("/images/student_home_background.webp");
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
@@ -2801,7 +2801,7 @@ body.student-portal::before {
     position: fixed;
     inset: 0;
     z-index: 0;
-    background-image: url("/images/student_home_background.png");
+    background-image: url("/images/student_home_background.webp");
     background-size: cover;
     background-position: center top;
     background-repeat: no-repeat;

@@ -927,8 +927,10 @@
             <img
               class="food-thumb vendor-menu-card__thumb"
               data-display-image
-              src="<%= item.image || "/food-placeholder.svg" %>"
+              src="<%= (typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(item.image, { width: 500 }) : item.image) || "/food-placeholder.svg" %>"
               alt="<%= item.name %>"
+              width="500"
+              height="500"
               loading="lazy"
             />
             <div class="vendor-menu-card__info">
@@ -2100,7 +2102,10 @@
         var item = body.item;
         var preview = row.querySelector("[data-display-image]");
         if (preview && item.image) {
-          preview.src = item.image;
+          var displayImage = item.image.indexOf("res.cloudinary.com") !== -1
+            ? item.image + (item.image.indexOf("?") !== -1 ? "&" : "?") + "f_auto,q_auto,w_500"
+            : item.image;
+          preview.src = displayImage;
         }
         row.querySelector("[data-view-name]").textContent = item.name;
         row.querySelector("[data-view-desc]").textContent = item.description || "";

@@ -24,7 +24,7 @@
       <input name="image" type="file" accept="image/*" <%= mode === "create" ? "required" : "" %> />
     </label>
     <% if (promotion?.imageUrl) { %>
-      <img class="admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="max-width:320px;border-radius:8px;" />
+      <img class="admin-preview" src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(promotion.imageUrl, { width: 640 }) : promotion.imageUrl %>" alt="<%= promotion.title %>" width="1200" height="400" loading="lazy" style="max-width:320px;border-radius:8px;" />
     <% } %>
     <label>
       <span>Link</span>

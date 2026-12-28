@@ -32,7 +32,7 @@
             <tr>
               <td>
                 <% if (promotion.imageUrl) { %>
-                  <img class="food-thumb admin-preview" src="<%= promotion.imageUrl %>" alt="<%= promotion.title %>" style="width:96px;height:32px;object-fit:cover;" />
+                  <img class="food-thumb admin-preview" src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(promotion.imageUrl, { width: 240 }) : promotion.imageUrl %>" alt="<%= promotion.title %>" width="1200" height="400" loading="lazy" style="width:96px;height:32px;object-fit:cover;" />
                 <% } else { %>
                   <span class="muted small">No image</span>
                 <% } %>

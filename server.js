@@ -16,6 +16,7 @@ import { Promotion } from "./models/Promotion.js";
 import { activePromotionQuery } from "./utils/promotions.js";
 import { isShopAvailable } from "./utils/shop-hours.js";
 import { decorateMenuItem, isMenuItemOrderable, expireStalePendingPaymentOrders } from "./utils/inventory.js";
+import { cloudinaryImageUrl } from "./utils/cloudinary-url.js";
 import {
   collectPendingPaymentHoldIds,
   reconcilePendingRazorpayPayments,
@@ -298,6 +299,7 @@ app.use(async (req, res, next) => {
   res.locals.formatPickupTime = formatPickupTime;
   res.locals.formatLocalDateTime = formatLocalDateTime;
   res.locals.getPickupUrgency = getPickupUrgency;
+  res.locals.cloudinaryImageUrl = cloudinaryImageUrl;
 
   next();
 });

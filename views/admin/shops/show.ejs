@@ -41,7 +41,7 @@
 <div class="card admin-panel">
   <h2 class="h2">Shop details</h2>
   <% if (shop.image) { %>
-    <img class="admin-hero-image" src="<%= shop.image %>" alt="<%= shop.name %>" />
+    <img class="admin-hero-image" src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(shop.image, { width: 900 }) : shop.image %>" alt="<%= shop.name %>" width="900" height="600" />
   <% } %>
   <% if (shop.description) { %>
     <p class="muted"><%= shop.description %></p>

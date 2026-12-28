@@ -10,7 +10,7 @@
       >
         <img
           class="promo-slide__img"
-          src="<%= promo.imageUrl %>"
+          src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(promo.imageUrl, { width: 1200 }) : promo.imageUrl %>"
           alt="<%= promo.title %>"
           width="1200"
           height="400"

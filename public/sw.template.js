@@ -79,8 +79,7 @@ const STATIC_CACHE = "flashfoods-static-" + CACHE_VERSION;
 
 const PRECACHE = [
   "/food-placeholder.svg",
-  "/background-image.png",
-  "/images/canteen-bg.png",
+  "/background-image.webp",
   "/fonts/Transcity-DEMO.otf",
   "/icon.png?v=2",
   "/icons/icon-192x192.png?v=2",

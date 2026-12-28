@@ -774,7 +774,7 @@ categories.sort();
       <% } %>
       <% if (isStudent) { %>
       <td>
-        <img class="menu-item-img" src="<%= item.image || '/food-placeholder.svg' %>" alt="<%= item.name %>" loading="lazy" />
+        <img class="menu-item-img" src="<%= (typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(item.image, { width: 500 }) : item.image) || '/food-placeholder.svg' %>" alt="<%= item.name %>" width="500" height="500" loading="lazy" />
       </td>
       <td class="cell--text portal-ink">
         <span class="menu-item-name"><%= item.name %></span>

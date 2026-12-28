@@ -32,7 +32,7 @@
       <a class="card portal-card canteen-card" data-shop-availability data-shop-id="<%= s._id %>" data-shop-available="<%= availability.available %>" data-shop-evaluated-at="<%= typeof availabilityNow !== 'undefined' ? availabilityNow : '' %>" data-shop-name="<%= String(s.name || "").toLowerCase() %>" href="/shops/<%= s.slug %>">
         <span class="canteen-card__media" aria-hidden="true">
           <% if (s.image) { %>
-            <img class="canteen-card__img" src="<%= s.image %>" alt="" loading="lazy" />
+            <img class="canteen-card__img" src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(s.image, { width: 900 }) : s.image %>" alt="" width="900" height="600" loading="lazy" />
           <% } else { %>
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" aria-hidden="true"><path d="M4 9l1-5h14l1 5"/><path d="M4 9v11h16V9"/><path d="M10 20v-6h4v6"/></svg>
           <% } %>

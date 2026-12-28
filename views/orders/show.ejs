@@ -88,7 +88,7 @@
     <% if (typeof pickupQr !== "undefined" && pickupQr) { %>
       <div class="qr-box" style="text-align:center;margin-top:14px;">
         <p class="otp-box__label">Or let them scan this QR</p>
-        <img src="<%= pickupQr.dataUrl %>" alt="Pickup QR code" width="240" height="240" style="border-radius:8px;background:#fff;padding:8px;" />
+        <img src="<%= pickupQr.dataUrl %>" alt="Pickup QR code" width="240" height="240" loading="lazy" style="border-radius:8px;background:#fff;padding:8px;" />
         <p class="muted small">The canteen can scan this instead of typing the code.</p>
       </div>
     <% } %>
@@ -102,7 +102,7 @@
     <% if (typeof pickupQr !== "undefined" && pickupQr) { %>
       <div class="qr-box" style="text-align:center;margin-top:14px;">
         <p class="otp-box__label">Or let them scan this QR</p>
-        <img src="<%= pickupQr.dataUrl %>" alt="Delivery QR code" width="240" height="240" style="border-radius:8px;background:#fff;padding:8px;" />
+        <img src="<%= pickupQr.dataUrl %>" alt="Delivery QR code" width="240" height="240" loading="lazy" style="border-radius:8px;background:#fff;padding:8px;" />
         <p class="muted small">The delivery person can scan this instead of typing the code.</p>
       </div>
     <% } %>

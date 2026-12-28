@@ -28,7 +28,7 @@
       <input name="image" type="file" accept="image/*" />
     </label>
     <% if (shop?.image) { %>
-      <img class="food-thumb admin-preview" src="<%= shop.image %>" alt="<%= shop.name %>" />
+      <img class="food-thumb admin-preview" src="<%= typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(shop.image, { width: 240 }) : shop.image %>" alt="<%= shop.name %>" width="900" height="600" loading="lazy" />
     <% } %>
     <label>
       <span>Open / closed</span>

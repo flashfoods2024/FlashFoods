@@ -198,8 +198,10 @@
         <div class="inv-card__top">
           <img
             class="inv-card__thumb"
-            src="<%= item.image || "/food-placeholder.svg" %>"
+            src="<%= (typeof cloudinaryImageUrl === 'function' ? cloudinaryImageUrl(item.image, { width: 240 }) : item.image) || "/food-placeholder.svg" %>"
             alt="<%= item.name %>"
+            width="500"
+            height="500"
             loading="lazy"
             data-inv-image
           />
@@ -1189,7 +1191,11 @@
     }
     if (item.image) {
       var image = card.querySelector("[data-inv-image]");
-      if (image) image.src = item.image;
+      if (image) {
+        image.src = item.image.indexOf("res.cloudinary.com") !== -1
+          ? item.image + (item.image.indexOf("?") !== -1 ? "&" : "?") + "f_auto,q_auto,w_240"
+          : item.image;
+      }
     }
     if (item.description !== undefined) {
       var descEl = card.querySelector("[data-inv-desc]");
