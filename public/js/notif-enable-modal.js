@@ -94,7 +94,7 @@
         hide();
         return;
       }
-      if (dismissedThisSession || hasFcmToken() || isDismissed()) {
+      if (dismissedThisSession || isDismissed()) {
         hide();
         return;
       }

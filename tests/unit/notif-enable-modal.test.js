@@ -144,19 +144,38 @@ function runModal({
   };
 }
 
-test("modal appears only for logged-in role with default/denied permission and no token", () => {
+test("modal appears for logged-in role with default/denied permission and granted hides it", () => {
   assert.equal(runModal({ permission: "default" }).root.hidden, false);
   assert.equal(runModal({ permission: "denied" }).root.hidden, false);
   assert.equal(runModal({ permission: "granted" }).root.hidden, true);
   assert.equal(runModal({ role: "admin" }).root.hidden, true);
   assert.equal(runModal({ noRoot: true }).root.hidden, true);
-  assert.equal(
-    runModal({
-      permission: "default",
-      storage: memoryStorage({ "fcm_token:user-1": "registered-token" }),
-    }).root.hidden,
-    true,
-  );
+});
+
+test("fcm_token marker does not suppress the modal while permission is not granted", () => {
+  const tokenStorage = () =>
+    memoryStorage({ "fcm_token:user-1": "registered-token" });
+
+  const withDefault = runModal({
+    permission: "default",
+    storage: tokenStorage(),
+  });
+  assert.equal(withDefault.root.hidden, false);
+
+  const withDenied = runModal({
+    permission: "denied",
+    storage: tokenStorage(),
+  });
+  assert.equal(withDenied.root.hidden, false);
+  assert.equal(withDenied.instructions.hidden, false);
+  assert.equal(withDenied.instructions.textContent, INSTRUCTIONS);
+  assert.equal(withDenied.settingsWrap.hidden, false);
+
+  const withGranted = runModal({
+    permission: "granted",
+    storage: tokenStorage(),
+  });
+  assert.equal(withGranted.root.hidden, true);
 });
 
 test("default permission Enable calls requestPermission and on granted hides + registers", async () => {

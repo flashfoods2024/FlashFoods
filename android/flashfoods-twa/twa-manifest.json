@@ -19,8 +19,8 @@
     "path": "keys/flashfoods-upload.p12",
     "alias": "flashfoods-upload"
   },
-  "appVersionName": "3.8",
-  "appVersionCode": 11,
+  "appVersionName": "3.9",
+  "appVersionCode": 12,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://flashfoods.in/manifest.json",
