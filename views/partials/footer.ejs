@@ -130,25 +130,59 @@
         }
       })();
     </script>
-    <% if (typeof currentUser !== "undefined" && currentUser && currentUser.role === "student") { %>
+    <% if (typeof currentUser !== "undefined" && currentUser) { %>
     <script>
       (function () {
         // Progressive enhancement only: the server remains the router and
         // ordinary navigation remains the fallback for every other link.
-        var allowed = { "/": "home", "/shops": "shops", "/orders": "orders", "/cart": "cart", "/profile": "profile" };
+        var role = <%- JSON.stringify(currentUser.role) %>;
+        var allowed = {};
+        if (role === "student") {
+          allowed = { "/": "home", "/shops": "shops", "/orders": "orders", "/cart": "cart", "/profile": "profile" };
+        } else if (role === "vendor") {
+          allowed = { "/vendor/orders/pending": "vendor-pending", "/vendor/orders/completed": "vendor-completed" };
+        } else if (role === "admin") {
+          allowed = { "/admin/orders": "admin-orders", "/admin/analytics": "admin-analytics" };
+        }
         var main = document.querySelector("main.container");
         if (!main) return;
+        function kindFor(pathname) {
+          if (allowed[pathname]) return allowed[pathname];
+          if (role === "student" && /^\/shops\/[^/]+$/.test(pathname)) return "menu";
+          return null;
+        }
         function skeleton(kind) {
-          var label = kind === "profile" ? "Profile" : kind === "cart" ? "Cart" : kind === "orders" ? "Orders" : kind === "shops" ? "Canteens" : "Home";
-          var tall = kind === "profile" || kind === "cart";
+          var labels = {
+            home: "Home", shops: "Canteens", menu: "Menu", orders: "Orders",
+            cart: "Cart", profile: "Profile", "vendor-pending": "Pending orders",
+            "vendor-completed": "Completed orders", "admin-orders": "Orders",
+            "admin-analytics": "Analytics"
+          };
           var el = document.createElement("div");
           el.className = "student-navigation-skeleton";
           el.setAttribute("role", "status");
-          el.setAttribute("aria-label", "Loading " + label);
-          el.innerHTML = '<span class="student-skeleton-line"></span>' +
-            '<span class="student-skeleton-line student-skeleton-line--short"></span>' +
-            '<span class="student-skeleton-card' + (tall ? ' student-skeleton-card--tall' : '') + '"></span>' +
-            '<span class="student-skeleton-card"></span>';
+          el.setAttribute("aria-label", "Loading " + (labels[kind] || "page"));
+          var line = '<span class="student-skeleton-line"></span>' +
+            '<span class="student-skeleton-line student-skeleton-line--short"></span>';
+          var cards;
+          if (kind === "menu") {
+            cards = '<span class="student-skeleton-card student-skeleton-card--tall"></span>' +
+              '<span class="student-skeleton-card student-skeleton-card--tall"></span>' +
+              '<span class="student-skeleton-card student-skeleton-card--tall"></span>';
+          } else if (kind === "admin-orders" || kind === "admin-analytics" || kind === "vendor-completed" || kind === "vendor-pending" || kind === "orders") {
+            cards = '<span class="student-skeleton-row"></span>' +
+              '<span class="student-skeleton-row"></span>' +
+              '<span class="student-skeleton-row"></span>' +
+              '<span class="student-skeleton-row"></span>';
+          } else if (kind === "shops") {
+            cards = '<span class="student-skeleton-card"></span>' +
+              '<span class="student-skeleton-card"></span>' +
+              '<span class="student-skeleton-card"></span>';
+          } else {
+            cards = '<span class="student-skeleton-card student-skeleton-card--tall"></span>' +
+              '<span class="student-skeleton-card"></span>';
+          }
+          el.innerHTML = line + cards;
           return el;
         }
         document.addEventListener("click", function (event) {
@@ -157,12 +191,15 @@
           if (!link || link.target && link.target !== "_self" || link.hasAttribute("download")) return;
           var url;
           try { url = new URL(link.href, location.href); } catch (e) { return; }
-          if (url.origin !== location.origin || !allowed[url.pathname] || url.search || url.hash) return;
-          if (url.pathname === location.pathname) return;
-          // Forms, payment links, auth redirects, vendor/admin pages, and all
-          // other routes intentionally keep ordinary browser navigation.
+          var kind = url.origin === location.origin && !url.hash ? kindFor(url.pathname) : null;
+          if (!kind) return;
+          if (url.pathname === location.pathname && url.search === location.search) return;
+          // Forms, payment links, auth redirects, and all other routes keep
+          // ordinary browser navigation.
           main.setAttribute("aria-busy", "true");
-          main.appendChild(skeleton(allowed[url.pathname]));
+          var existing = main.querySelector(".student-navigation-skeleton");
+          if (existing) existing.remove();
+          main.appendChild(skeleton(kind));
         }, { capture: true });
         window.addEventListener("pageshow", function () { main.removeAttribute("aria-busy"); });
       })();

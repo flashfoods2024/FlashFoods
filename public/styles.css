@@ -3186,7 +3186,8 @@ html.liquidgl-pending .portal-nav {
 }
 .student-navigation-skeleton[hidden] { display: none; }
 .student-skeleton-line,
-.student-skeleton-card {
+.student-skeleton-card,
+.student-skeleton-row {
   display: block;
   border-radius: 14px;
   background: rgba(120, 95, 78, 0.13);
@@ -3195,8 +3196,9 @@ html.liquidgl-pending .portal-nav {
 .student-skeleton-line--short { width: 34%; height: 14px; }
 .student-skeleton-card { height: 84px; }
 .student-skeleton-card--tall { height: 132px; }
+.student-skeleton-row { height: 52px; border-radius: 12px; }
 @media (prefers-reduced-motion: no-preference) {
-  .student-skeleton-line, .student-skeleton-card {
+  .student-skeleton-line, .student-skeleton-card, .student-skeleton-row {
     animation: student-skeleton-pulse 1.2s ease-in-out infinite alternate;
   }
   @keyframes student-skeleton-pulse { from { opacity: .55; } to { opacity: .9; } }
