@@ -183,8 +183,12 @@
         if (clear) clear.hidden = !q;
       }
 
-      input.addEventListener("input", apply);
-      input.addEventListener("search", apply);
+      if (window.bindDebouncedInput) {
+        window.bindDebouncedInput(input, apply);
+      } else {
+        input.addEventListener("input", apply);
+        input.addEventListener("search", apply);
+      }
 
       chips.forEach(function (chip) {
         chip.addEventListener("click", function () {

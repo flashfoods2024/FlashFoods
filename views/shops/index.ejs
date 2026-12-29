@@ -71,13 +71,18 @@
     if (!input) return;
     var cards = Array.prototype.slice.call(document.querySelectorAll(".canteen-card"));
     if (!cards.length) return;
-    input.addEventListener("input", function () {
+    function applyCanteenFilter() {
       var q = input.value.trim().toLowerCase();
       cards.forEach(function (card) {
         var name = card.getAttribute("data-shop-name") || "";
         card.style.display = !q || name.indexOf(q) !== -1 ? "" : "none";
       });
-    });
+    }
+    if (window.bindDebouncedInput) {
+      window.bindDebouncedInput(input, applyCanteenFilter);
+    } else {
+      input.addEventListener("input", applyCanteenFilter);
+    }
     // Favourite hearts are visual-only: never navigate the card link.
     Array.prototype.slice.call(document.querySelectorAll(".canteen-card__fav")).forEach(function (btn) {
       btn.addEventListener("click", function (e) { e.preventDefault(); });

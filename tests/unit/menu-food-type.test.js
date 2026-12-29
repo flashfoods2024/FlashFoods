@@ -565,6 +565,7 @@ test("search and the food-type filter combine", async () => {
     const search = page.locator("[data-menu-search]");
 
     await search.fill("paneer");
+    await page.waitForTimeout(300);
     assert.equal((await visibleRowNames(page)).length, 1);
 
     await page.locator(".filter-btn[data-filter='veg']").click();
@@ -578,6 +579,7 @@ test("search and the food-type filter combine", async () => {
     assert.equal((await visibleRowNames(page)).length, 1);
 
     await search.fill("");
+    await page.waitForTimeout(300);
     assert.equal((await visibleRowNames(page)).length, 5);
   } finally {
     await context.close();
@@ -716,6 +718,7 @@ test("search and the Both filter combine", async () => {
     const search = page.locator("[data-menu-search]");
 
     await search.fill("combo");
+    await page.waitForTimeout(300);
     assert.equal((await visibleRowNames(page)).length, 1);
 
     await page.locator(".filter-btn[data-filter='both']").click();
@@ -730,6 +733,7 @@ test("search and the Both filter combine", async () => {
 
     // Clearing the query keeps the active Both filter.
     await search.fill("");
+    await page.waitForTimeout(300);
     assert.equal((await visibleRowNames(page)).length, 1);
 
     await page.locator(".filter-btn[data-filter='all']").click();

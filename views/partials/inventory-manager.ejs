@@ -1690,7 +1690,13 @@
     if (empty) empty.hidden = visible !== 0 || document.querySelectorAll("[data-inv-card]").length === 0;
   }
 
-  if (search) search.addEventListener("input", applyFilters);
+  if (search) {
+    if (window.bindDebouncedInput) {
+      window.bindDebouncedInput(search, applyFilters);
+    } else {
+      search.addEventListener("input", applyFilters);
+    }
+  }
   if (category) category.addEventListener("change", applyFilters);
   filterButtons.forEach(function (button) {
     button.addEventListener("click", function () {

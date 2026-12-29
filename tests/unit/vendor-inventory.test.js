@@ -917,8 +917,10 @@ test("inventory page works at desktop and mobile widths, persists edits and rese
 
     // Search and exclusive stock filters.
     await page.locator("[data-inventory-search]").fill("Tea");
+    await page.waitForTimeout(300);
     assert.equal(await page.locator("[data-inv-card]:visible").count(), 1);
     await page.locator("[data-inventory-search]").fill("");
+    await page.waitForTimeout(300);
     await page.locator("[data-stock-filter='out']").click();
     assert.equal(await page.locator("[data-inv-card]:visible").count(), 1);
     assert.match(await page.locator("[data-inv-card]:visible").innerText(), /Veg Sandwich/);

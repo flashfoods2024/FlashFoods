@@ -12,6 +12,7 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="/js/notification-manager.js"></script>
     <script src="/js/update-manager.js"></script>
+    <script src="/js/debounced-input.js"></script>
     <% if (currentUser && (currentUser.role === "vendor" || currentUser.role === "student") && firebaseConfig) { %>
     <script src="/js/firebase/firebase-app-compat.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>-fcm2"></script>
     <script src="/js/firebase/firebase-messaging-compat.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>-fcm2"></script>

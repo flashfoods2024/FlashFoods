@@ -441,10 +441,13 @@ test("search by student name is case-insensitive and trims whitespace", async ()
   try {
     assert.equal(await visibleCardCount(page), 2);
     await page.locator("#vendor-order-search-input").fill("asha");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
     await page.locator("#vendor-order-search-input").fill("  ASHA  ");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
     await page.locator("#vendor-order-search-input").fill("zzzzzz");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 0);
     assert.ok(await page.locator("#vendor-order-search-empty").isVisible());
   } finally {
@@ -459,6 +462,7 @@ test("search by pickup OTP preserves leading zeros (treated as a string)", async
   const page = await openCompletedList();
   try {
     await page.locator("#vendor-order-search-input").fill("012345");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
     const visible = page.locator("[data-order-search]:not([hidden])");
     assert.ok((await visible.first().innerText()).includes("012345"));
@@ -481,6 +485,7 @@ test("search by item name returns the whole multi-item order", async () => {
   const page = await openCompletedList();
   try {
     await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
     // Matching one item returns the entire order (both items present).
     assert.ok(
@@ -489,8 +494,10 @@ test("search by item name returns the whole multi-item order", async () => {
       ),
     );
     await page.locator("#vendor-order-search-input").fill("Masala Tea");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
     await page.locator("#vendor-order-search-input").fill("Veg Sandwich");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
   } finally {
     await page.close();
@@ -514,6 +521,7 @@ test("search combines with the Completed chip", async () => {
   const page = await openCompletedList();
   try {
     await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 2);
     await page.locator("[data-order-filter='completed']").click();
     assert.equal(await visibleCardCount(page), 1);
@@ -554,10 +562,12 @@ test("search combines with the Cancelled chip", async () => {
   const page = await openCompletedList();
   try {
     await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    await page.waitForTimeout(300);
     await page.locator("[data-order-filter='cancelled']").click();
     assert.equal(await visibleCardCount(page), 1); // only Asha's cancelled Badam Milk
     // Clearing the search restores the selected status filter's full result set.
     await page.locator("#vendor-order-search-input").fill("");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 2); // both cancelled orders
     assert.ok(
       await page
@@ -591,12 +601,14 @@ test("chip counts update consistently with the search query", async () => {
     assert.equal(await chipCount(page, "cancelled"), "1");
 
     await page.locator("#vendor-order-search-input").fill("Badam Milk");
+    await page.waitForTimeout(300);
     assert.equal(await chipCount(page, "all"), "1");
     assert.equal(await chipCount(page, "completed"), "1");
     assert.equal(await chipCount(page, "cancelled"), "0");
 
     // Clearing the search restores the selected filter's complete result set.
     await page.locator("#vendor-order-search-input").fill("");
+    await page.waitForTimeout(300);
     assert.equal(await chipCount(page, "all"), "2");
     assert.equal(await chipCount(page, "completed"), "1");
     assert.equal(await chipCount(page, "cancelled"), "1");
@@ -614,6 +626,7 @@ test("clearing the search restores the selected status filter's results", async 
     await page.locator("[data-order-filter='cancelled']").click();
     assert.equal(await visibleCardCount(page), 1);
     await page.locator("#vendor-order-search-input").fill("zzzzzz");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 0);
     assert.ok(await page.locator("#vendor-order-search-empty").isVisible());
     await page.locator("#vendor-order-search-clear").click();
@@ -636,8 +649,10 @@ test("search only exposes the authenticated vendor's own shop orders", async () 
   const page = await openCompletedList(); // signed in as vendor A
   try {
     await page.locator("#vendor-order-search-input").fill("700002");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 0); // cannot see another shop's order by OTP
     await page.locator("#vendor-order-search-input").fill("700001");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCardCount(page), 1);
   } finally {
     await page.close();

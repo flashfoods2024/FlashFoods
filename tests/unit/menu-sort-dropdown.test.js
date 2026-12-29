@@ -432,6 +432,7 @@ test("search and veg chips still filter the price-sorted DOM", async () => {
     assert.equal(selected, "price_asc");
 
     await page.fill("[data-menu-search]", "eta");
+    await page.waitForTimeout(300);
     const searched = await page.evaluate(() =>
       Array.from(document.querySelectorAll("#import-table tbody tr"))
         .filter((row) => !row.classList.contains("is-hidden"))
@@ -441,6 +442,7 @@ test("search and veg chips still filter the price-sorted DOM", async () => {
     assert.deepEqual(searched, ["beta", "eta", "zeta"]);
 
     await page.fill("[data-menu-search]", "");
+    await page.waitForTimeout(300);
     await page.click('.filter-btn[data-filter="veg"]');
     const visible = await page.evaluate(() =>
       Array.from(document.querySelectorAll("#import-table tbody tr"))

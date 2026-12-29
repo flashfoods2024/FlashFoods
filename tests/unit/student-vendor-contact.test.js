@@ -433,19 +433,24 @@ test("orders search filters by shop, OTP, item and clears back to the full list"
     const initialFirst = await firstHref();
 
     await page.fill("#orders-search-input", "canteen a");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCards(), 1);
 
     await page.fill("#orders-search-input", "001234");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCards(), 1);
     assert.equal(await page.locator("#orders-search-empty").isVisible(), false);
 
     await page.fill("#orders-search-input", "  BADAM  ");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCards(), 1);
 
     await page.fill("#orders-search-input", "sandwich");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCards(), 1);
 
     await page.fill("#orders-search-input", "zzzzzz");
+    await page.waitForTimeout(300);
     assert.equal(await visibleCards(), 0);
     assert.ok(await page.locator("#orders-search-empty").isVisible());
 

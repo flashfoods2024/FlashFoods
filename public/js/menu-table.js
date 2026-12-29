@@ -192,7 +192,11 @@
   var applyFilters = window.__menuTable.applyFilters;
 
   if (searchEl) {
-    searchEl.addEventListener('input', applyFilters);
+    if (window.bindDebouncedInput) {
+      window.bindDebouncedInput(searchEl, applyFilters);
+    } else {
+      searchEl.addEventListener('input', applyFilters);
+    }
   }
 
   if (clearEl && searchEl) {

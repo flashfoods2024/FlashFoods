@@ -570,6 +570,7 @@ test("browser: 3-tier ordering holds under search, filter chips, category filter
     assert.match(await zetaRow.innerText(), /Out of Stock/);
 
     await page.fill("[data-menu-search]", "a");
+    await page.waitForTimeout(300);
     assert.equal(await page.locator("[data-search-clear]").isVisible(), true);
     assert.deepEqual(await visibleNames(), [
       "alpha available",
@@ -768,6 +769,7 @@ test("browser: monthly best-seller order survives search, chips, category filter
     );
 
     await page.fill("[data-menu-search]", "a");
+    await page.waitForTimeout(300);
     assert.deepEqual(await visibleNames(), [
       "alpha available",
       "beta available",

@@ -105,8 +105,12 @@
       if (empty) empty.hidden = !(q && visible === 0);
       if (clear) clear.hidden = !q;
     }
-    input.addEventListener("input", apply);
-    input.addEventListener("search", apply);
+    if (window.bindDebouncedInput) {
+      window.bindDebouncedInput(input, apply);
+    } else {
+      input.addEventListener("input", apply);
+      input.addEventListener("search", apply);
+    }
     if (clear) {
       clear.addEventListener("click", function () {
         input.value = "";

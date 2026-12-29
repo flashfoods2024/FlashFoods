@@ -411,6 +411,7 @@ test("search and category filters keep availability priority in the rendered DOM
     await page.goto(`${baseUrl}/shops/${shop.slug}`, { waitUntil: "domcontentloaded" });
 
     await page.fill("[data-menu-search]", "roll");
+    await page.waitForTimeout(300);
     const searched = await page.evaluate(() =>
       Array.from(document.querySelectorAll("#import-table tbody tr"))
         .filter((row) => !row.classList.contains("is-hidden"))
@@ -419,6 +420,7 @@ test("search and category filters keep availability priority in the rendered DOM
     assert.deepEqual(searched, ["paneer roll", "egg roll"]);
 
     await page.fill("[data-menu-search]", "");
+    await page.waitForTimeout(300);
     await page.click('.filter-btn[data-filter="veg"]');
     const filtered = await page.evaluate(() =>
       Array.from(document.querySelectorAll("#import-table tbody tr"))
