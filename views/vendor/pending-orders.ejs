@@ -1141,13 +1141,29 @@
         });
     }
 
-    // Refresh immediately when the tab becomes visible again.
+    var pollTimer = null;
+    function startPoll() {
+      if (pollTimer === null) pollTimer = setInterval(poll, POLL_MS);
+    }
+    function stopPoll() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+    // Refresh immediately when the tab becomes visible again and restart the
+    // interval; stop scheduling while hidden so background tabs do no work.
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) poll();
+      if (document.visibilityState === "visible") {
+        poll();
+        startPoll();
+      } else {
+        stopPoll();
+      }
     });
 
     poll();
-    setInterval(poll, POLL_MS);
+    if (document.visibilityState === "visible") startPoll();
   })();
 </script>
 
