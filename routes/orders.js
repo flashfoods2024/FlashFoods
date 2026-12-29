@@ -40,6 +40,7 @@ import { toPaise, fromPaise } from "../utils/money.js";
 import { isShopAvailable } from "../utils/shop-hours.js";
 import { getShopDiscount, computeDiscountPaise } from "../utils/discount.js";
 import { buildPagination, parsePage, PAGE_SIZE } from "../utils/pagination.js";
+import { getOrLoad } from "../utils/cache.js";
 import { createPickupQr } from "../utils/qr-pickup.js";
 import QRCode from "qrcode";
 import { verifyPhonePeCompletedPayment } from "../utils/payment-verification.js";
@@ -71,6 +72,14 @@ import {
   cancelPendingPaymentOrder,
 } from "../utils/inventory.js";
 export const ordersRouter = express.Router();
+
+// 60s in-process cache for the pickup QR data URL. Key is order id + status +
+// token hash so the raw QR token is never part of a cache/debug log line.
+export async function getOrderPickupQrDataUrl(order, token, generate = (value) => QRCode.toDataURL(value, { width: 240, margin: 1 })) {
+  const tokenHash = crypto.createHash("sha256").update(String(token)).digest("hex");
+  const cacheKey = `qr:${order._id}:${order.status}:${tokenHash}`;
+  return getOrLoad(cacheKey, 60_000, () => generate(token));
+}
 
 // Resolve the contact number from the order's own shop/vendor. Attached to the
 // lean order object for rendering; never stored on the order or accepted from
@@ -1887,7 +1896,7 @@ ordersRouter.get(
       const token = createPickupQr(order);
       if (token) {
         try {
-          const dataUrl = await QRCode.toDataURL(token, { width: 240, margin: 1 });
+          const dataUrl = await getOrderPickupQrDataUrl(order, token);
           pickupQr = { token, dataUrl };
         } catch (err) {
           console.error("[QR] generation failed:", err.message);
