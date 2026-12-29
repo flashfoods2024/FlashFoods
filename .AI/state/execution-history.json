@@ -13968,5 +13968,780 @@
     "command": "report",
     "plan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
     "report": ".AI/reports/implementation/fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T17:09:28.544Z",
+    "command": "plan",
+    "plan": "phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28",
+    "taskId": "T-20261228-07",
+    "areas": []
+  },
+  {
+    "at": "2026-12-28T17:09:31.563Z",
+    "command": "run",
+    "plan": "phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28",
+    "handoff": ".AI/plans/active/phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Phase 1 image optimization",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 4,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-28T17:14:06.736Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:16:25.141Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "public/sw.template.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:25:06.299Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "tests/unit/cloudinary-url.test.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "utils/cloudinary-url.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:27:26.901Z",
+    "command": "report",
+    "plan": "phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28",
+    "report": ".AI/reports/implementation/phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T17:29:27.796Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:33:41.164Z",
+    "command": "plan",
+    "plan": "fix-phase-1-layout-regression-height-attr-overri-2026-12-28",
+    "taskId": "T-20261228-08",
+    "areas": [
+      "routes/menu.js",
+      "routes/vendor-inventory.js",
+      "utils/inventory.js",
+      "models/MenuItem.js",
+      "utils/shop-hours.js",
+      "utils/shop-availability.js",
+      "models/Shop.js",
+      "routes/admin.js",
+      "utils/admin.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T17:33:44.962Z",
+    "command": "run",
+    "plan": "fix-phase-1-layout-regression-height-attr-overri-2026-12-28",
+    "handoff": ".AI/plans/active/fix-phase-1-layout-regression-height-attr-overri-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Phase 1 layout regression fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 11,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-28T17:37:08.241Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:39:43.030Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T17:42:10.352Z",
+    "command": "report",
+    "plan": "fix-phase-1-layout-regression-height-attr-overri-2026-12-28",
+    "report": ".AI/reports/implementation/fix-phase-1-layout-regression-height-attr-overri-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T23:02:27.073Z",
+    "command": "plan",
+    "plan": "phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28",
+    "taskId": "T-20261228-09",
+    "areas": []
+  },
+  {
+    "at": "2026-12-28T23:02:31.823Z",
+    "command": "run",
+    "plan": "phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28",
+    "handoff": ".AI/plans/active/phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Phase 2 safe caching",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 17,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-28T23:06:53.634Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/MenuItem.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Promotion.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T23:09:19.781Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/MenuItem.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Promotion.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T23:11:54.042Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/MenuItem.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Promotion.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T23:14:50.554Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/MenuItem.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Promotion.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "models/Shop.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "routes/shops.js"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "server.js"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  {
+    "at": "2026-12-28T23:15:04.108Z",
+    "command": "report",
+    "plan": "phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28",
+    "report": ".AI/reports/implementation/phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28-2026-12-28.md"
+  },
+  {
+    "at": "2026-12-28T23:57:55.567Z",
+    "command": "plan",
+    "plan": "phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28",
+    "taskId": "T-20261228-10",
+    "areas": [
+      "routes/orders.js",
+      "routes/cart.js",
+      "utils/inventory.js",
+      "utils/pickup-slots.js",
+      "utils/notification-dispatch.js",
+      "routes/api/fcm.js"
+    ]
+  },
+  {
+    "at": "2026-12-28T23:57:55.615Z",
+    "command": "run",
+    "plan": "phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28",
+    "handoff": ".AI/plans/active/phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28.handoff.md",
+    "dirtyOverride": true,
+    "dirtyReason": "Phase 3 choppy fix",
+    "dirtySummary": {
+      "staged": 0,
+      "unstaged": 2,
+      "untracked": 25,
+      "deleted": []
+    }
+  },
+  {
+    "at": "2026-12-29T00:09:56.315Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-29T00:28:17.885Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-29T00:31:05.711Z",
+    "command": "verify",
+    "full": true,
+    "checkOnly": false,
+    "mode": "full",
+    "ok": false,
+    "stateConflict": false,
+    "results": [
+      {
+        "argv": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "node",
+          "--check",
+          "scripts/orchestrator.mjs"
+        ],
+        "ok": true
+      },
+      {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "ok": false
+      }
+    ]
+  },
+  {
+    "at": "2026-12-29T00:31:25.867Z",
+    "command": "report",
+    "plan": "phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28",
+    "report": ".AI/reports/implementation/phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28-2026-12-29.md"
   }
 ]

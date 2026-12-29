@@ -1,9 +1,9 @@
 {
   "initializedAt": "2026-12-10T07:35:33.185Z",
   "lastScanAt": "2026-12-11T15:12:39.972Z",
-  "lastVerifyAt": "2026-12-28T04:33:35.983Z",
+  "lastVerifyAt": "2026-12-29T00:31:05.699Z",
   "lastVerifyResult": "fail",
-  "activePlan": "fix-fresh-reinstall-onboarding-native-post-notif-2026-12-28",
+  "activePlan": "phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28",
   "plans": {
     "vendor-analytics-dashboard-2026-12-10": {
       "taskId": "T-20261210-01",
@@ -448,10 +448,34 @@
       "title": "Fix fresh-reinstall onboarding: native POST_NOTIFICATIONS re",
       "status": "in-progress",
       "created": "2026-12-28T04:23:07.021Z"
+    },
+    "phase-1-webp-local-backgrounds-cloudinary-delive-2026-12-28": {
+      "taskId": "T-20261228-07",
+      "title": "Phase 1: WebP local backgrounds + Cloudinary delivery transf",
+      "status": "in-progress",
+      "created": "2026-12-28T17:09:28.538Z"
+    },
+    "fix-phase-1-layout-regression-height-attr-overri-2026-12-28": {
+      "taskId": "T-20261228-08",
+      "title": "Fix Phase 1 layout regression: height attr overriding CSS as",
+      "status": "in-progress",
+      "created": "2026-12-28T17:33:41.156Z"
+    },
+    "phase-2-safe-in-memory-ttl-cache-with-mongoose-p-2026-12-28": {
+      "taskId": "T-20261228-09",
+      "title": "Phase 2: safe in-memory TTL cache with mongoose post-hook in",
+      "status": "in-progress",
+      "created": "2026-12-28T23:02:27.064Z"
+    },
+    "phase-3-pagination-skeletons-debounce-poll-visib-2026-12-28": {
+      "taskId": "T-20261228-10",
+      "title": "Phase 3: pagination + skeletons + debounce + poll visibility",
+      "status": "in-progress",
+      "created": "2026-12-28T23:57:55.560Z"
     }
   },
   "blockers": [],
-  "rev": 305,
+  "rev": 326,
   "counters": {
     "20261211": 25,
     "20261215": 3,
@@ -461,7 +485,7 @@
     "20261224": 11,
     "20261225": 2,
     "20261227": 2,
-    "20261228": 6
+    "20261228": 10
   },
   "lastVerifyMode": "full"
 }
