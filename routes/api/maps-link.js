@@ -1,4 +1,6 @@
 import { Router } from "express";
+import mongoose from "mongoose";
+import { Shop } from "../../models/Shop.js";
 import { isValidShopLocation } from "../../utils/shop-location.js";
 
 export const mapsLinkRouter = Router();
@@ -211,6 +213,51 @@ export async function resolveMapsLink(rawUrl) {
 
   return { ok: false, error: MISSING_COORDS_ERROR };
 }
+
+mapsLinkRouter.post(
+  "/shop/location-from-url",
+  requireMapsLinkUser,
+  mapsLinkRateLimit,
+  async (req, res) => {
+    try {
+      const rawUrl = req.body?.url ?? req.body?.shopLocationUrl;
+      if (typeof rawUrl !== "string") {
+        return res.status(400).json({ error: "URL is required." });
+      }
+
+      let shopId;
+      if (req.user.role === "vendor") {
+        shopId = req.user.shop;
+        if (!shopId) {
+          return res.status(403).json({ error: "Vendor shop not found." });
+        }
+      } else {
+        shopId = req.body?.shopId ?? req.query?.shopId;
+        if (!shopId || !mongoose.isValidObjectId(String(shopId))) {
+          return res.status(400).json({ error: "Shop is required." });
+        }
+      }
+
+      const result = await resolveMapsLink(rawUrl);
+      if (!result.ok) {
+        return res.status(400).json({ error: result.error });
+      }
+
+      const shop = await Shop.findById(shopId);
+      if (!shop) return res.status(404).json({ error: "Shop not found." });
+      shop.shopLocation = { lat: result.lat, lng: result.lng };
+      await shop.save();
+      return res.json({ lat: result.lat, lng: result.lng, saved: true });
+    } catch {
+      console.warn(
+        `[maps-link] unexpected failure host=${safeHost(req.body?.url ?? req.body?.shopLocationUrl)}`,
+      );
+      return res
+        .status(400)
+        .json({ error: "Could not resolve Google Maps link." });
+    }
+  },
+);
 
 mapsLinkRouter.post(
   "/resolve-maps-link",

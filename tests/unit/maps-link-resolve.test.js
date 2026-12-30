@@ -337,10 +337,10 @@ test("rate limits to 10 requests/min per user (11th returns 429)", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Picker JS: link input fills lat/lng, Save persists shopLocation
+// Picker JS: Use-my-location fills lat/lng and notifies autosave listeners
 // ---------------------------------------------------------------------------
 
-test("vendor form picker JS resolves pasted link into lat/lng and Save persists shopLocation", async () => {
+test("vendor form picker JS fills lat/lng on geolocation, dispatches input events and Save persists", async () => {
   const pickerSource = fs.readFileSync(
     new URL("../../public/js/shop-location-picker.js", import.meta.url),
     "utf8",
@@ -351,11 +351,16 @@ test("vendor form picker JS resolves pasted link into lat/lng and Save persists 
       value: "",
       textContent: "",
       listeners: {},
+      inputEvents: 0,
       addEventListener(type, fn) {
         (this.listeners[type] ||= []).push(fn);
       },
-      dispatch(type) {
-        for (const fn of this.listeners[type] || []) fn({});
+      dispatch(type, event) {
+        for (const fn of this.listeners[type] || []) fn(event || {});
+      },
+      dispatchEvent(event) {
+        if (event && event.type === "input") this.inputEvents += 1;
+        return true;
       },
     };
   }
@@ -364,17 +369,13 @@ test("vendor form picker JS resolves pasted link into lat/lng and Save persists 
   const lngInput = makeEl();
   const useLocationButton = makeEl();
   const status = makeEl();
-  const urlInput = makeEl();
-  const resolveButton = makeEl();
-  const byId = {
-    "use-my-location-shop": useLocationButton,
-    "shop-location-status": status,
-    shopLocationUrl: urlInput,
-    "resolve-maps-link": resolveButton,
-  };
+  const byId = { "use-my-location-shop": useLocationButton, "shop-location-status": status };
   let geoSuccess = null;
-  let fetchCalls = [];
   const context = {
+    Event: function FakeEvent(type, init) {
+      this.type = type;
+      this.bubbles = Boolean(init && init.bubbles);
+    },
     document: {
       querySelector(selector) {
         if (selector.includes('name="shopLocationLat"')) return latInput;
@@ -392,41 +393,19 @@ test("vendor form picker JS resolves pasted link into lat/lng and Save persists 
         },
       },
     },
-    fetch: async (url, init) => {
-      fetchCalls.push({ url, init });
-      return {
-        ok: true,
-        json: async () => ({ lat: 12.9753, lng: 77.591 }),
-      };
-    },
     setTimeout,
     clearTimeout,
   };
   vm.runInNewContext(pickerSource, context);
 
-  // Existing Use-my-location button still fills the inputs.
   useLocationButton.dispatch("click");
   geoSuccess({ coords: { latitude: 12.9753, longitude: 77.591 } });
   assert.equal(latInput.value, "12.975300");
   assert.equal(lngInput.value, "77.591000");
+  assert.equal(latInput.inputEvents, 1);
+  assert.equal(lngInput.inputEvents, 1);
+  assert.match(status.textContent, /Location filled/);
 
-  // Paste a link -> debounced resolve -> fills lat/lng.
-  latInput.value = "";
-  lngInput.value = "";
-  urlInput.value = "https://maps.app.goo.gl/abc123";
-  urlInput.dispatch("paste");
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  assert.equal(fetchCalls.length, 1);
-  assert.equal(fetchCalls[0].url, "/api/resolve-maps-link");
-  assert.equal(fetchCalls[0].init.method, "POST");
-  assert.deepEqual(JSON.parse(fetchCalls[0].init.body), {
-    url: "https://maps.app.goo.gl/abc123",
-  });
-  assert.equal(latInput.value, "12.9753");
-  assert.equal(lngInput.value, "77.591");
-  assert.match(status.textContent, /Location resolved/i);
-
-  // Save through the real vendor handler persists the same values.
   const saveRes = await request("/vendor/menu/delivery", {
     method: "POST",
     user: vendor,
@@ -443,7 +422,7 @@ test("vendor form picker JS resolves pasted link into lat/lng and Save persists 
   assert.deepEqual(saved.shopLocation, { lat: 12.9753, lng: 77.591 });
 });
 
-test("picker JS clears coordinates and shows resolver errors", async () => {
+test("picker JS shows permission denied on geolocation failure without changing inputs", () => {
   const pickerSource = fs.readFileSync(
     new URL("../../public/js/shop-location-picker.js", import.meta.url),
     "utf8",
@@ -459,21 +438,21 @@ test("picker JS clears coordinates and shows resolver errors", async () => {
       dispatch(type) {
         for (const fn of this.listeners[type] || []) fn({});
       },
+      dispatchEvent() {
+        return true;
+      },
     };
   }
   const latInput = makeEl();
   const lngInput = makeEl();
   const useLocationButton = makeEl();
   const status = makeEl();
-  const urlInput = makeEl();
-  const resolveButton = makeEl();
-  const byId = {
-    "use-my-location-shop": useLocationButton,
-    "shop-location-status": status,
-    shopLocationUrl: urlInput,
-    "resolve-maps-link": resolveButton,
-  };
+  const byId = { "use-my-location-shop": useLocationButton, "shop-location-status": status };
+  let geoError = null;
   const context = {
+    Event: function FakeEvent(type) {
+      this.type = type;
+    },
     document: {
       querySelector(selector) {
         if (selector.includes('name="shopLocationLat"')) return latInput;
@@ -484,12 +463,13 @@ test("picker JS clears coordinates and shows resolver errors", async () => {
         return byId[id] || null;
       },
     },
-    navigator: { geolocation: { getCurrentPosition() {} } },
-    fetch: async () => ({
-      ok: false,
-      status: 400,
-      json: async () => ({ error: "Only Google Maps links are allowed." }),
-    }),
+    navigator: {
+      geolocation: {
+        getCurrentPosition(_success, error) {
+          geoError = error;
+        },
+      },
+    },
     setTimeout,
     clearTimeout,
   };
@@ -497,10 +477,9 @@ test("picker JS clears coordinates and shows resolver errors", async () => {
 
   latInput.value = "12.9753";
   lngInput.value = "77.591";
-  urlInput.value = "https://example.com/not-maps";
-  urlInput.dispatch("input");
-  await new Promise((resolve) => setTimeout(resolve, 550));
-  assert.equal(latInput.value, "");
-  assert.equal(lngInput.value, "");
-  assert.equal(status.textContent, "Only Google Maps links are allowed.");
+  useLocationButton.dispatch("click");
+  geoError({ code: 1 });
+  assert.equal(status.textContent, "Location permission denied.");
+  assert.equal(latInput.value, "12.9753");
+  assert.equal(lngInput.value, "77.591");
 });

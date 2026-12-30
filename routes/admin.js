@@ -179,6 +179,279 @@ async function syncVendorShopLink({ vendorId = null, shopId = null }) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Admin shop settings partial updates (JSON autosave)
+// ---------------------------------------------------------------------------
+
+function adminHasField(body, key) {
+  return Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
+}
+
+function adminParseBoolean(value) {
+  if (typeof value === "boolean") return { ok: true, value };
+  if (value === "true" || value === "on" || value === "1" || value === 1) {
+    return { ok: true, value: true };
+  }
+  if (
+    value === "false" ||
+    value === "off" ||
+    value === "0" ||
+    value === 0 ||
+    value === "" ||
+    value === null
+  ) {
+    return { ok: true, value: false };
+  }
+  return { ok: false, error: "Value must be true or false." };
+}
+
+async function prepareAdminShopPartial(shop, body) {
+  const saved = {};
+  let availabilityChanged = false;
+  let matched = false;
+
+  if (adminHasField(body, "name")) {
+    matched = true;
+    const name = normalizeQuery(body.name);
+    if (!name) {
+      return { ok: false, error: "Shop name is required.", field: "name" };
+    }
+    shop.name = name;
+    saved.name = name;
+  }
+
+  if (adminHasField(body, "slug")) {
+    matched = true;
+    const slug = safeSlug(body.slug);
+    if (!slug) {
+      return { ok: false, error: "Shop slug is required.", field: "slug" };
+    }
+    const conflict = await Shop.findOne({ slug, _id: { $ne: shop._id } });
+    if (conflict) {
+      return { ok: false, error: "That slug already exists.", field: "slug" };
+    }
+    shop.slug = slug;
+    saved.slug = slug;
+  }
+
+  if (adminHasField(body, "description")) {
+    matched = true;
+    const description = normalizeQuery(body.description);
+    shop.description = description;
+    saved.description = description;
+  }
+
+  if (adminHasField(body, "isOpen")) {
+    matched = true;
+    const raw = body.isOpen;
+    let value;
+    if (raw === true || raw === "true" || raw === "open") value = true;
+    else if (raw === false || raw === "false" || raw === "closed") value = false;
+    else {
+      return { ok: false, error: "Invalid shop status.", field: "isOpen" };
+    }
+    shop.isOpen = value;
+    saved.isOpen = value ? "open" : "closed";
+    availabilityChanged = true;
+  }
+
+  if (adminHasField(body, "openingTime") || adminHasField(body, "closingTime")) {
+    matched = true;
+    const hasOpen = adminHasField(body, "openingTime");
+    const hasClose = adminHasField(body, "closingTime");
+    const result = validateOperatingHours(
+      hasOpen ? body.openingTime : shop.openingTime || "",
+      hasClose ? body.closingTime : shop.closingTime || "",
+    );
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: result.error,
+        field: hasOpen ? "openingTime" : "closingTime",
+      };
+    }
+    if (hasOpen) {
+      shop.openingTime = result.openingTime;
+      saved.openingTime = result.openingTime;
+    }
+    if (hasClose) {
+      shop.closingTime = result.closingTime;
+      saved.closingTime = result.closingTime;
+    }
+    availabilityChanged = true;
+  }
+
+  if (
+    adminHasField(body, "shopLocationLat") ||
+    adminHasField(body, "shopLocationLng")
+  ) {
+    matched = true;
+    const hasLat = adminHasField(body, "shopLocationLat");
+    const hasLng = adminHasField(body, "shopLocationLng");
+    const existing = shop.shopLocation || {};
+    const result = parseShopLocation(
+      hasLat ? body.shopLocationLat : existing.lat ?? "",
+      hasLng ? body.shopLocationLng : existing.lng ?? "",
+    );
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: result.error,
+        field: hasLat ? "shopLocationLat" : "shopLocationLng",
+      };
+    }
+    if (!result.location) {
+      shop.shopLocation = undefined;
+      if (hasLat) saved.shopLocationLat = "";
+      if (hasLng) saved.shopLocationLng = "";
+    } else {
+      shop.shopLocation = {
+        lat: hasLat ? result.location.lat : existing.lat,
+        lng: hasLng ? result.location.lng : existing.lng,
+      };
+      if (hasLat) saved.shopLocationLat = result.location.lat;
+      if (hasLng) saved.shopLocationLng = result.location.lng;
+    }
+  }
+
+  if (
+    adminHasField(body, "slotsEnabled") ||
+    adminHasField(body, "slotStartTime") ||
+    adminHasField(body, "slotEndTime") ||
+    adminHasField(body, "slotDuration") ||
+    adminHasField(body, "slotCapacity")
+  ) {
+    matched = true;
+    const hasEnabled = adminHasField(body, "slotsEnabled");
+    const hasStart = adminHasField(body, "slotStartTime");
+    const hasEnd = adminHasField(body, "slotEndTime");
+    const hasDuration = adminHasField(body, "slotDuration");
+    const hasCapacity = adminHasField(body, "slotCapacity");
+    const current = shop.pickupSlots || {};
+    const result = validatePickupSlotSettings({
+      enabled: hasEnabled ? body.slotsEnabled : current.enabled,
+      startTime: hasStart ? body.slotStartTime : current.startTime,
+      endTime: hasEnd ? body.slotEndTime : current.endTime,
+      durationMinutes: hasDuration ? body.slotDuration : current.durationMinutes,
+      capacity: hasCapacity ? body.slotCapacity : current.capacity,
+    });
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: result.error,
+        field: hasEnabled
+          ? "slotsEnabled"
+          : hasStart
+            ? "slotStartTime"
+            : hasEnd
+              ? "slotEndTime"
+              : hasDuration
+                ? "slotDuration"
+                : "slotCapacity",
+      };
+    }
+    shop.pickupSlots = result.settings;
+    const settings = result.settings || {};
+    if (hasEnabled) saved.slotsEnabled = settings.enabled;
+    if (hasStart) saved.slotStartTime = settings.startTime;
+    if (hasEnd) saved.slotEndTime = settings.endTime;
+    if (hasDuration) saved.slotDuration = settings.durationMinutes;
+    if (hasCapacity) saved.slotCapacity = settings.capacity;
+  }
+
+  if (
+    adminHasField(body, "discountEnabled") ||
+    adminHasField(body, "discountPercent")
+  ) {
+    matched = true;
+    const hasEnabled = adminHasField(body, "discountEnabled");
+    const hasPercent = adminHasField(body, "discountPercent");
+    const current = shop.discount || {};
+    const result = validateDiscountSettings({
+      enabled: hasEnabled ? body.discountEnabled : current.enabled,
+      percent: hasPercent ? body.discountPercent : current.percent,
+    });
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: result.error,
+        field: hasPercent ? "discountPercent" : "discountEnabled",
+      };
+    }
+    shop.discount = result.settings;
+    if (hasEnabled) saved.discountEnabled = result.settings.enabled;
+    if (hasPercent) saved.discountPercent = result.settings.percent;
+  }
+
+  let vendorProvided = false;
+  let assignedVendorId = "";
+  if (adminHasField(body, "vendor")) {
+    matched = true;
+    vendorProvided = true;
+    assignedVendorId = normalizeQuery(body.vendor);
+    if (assignedVendorId) {
+      if (!mongoose.isValidObjectId(assignedVendorId)) {
+        return { ok: false, error: "Selected user is not a vendor.", field: "vendor" };
+      }
+      const vendor = await User.findById(assignedVendorId);
+      if (!vendor || vendor.role !== "vendor") {
+        return { ok: false, error: "Selected user is not a vendor.", field: "vendor" };
+      }
+    }
+    saved.vendor = assignedVendorId || null;
+  }
+
+  if (!matched) return { ok: false, error: "No setting fields provided." };
+  return {
+    ok: true,
+    saved,
+    availabilityChanged,
+    vendorProvided,
+    assignedVendorId,
+  };
+}
+
+async function applyAdminVendorChange(shop, vendorProvided, assignedVendorId) {
+  if (!vendorProvided) return;
+  if (assignedVendorId) {
+    await syncVendorShopLink({ vendorId: assignedVendorId, shopId: shop._id });
+    return;
+  }
+  if (shop.vendor) {
+    const previousVendor = await User.findById(shop.vendor);
+    if (previousVendor && toHexId(previousVendor.shop) === toHexId(shop._id)) {
+      previousVendor.shop = null;
+      await previousVendor.save();
+    }
+    shop.vendor = null;
+    await shop.save();
+  }
+}
+
+async function saveAdminShopPartial(shop, body) {
+  const partial = await prepareAdminShopPartial(shop, body);
+  if (!partial.ok) return partial;
+  await shop.save();
+  if (partial.vendorProvided) {
+    await applyAdminVendorChange(
+      shop,
+      partial.vendorProvided,
+      partial.assignedVendorId,
+    );
+  }
+  if (partial.availabilityChanged && recordShopAvailability(shop)) {
+    emitShopStatus(shop);
+  }
+  return { ok: true, saved: partial.saved };
+}
+
+function handleShopImageUploadUnlessJson(redirectPath) {
+  return function (req, res, next) {
+    if (req.is("application/json")) return next();
+    return handleShopImageUpload(redirectPath)(req, res, next);
+  };
+}
+
 async function loadShopOrderCounts() {
   const rows = await Order.aggregate([
     {
@@ -645,19 +918,32 @@ adminRouter.get("/shops/:id/edit", async (req, res) => {
 
 adminRouter.post(
   "/shops/:id/edit",
-  handleShopImageUpload((req) => `/admin/shops/${req.params.id}/edit`),
+  handleShopImageUploadUnlessJson((req) => `/admin/shops/${req.params.id}/edit`),
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const { id } = req.params;
       if (!mongoose.isValidObjectId(id)) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/admin/shops");
       }
 
       const shop = await Shop.findById(id);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/admin/shops");
+      }
+
+      if (wantsJson) {
+        const result = await saveAdminShopPartial(shop, req.body || {});
+        if (!result.ok) {
+          return res
+            .status(400)
+            .json({ error: result.error, field: result.field });
+        }
+        return res.json({ ok: true, saved: result.saved });
       }
 
       const name = normalizeQuery(req.body?.name);
@@ -757,11 +1043,37 @@ adminRouter.post(
       return res.redirect("/admin/shops");
     } catch (error) {
       console.error(error);
+      if (wantsJson) {
+        return res
+          .status(400)
+          .json({ error: error.message || "Could not update shop." });
+      }
       req.flash("error", error.message || "Could not update shop.");
       return res.redirect(`/admin/shops/${req.params.id}/edit`);
     }
   },
 );
+
+adminRouter.post("/shops/:id/autosave", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).json({ error: "Shop not found." });
+    }
+    const shop = await Shop.findById(id);
+    if (!shop) return res.status(404).json({ error: "Shop not found." });
+    const result = await saveAdminShopPartial(shop, req.body || {});
+    if (!result.ok) {
+      return res
+        .status(400)
+        .json({ error: result.error, field: result.field });
+    }
+    return res.json({ ok: true, saved: result.saved });
+  } catch (error) {
+    console.error("Failed to autosave shop settings:", error);
+    return res.status(400).json({ error: "Could not update shop." });
+  }
+});
 
 adminRouter.post("/shops/:id/toggle", async (req, res) => {
   const { id } = req.params;

@@ -98,6 +98,319 @@ export function isGatewayConfigured(shop) {
 }
 
 // ---------------------------------------------------------------------------
+// Shop settings partial updates (JSON autosave reuses these validators)
+// ---------------------------------------------------------------------------
+
+function hasBodyField(body, key) {
+  return Boolean(body) && Object.prototype.hasOwnProperty.call(body, key);
+}
+
+function parseBooleanSetting(value) {
+  if (typeof value === "boolean") return { ok: true, value };
+  if (value === "true" || value === "on" || value === "1" || value === 1) {
+    return { ok: true, value: true };
+  }
+  if (
+    value === "false" ||
+    value === "off" ||
+    value === "0" ||
+    value === 0 ||
+    value === "" ||
+    value === null
+  ) {
+    return { ok: true, value: false };
+  }
+  return { ok: false, error: "Value must be true or false." };
+}
+
+function partialError(field, error) {
+  return { ok: false, error, field };
+}
+
+function applyVendorHoursPartial(shop, body) {
+  const hasOpen = hasBodyField(body, "openingTime");
+  const hasClose = hasBodyField(body, "closingTime");
+  if (!hasOpen && !hasClose) return null;
+  const result = validateOperatingHours(
+    hasOpen ? body.openingTime : shop.openingTime || "",
+    hasClose ? body.closingTime : shop.closingTime || "",
+  );
+  if (!result.ok) {
+    return partialError(hasOpen ? "openingTime" : "closingTime", result.error);
+  }
+  const saved = {};
+  if (hasOpen) {
+    shop.openingTime = result.openingTime;
+    saved.openingTime = result.openingTime;
+  }
+  if (hasClose) {
+    shop.closingTime = result.closingTime;
+    saved.closingTime = result.closingTime;
+  }
+  return { ok: true, saved, availabilityChanged: true };
+}
+
+function applyVendorDeliveryPartial(shop, body) {
+  const hasEnabled = hasBodyField(body, "deliveryEnabled");
+  const hasFee = hasBodyField(body, "deliveryFee");
+  const hasStart = hasBodyField(body, "deliveryStartTime");
+  const hasEnd = hasBodyField(body, "deliveryEndTime");
+  const hasLat = hasBodyField(body, "shopLocationLat");
+  const hasLng = hasBodyField(body, "shopLocationLng");
+  if (!hasEnabled && !hasFee && !hasStart && !hasEnd && !hasLat && !hasLng) {
+    return null;
+  }
+  const saved = {};
+
+  if (hasEnabled) {
+    const enabled = parseBooleanSetting(body.deliveryEnabled);
+    if (!enabled.ok) return partialError("deliveryEnabled", enabled.error);
+    shop.deliveryEnabled = enabled.value;
+    saved.deliveryEnabled = enabled.value;
+  }
+
+  if (hasFee) {
+    const feePaise = toPaise(body.deliveryFee);
+    if (feePaise === null || feePaise < 0) {
+      return partialError(
+        "deliveryFee",
+        "Delivery fee must be a non-negative amount.",
+      );
+    }
+    shop.deliveryFeePaise = feePaise;
+    saved.deliveryFee = (feePaise / 100).toFixed(2);
+  }
+
+  if (hasStart || hasEnd) {
+    const result = validateDeliveryWindow(
+      hasStart ? body.deliveryStartTime : shop.deliveryStartTime || "",
+      hasEnd ? body.deliveryEndTime : shop.deliveryEndTime || "",
+    );
+    if (!result.ok) {
+      return partialError(
+        hasStart ? "deliveryStartTime" : "deliveryEndTime",
+        result.error,
+      );
+    }
+    if (hasStart) {
+      shop.deliveryStartTime = result.deliveryStartTime;
+      saved.deliveryStartTime = result.deliveryStartTime;
+    }
+    if (hasEnd) {
+      shop.deliveryEndTime = result.deliveryEndTime;
+      saved.deliveryEndTime = result.deliveryEndTime;
+    }
+  }
+
+  if (hasLat || hasLng) {
+    const existing = shop.shopLocation || {};
+    const result = parseShopLocation(
+      hasLat ? body.shopLocationLat : existing.lat ?? "",
+      hasLng ? body.shopLocationLng : existing.lng ?? "",
+    );
+    if (!result.ok) {
+      return partialError(
+        hasLat ? "shopLocationLat" : "shopLocationLng",
+        result.error,
+      );
+    }
+    if (!result.location) {
+      shop.shopLocation = undefined;
+      if (hasLat) saved.shopLocationLat = "";
+      if (hasLng) saved.shopLocationLng = "";
+    } else {
+      shop.shopLocation = {
+        lat: hasLat ? result.location.lat : existing.lat,
+        lng: hasLng ? result.location.lng : existing.lng,
+      };
+      if (hasLat) saved.shopLocationLat = result.location.lat;
+      if (hasLng) saved.shopLocationLng = result.location.lng;
+    }
+  }
+
+  return { ok: true, saved };
+}
+
+function applyVendorParcelPartial(shop, body) {
+  const hasEnabled = hasBodyField(body, "parcelChargeEnabled");
+  const hasCharge = hasBodyField(body, "parcelCharge");
+  if (!hasEnabled && !hasCharge) return null;
+  const saved = {};
+  if (hasEnabled) {
+    const enabled = parseBooleanSetting(body.parcelChargeEnabled);
+    if (!enabled.ok) {
+      return partialError("parcelChargeEnabled", enabled.error);
+    }
+    shop.parcelChargeEnabled = enabled.value;
+    saved.parcelChargeEnabled = enabled.value;
+  }
+  if (hasCharge) {
+    const raw = body.parcelCharge;
+    const charge = raw === "" || raw === null ? 0 : Number(raw);
+    if (!Number.isFinite(charge) || charge < 0) {
+      return partialError(
+        "parcelCharge",
+        "Parcel charge must be a non-negative amount.",
+      );
+    }
+    shop.parcelCharge = charge;
+    saved.parcelCharge = charge.toFixed(2);
+  }
+  return { ok: true, saved };
+}
+
+function applyVendorPickupSlotsPartial(shop, body, aliasEnabled = "enabled") {
+  const hasEnabled = hasBodyField(body, aliasEnabled);
+  const hasStart = hasBodyField(body, "startTime");
+  const hasEnd = hasBodyField(body, "endTime");
+  const hasDuration = hasBodyField(body, "durationMinutes");
+  const hasCapacity = hasBodyField(body, "capacity");
+  if (!hasEnabled && !hasStart && !hasEnd && !hasDuration && !hasCapacity) {
+    return null;
+  }
+  const current = shop.pickupSlots || {};
+  const raw = {
+    enabled: hasEnabled ? body[aliasEnabled] : current.enabled,
+    startTime: hasStart ? body.startTime : current.startTime,
+    endTime: hasEnd ? body.endTime : current.endTime,
+    durationMinutes: hasDuration ? body.durationMinutes : current.durationMinutes,
+    capacity: hasCapacity ? body.capacity : current.capacity,
+  };
+  const result = validatePickupSlotSettings(raw);
+  if (!result.ok) {
+    const field = hasEnabled
+      ? aliasEnabled
+      : hasStart
+        ? "startTime"
+        : hasEnd
+          ? "endTime"
+          : hasDuration
+            ? "durationMinutes"
+            : "capacity";
+    return partialError(field, result.error);
+  }
+  shop.pickupSlots = result.settings;
+  const saved = {};
+  const settings = result.settings || {};
+  const map = [
+    [aliasEnabled, "enabled", hasEnabled],
+    ["startTime", "startTime", hasStart],
+    ["endTime", "endTime", hasEnd],
+    ["durationMinutes", "durationMinutes", hasDuration],
+    ["capacity", "capacity", hasCapacity],
+  ];
+  for (const [outKey, key, present] of map) {
+    if (!present) continue;
+    const value =
+      settings[key] !== undefined
+        ? settings[key]
+        : key === "enabled"
+          ? raw.enabled
+          : raw[key];
+    saved[outKey] = value;
+  }
+  return { ok: true, saved };
+}
+
+function applyVendorDiscountPartial(shop, body) {
+  const hasEnabled = hasBodyField(body, "enabled");
+  const hasPercent = hasBodyField(body, "percent");
+  if (!hasEnabled && !hasPercent) return null;
+  const current = shop.discount || {};
+  const result = validateDiscountSettings({
+    enabled: hasEnabled ? body.enabled : current.enabled,
+    percent: hasPercent ? body.percent : current.percent,
+  });
+  if (!result.ok) {
+    return partialError(hasPercent ? "percent" : "enabled", result.error);
+  }
+  shop.discount = result.settings;
+  const saved = {};
+  if (hasEnabled) saved.enabled = result.settings.enabled;
+  if (hasPercent) saved.percent = result.settings.percent;
+  return { ok: true, saved };
+}
+
+function applyVendorSettingsPartial(shop, body) {
+  const saved = {};
+  let availabilityChanged = false;
+  let matched = false;
+  const hasPickupSpecific =
+    hasBodyField(body, "startTime") ||
+    hasBodyField(body, "endTime") ||
+    hasBodyField(body, "durationMinutes") ||
+    hasBodyField(body, "capacity") ||
+    hasBodyField(body, "pickupSlotsEnabled");
+  const hasDiscountSpecific =
+    hasBodyField(body, "percent") ||
+    hasBodyField(body, "discountPercent") ||
+    hasBodyField(body, "discountEnabled");
+
+  const groups = [];
+  if (hasBodyField(body, "openingTime") || hasBodyField(body, "closingTime")) {
+    groups.push(() => applyVendorHoursPartial(shop, body));
+  }
+  if (
+    hasBodyField(body, "deliveryEnabled") ||
+    hasBodyField(body, "deliveryFee") ||
+    hasBodyField(body, "deliveryStartTime") ||
+    hasBodyField(body, "deliveryEndTime") ||
+    hasBodyField(body, "shopLocationLat") ||
+    hasBodyField(body, "shopLocationLng")
+  ) {
+    groups.push(() => applyVendorDeliveryPartial(shop, body));
+  }
+  if (
+    hasBodyField(body, "parcelChargeEnabled") ||
+    hasBodyField(body, "parcelCharge")
+  ) {
+    groups.push(() => applyVendorParcelPartial(shop, body));
+  }
+  if (hasPickupSpecific || (hasBodyField(body, "enabled") && !hasDiscountSpecific)) {
+    const pickupBody =
+      hasBodyField(body, "pickupSlotsEnabled")
+        ? { ...body, enabled: body.pickupSlotsEnabled }
+        : body;
+    groups.push(() => applyVendorPickupSlotsPartial(shop, pickupBody));
+  } else if (hasDiscountSpecific) {
+    const discountBody = { ...body };
+    if (hasBodyField(body, "discountEnabled")) {
+      discountBody.enabled = body.discountEnabled;
+    }
+    if (hasBodyField(body, "discountPercent")) {
+      discountBody.percent = body.discountPercent;
+    }
+    const aliasMap = {};
+    if (hasBodyField(body, "discountEnabled")) aliasMap.enabled = "discountEnabled";
+    if (hasBodyField(body, "discountPercent")) aliasMap.percent = "discountPercent";
+    groups.push(() => {
+      const result = applyVendorDiscountPartial(shop, discountBody);
+      if (!result.ok) return result;
+      if (aliasMap.enabled && "enabled" in result.saved) {
+        result.saved[aliasMap.enabled] = result.saved.enabled;
+        delete result.saved.enabled;
+      }
+      if (aliasMap.percent && "percent" in result.saved) {
+        result.saved[aliasMap.percent] = result.saved.percent;
+        delete result.saved.percent;
+      }
+      return result;
+    });
+  }
+
+  for (const run of groups) {
+    const result = run();
+    if (!result) continue;
+    matched = true;
+    if (!result.ok) return result;
+    Object.assign(saved, result.saved || {});
+    if (result.availabilityChanged) availabilityChanged = true;
+  }
+  if (!matched) return null;
+  return { ok: true, saved, availabilityChanged };
+}
+
+// ---------------------------------------------------------------------------
 // Gateway refund helpers (called by the cancel & adjust routes below)
 // ---------------------------------------------------------------------------
 
@@ -364,11 +677,28 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
+      }
+
+      if (wantsJson) {
+        const partial = applyVendorHoursPartial(shop, req.body || {});
+        if (!partial) {
+          return res.status(400).json({ error: "No setting fields provided." });
+        }
+        if (!partial.ok) {
+          return res
+            .status(400)
+            .json({ error: partial.error, field: partial.field });
+        }
+        await shop.save();
+        if (recordShopAvailability(shop)) emitShopStatus(shop);
+        return res.json({ ok: true, saved: partial.saved });
       }
 
       const result = validateOperatingHours(
@@ -395,6 +725,9 @@ vendorRouter.post(
       return res.redirect("/vendor/menu");
     } catch (error) {
       console.error(error);
+      if (wantsJson) {
+        return res.status(400).json({ error: "Failed to save operating hours." });
+      }
       req.flash("error", "Failed to save operating hours.");
       return res.redirect("/vendor/menu");
     }
@@ -460,11 +793,27 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
+      }
+
+      if (wantsJson) {
+        const partial = applyVendorPickupSlotsPartial(shop, req.body || {});
+        if (!partial) {
+          return res.status(400).json({ error: "No setting fields provided." });
+        }
+        if (!partial.ok) {
+          return res
+            .status(400)
+            .json({ error: partial.error, field: partial.field });
+        }
+        await shop.save();
+        return res.json({ ok: true, saved: partial.saved });
       }
 
       const result = validatePickupSlotSettings(req.body || {});
@@ -485,6 +834,9 @@ vendorRouter.post(
       return res.redirect("/vendor/menu");
     } catch (error) {
       console.error(error);
+      if (wantsJson) {
+        return res.status(400).json({ error: "Failed to save pickup slots." });
+      }
       req.flash("error", "Failed to save pickup slots.");
       return res.redirect("/vendor/menu");
     }
@@ -532,11 +884,27 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
+      }
+
+      if (wantsJson) {
+        const partial = applyVendorDiscountPartial(shop, req.body || {});
+        if (!partial) {
+          return res.status(400).json({ error: "No setting fields provided." });
+        }
+        if (!partial.ok) {
+          return res
+            .status(400)
+            .json({ error: partial.error, field: partial.field });
+        }
+        await shop.save();
+        return res.json({ ok: true, saved: partial.saved });
       }
 
       const result = validateDiscountSettings(req.body || {});
@@ -557,8 +925,45 @@ vendorRouter.post(
       return res.redirect("/vendor/menu");
     } catch (error) {
       console.error(error);
+      if (wantsJson) {
+        return res.status(400).json({ error: "Failed to save discount." });
+      }
       req.flash("error", "Failed to save discount.");
       return res.redirect("/vendor/menu");
+    }
+  },
+);
+
+// Unified per-field autosave endpoint for all vendor shop settings. The
+// individual section handlers above also accept JSON partial payloads; this
+// route lets clients post a single partial body with any supported fields.
+vendorRouter.post(
+  "/vendor/shop/autosave",
+  requireDb,
+  requireAuth,
+  requireVendor,
+  requireVendorShop,
+  async (req, res) => {
+    try {
+      const shop = await Shop.findById(req.vendorShopId);
+      if (!shop) return res.status(404).json({ error: "Shop not found." });
+      const partial = applyVendorSettingsPartial(shop, req.body || {});
+      if (!partial) {
+        return res.status(400).json({ error: "No setting fields provided." });
+      }
+      if (!partial.ok) {
+        return res
+          .status(400)
+          .json({ error: partial.error, field: partial.field });
+      }
+      await shop.save();
+      if (partial.availabilityChanged && recordShopAvailability(shop)) {
+        emitShopStatus(shop);
+      }
+      return res.json({ ok: true, saved: partial.saved });
+    } catch (error) {
+      console.error("Failed to autosave shop settings:", error);
+      return res.status(400).json({ error: "Failed to save shop settings." });
     }
   },
 );
@@ -711,11 +1116,27 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
+      }
+
+      if (wantsJson) {
+        const partial = applyVendorParcelPartial(shop, req.body || {});
+        if (!partial) {
+          return res.status(400).json({ error: "No setting fields provided." });
+        }
+        if (!partial.ok) {
+          return res
+            .status(400)
+            .json({ error: partial.error, field: partial.field });
+        }
+        await shop.save();
+        return res.json({ ok: true, saved: partial.saved });
       }
 
       shop.parcelChargeEnabled = req.body.parcelChargeEnabled === "true";
@@ -731,6 +1152,9 @@ vendorRouter.post(
       return res.redirect("/vendor/menu");
     } catch (err) {
       console.error("Error saving parcel settings:", err);
+      if (wantsJson) {
+        return res.status(400).json({ error: "Failed to save parcel settings." });
+      }
       req.flash("error", "Failed to save parcel settings.");
       return res.redirect("/vendor/menu");
     }
@@ -747,11 +1171,27 @@ vendorRouter.post(
   requireVendor,
   requireVendorShop,
   async (req, res) => {
+    const wantsJson = Boolean(req.is("application/json"));
     try {
       const shop = await Shop.findById(req.vendorShopId);
       if (!shop) {
+        if (wantsJson) return res.status(404).json({ error: "Shop not found." });
         req.flash("error", "Shop not found.");
         return res.redirect("/vendor/menu");
+      }
+
+      if (wantsJson) {
+        const partial = applyVendorDeliveryPartial(shop, req.body || {});
+        if (!partial) {
+          return res.status(400).json({ error: "No setting fields provided." });
+        }
+        if (!partial.ok) {
+          return res
+            .status(400)
+            .json({ error: partial.error, field: partial.field });
+        }
+        await shop.save();
+        return res.json({ ok: true, saved: partial.saved });
       }
 
       const locationResult = parseShopLocation(
@@ -805,6 +1245,9 @@ vendorRouter.post(
       return res.redirect("/vendor/menu");
     } catch (err) {
       console.error("Error saving delivery settings:", err);
+      if (wantsJson) {
+        return res.status(400).json({ error: "Failed to save delivery settings." });
+      }
       req.flash("error", "Failed to save delivery settings.");
       return res.redirect("/vendor/menu");
     }

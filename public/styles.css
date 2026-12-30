@@ -4663,3 +4663,21 @@ section[aria-label="Partnered with"] .express-title {
 /* Shop location picker forms (admin + vendor). */
 #shop-location-status { min-height: 1.2em; }
 .canteen-card[hidden] + .canteen-card__directions { display: none; }
+
+/* Shop settings per-field autosave status + error outline. */
+.autosave-status {
+  display: block;
+  margin-top: 4px;
+  min-height: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6b7280;
+}
+.autosave-status:empty { display: none; }
+.autosave-status.is-saving { color: #b45309; }
+.autosave-status.is-success { color: #166534; }
+.autosave-status.is-error { color: #b91c1c; }
+.autosave-field-error {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15) !important;
+}

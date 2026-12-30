@@ -895,3 +895,44 @@ test("browser: cart page and quantity update reflect a closed category item", as
     await studentContext.close();
   }
 });
+
+test("browser: vendor shop settings autosave debounces delivery fee, shows Saved and reverts invalid", async () => {
+  const { context, page } = await newContextPage();
+  try {
+    await login(page, vendor.email, VENDOR_PASSWORD);
+    await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    const fee = page.locator("#shop-delivery-fee");
+    const status = page.locator('[data-status-for="deliveryFee"]');
+    const requests = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.url().includes("/vendor/menu/delivery")) {
+        requests.push(req);
+      }
+    });
+
+    await fee.fill("25.50");
+    await page.waitForTimeout(200);
+    await fee.fill("30.50");
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="deliveryFee"]');
+      return el && el.textContent.includes("Saved");
+    });
+    await page.waitForTimeout(150);
+    assert.equal(requests.length, 1, "debounced edits should trigger one autosave");
+    assert.match(await status.innerText(), /Saved/);
+    let stored = await Shop.findById(shop._id).lean();
+    assert.equal(stored.deliveryFeePaise, 3050);
+
+    await fee.fill("-5");
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="deliveryFee"]');
+      return el && el.classList.contains("is-error");
+    });
+    assert.equal(await fee.inputValue(), "30.50");
+    assert.match(await status.innerText(), /non-negative/i);
+    stored = await Shop.findById(shop._id).lean();
+    assert.equal(stored.deliveryFeePaise, 3050);
+  } finally {
+    await context.close();
+  }
+});

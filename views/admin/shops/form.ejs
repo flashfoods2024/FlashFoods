@@ -10,18 +10,21 @@
 </section>
 
 <div class="card admin-panel">
-  <form method="post" action="<%= mode === "edit" ? `/admin/shops/${shop._id}/edit` : "/admin/shops" %>" class="form" enctype="multipart/form-data">
+  <form method="post" action="<%= mode === "edit" ? `/admin/shops/${shop._id}/edit` : "/admin/shops" %>" class="form" enctype="multipart/form-data"<% if (mode === "edit") { %> data-autosave-url="/admin/shops/<%= shop._id %>/autosave" data-shop-id="<%= shop._id %>" data-location-url="/api/shop/location-from-url"<% } %>>
     <label>
       <span>Shop name</span>
-      <input name="name" type="text" maxlength="120" required value="<%= shop?.name || "" %>" />
+      <input name="name" type="text" maxlength="120" required value="<%= shop?.name || "" %>" data-autosave />
+      <span class="autosave-status" data-status-for="name" role="status" aria-live="polite"></span>
     </label>
     <label>
       <span>Slug</span>
-      <input name="slug" type="text" maxlength="120" required value="<%= shop?.slug || "" %>" />
+      <input name="slug" type="text" maxlength="120" required value="<%= shop?.slug || "" %>" data-autosave />
+      <span class="autosave-status" data-status-for="slug" role="status" aria-live="polite"></span>
     </label>
     <label>
       <span>Description</span>
-      <input name="description" type="text" maxlength="220" value="<%= shop?.description || "" %>" />
+      <input name="description" type="text" maxlength="220" value="<%= shop?.description || "" %>" data-autosave />
+      <span class="autosave-status" data-status-for="description" role="status" aria-live="polite"></span>
     </label>
     <label>
       <span>Shop image</span>
@@ -32,18 +35,21 @@
     <% } %>
     <label>
       <span>Open / closed</span>
-      <select name="isOpen">
+      <select name="isOpen" data-autosave>
         <option value="open" <%= !shop || shop.isOpen !== false ? "selected" : "" %>>Open</option>
         <option value="closed" <%= shop?.isOpen === false ? "selected" : "" %>>Closed</option>
       </select>
+      <span class="autosave-status" data-status-for="isOpen" role="status" aria-live="polite"></span>
     </label>
     <label>
       <span>Opening time (IST)</span>
-      <input name="openingTime" type="time" value="<%= shop?.openingTime || "" %>" />
+      <input name="openingTime" type="time" value="<%= shop?.openingTime || "" %>" data-autosave data-autosave-group="admin-hours" />
+      <span class="autosave-status" data-status-for="openingTime" role="status" aria-live="polite"></span>
     </label>
     <label>
       <span>Closing time (IST)</span>
-      <input name="closingTime" type="time" value="<%= shop?.closingTime || "" %>" />
+      <input name="closingTime" type="time" value="<%= shop?.closingTime || "" %>" data-autosave data-autosave-group="admin-hours" />
+      <span class="autosave-status" data-status-for="closingTime" role="status" aria-live="polite"></span>
       <p class="muted small" style="margin-top:4px;">Leave both blank to disable scheduled hours. The open/closed toggle above then applies.</p>
     </label>
     <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
@@ -52,10 +58,11 @@
       <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;">
         <label style="flex:1;min-width:220px;">
           <span>Google Maps link</span>
-          <input id="shopLocationUrl" name="shopLocationUrl" type="url" placeholder="https://maps.app.goo.gl/..." autocomplete="off" />
+          <input id="shopLocationUrl" name="shopLocationUrl" type="url" placeholder="https://maps.app.goo.gl/..." autocomplete="off" data-autosave data-autosave-kind="location-link" />
         </label>
-        <button type="button" id="resolve-maps-link" class="btn btn--small btn--outline">Resolve link</button>
+        <button type="button" id="resolve-maps-link" class="btn btn--small btn--outline" data-autosave-now="shopLocationUrl">Resolve link</button>
       </div>
+      <span class="autosave-status" data-status-for="shopLocationUrl" role="status" aria-live="polite"></span>
       <button type="button" id="use-my-location-shop" class="btn btn--small btn--outline" style="margin-top:8px;">Use my current location</button>
       <p id="shop-location-status" class="muted small" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
       <details style="margin-top:8px;">
@@ -63,11 +70,13 @@
         <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">
           <label>
             <span>Latitude</span>
-            <input name="shopLocationLat" type="number" step="0.000001" min="-90" max="90" placeholder="Latitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lat) ? shop.shopLocation.lat : "" %>" />
+            <input name="shopLocationLat" type="number" step="0.000001" min="-90" max="90" placeholder="Latitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lat) ? shop.shopLocation.lat : "" %>" data-autosave data-autosave-group="admin-shop-location" />
+            <span class="autosave-status" data-status-for="shopLocationLat" role="status" aria-live="polite"></span>
           </label>
           <label>
             <span>Longitude</span>
-            <input name="shopLocationLng" type="number" step="0.000001" min="-180" max="180" placeholder="Longitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lng) ? shop.shopLocation.lng : "" %>" />
+            <input name="shopLocationLng" type="number" step="0.000001" min="-180" max="180" placeholder="Longitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lng) ? shop.shopLocation.lng : "" %>" data-autosave data-autosave-group="admin-shop-location" />
+            <span class="autosave-status" data-status-for="shopLocationLng" role="status" aria-live="polite"></span>
           </label>
         </div>
       </details>
@@ -75,48 +84,56 @@
     <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
       <legend><strong>Pickup slots</strong></legend>
       <label style="display:flex;align-items:center;gap:8px;">
-        <input type="checkbox" name="slotsEnabled" value="true" <%= shop?.pickupSlots?.enabled ? "checked" : "" %> />
+        <input type="checkbox" name="slotsEnabled" value="true" data-autosave data-autosave-group="admin-pickup-slots" <%= shop?.pickupSlots?.enabled ? "checked" : "" %> />
         Enable pickup slots
+        <span class="autosave-status" data-status-for="slotsEnabled" role="status" aria-live="polite"></span>
       </label>
       <div class="row" style="gap:12px;flex-wrap:wrap;">
         <label>
           <span>Slot start (IST)</span>
-          <input name="slotStartTime" type="time" value="<%= shop?.pickupSlots?.startTime || "" %>" />
+          <input name="slotStartTime" type="time" value="<%= shop?.pickupSlots?.startTime || "" %>" data-autosave data-autosave-group="admin-pickup-slots" />
+          <span class="autosave-status" data-status-for="slotStartTime" role="status" aria-live="polite"></span>
         </label>
         <label>
           <span>Slot end (IST)</span>
-          <input name="slotEndTime" type="time" value="<%= shop?.pickupSlots?.endTime || "" %>" />
+          <input name="slotEndTime" type="time" value="<%= shop?.pickupSlots?.endTime || "" %>" data-autosave data-autosave-group="admin-pickup-slots" />
+          <span class="autosave-status" data-status-for="slotEndTime" role="status" aria-live="polite"></span>
         </label>
         <label>
           <span>Preparation Time (minutes)</span>
-          <input name="slotDuration" type="number" min="5" max="240" value="<%= shop?.pickupSlots?.durationMinutes || 15 %>" />
+          <input name="slotDuration" type="number" min="5" max="240" value="<%= shop?.pickupSlots?.durationMinutes || 15 %>" data-autosave data-autosave-group="admin-pickup-slots" />
+          <span class="autosave-status" data-status-for="slotDuration" role="status" aria-live="polite"></span>
           <span class="muted small">Minimum lead time before a pickup can occur. The earliest slot starts at now + preparation time.</span>
         </label>
         <label>
           <span>Capacity per slot</span>
-          <input name="slotCapacity" type="number" min="1" max="500" value="<%= shop?.pickupSlots?.capacity || 10 %>" />
+          <input name="slotCapacity" type="number" min="1" max="500" value="<%= shop?.pickupSlots?.capacity || 10 %>" data-autosave data-autosave-group="admin-pickup-slots" />
+          <span class="autosave-status" data-status-for="slotCapacity" role="status" aria-live="polite"></span>
         </label>
       </div>
     </fieldset>
     <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
       <legend><strong>Discount</strong></legend>
       <label style="display:flex;align-items:center;gap:8px;">
-        <input type="checkbox" name="discountEnabled" value="true" <%= shop?.discount?.enabled ? "checked" : "" %> />
+        <input type="checkbox" name="discountEnabled" value="true" data-autosave data-autosave-group="admin-discount" <%= shop?.discount?.enabled ? "checked" : "" %> />
         Enable discount
+        <span class="autosave-status" data-status-for="discountEnabled" role="status" aria-live="polite"></span>
       </label>
       <label>
         <span>Discount (%)</span>
-        <input name="discountPercent" type="number" min="0" max="100" step="0.01" value="<%= shop?.discount?.percent || 0 %>" />
+        <input name="discountPercent" type="number" min="0" max="100" step="0.01" value="<%= shop?.discount?.percent || 0 %>" data-autosave data-autosave-group="admin-discount" />
+        <span class="autosave-status" data-status-for="discountPercent" role="status" aria-live="polite"></span>
       </label>
     </fieldset>
     <label>
       <span>Assigned vendor</span>
-      <select name="vendor">
+      <select name="vendor" data-autosave>
         <option value="">No vendor assigned</option>
         <% vendors.forEach((vendor) => { %>
           <option value="<%= vendor._id %>" <%= String(shop?.vendor?._id || shop?.vendor || "") === String(vendor._id) ? "selected" : "" %>><%= vendor.name %> (<%= vendor.email %>)</option>
         <% }) %>
       </select>
+      <span class="autosave-status" data-status-for="vendor" role="status" aria-live="polite"></span>
     </label>
     <div class="row">
       <button class="btn" type="submit"><%= mode === "edit" ? "Save changes" : "Create shop" %></button>
@@ -126,6 +143,7 @@
 </div>
 
 <%- include("../partials/layout-end") %>
+<script src="/js/shop-settings-autosave.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <script src="/js/shop-location-picker.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <%- include("../../partials/footer") %>
 

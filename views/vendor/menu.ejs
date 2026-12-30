@@ -19,5 +19,6 @@
   deliveryAction: "/vendor/menu/delivery",
 }) %>
 
+<script src="/js/shop-settings-autosave.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <script src="/js/shop-location-picker.js?v=<%= typeof assetVersion !== "undefined" ? assetVersion : "dev" %>"></script>
 <%- include("../partials/footer") %>
