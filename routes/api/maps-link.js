@@ -1,0 +1,239 @@
+import { Router } from "express";
+import { isValidShopLocation } from "../../utils/shop-location.js";
+
+export const mapsLinkRouter = Router();
+
+const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const MAX_REDIRECT_HOPS = 3;
+const DEFAULT_FETCH_TIMEOUT_MS = 5000;
+const QUERY_COORD_KEYS = new Set(["q", "ll", "destination", "query"]);
+const PATH_COORD_PATTERN = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/;
+const QUERY_COORD_PATTERN = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\b/;
+const MISSING_COORDS_ERROR =
+  "Could not extract coordinates from link — try opening it in Google Maps and copying the link from the place page (the URL should contain /@lat,lng).";
+
+const rateLimitBuckets = new Map();
+let fetchTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS;
+let mapsLinkFetch = (url, options) => globalThis.fetch(url, options);
+
+export function __resetMapsLinkRateLimitForTests() {
+  rateLimitBuckets.clear();
+}
+
+export function __setMapsLinkFetchForTests(fetchImpl) {
+  mapsLinkFetch =
+    typeof fetchImpl === "function"
+      ? fetchImpl
+      : (url, options) => globalThis.fetch(url, options);
+}
+
+export function __setMapsLinkFetchTimeoutMsForTests(ms) {
+  const value = Number(ms);
+  fetchTimeoutMs = Number.isFinite(value) && value > 0 ? value : DEFAULT_FETCH_TIMEOUT_MS;
+}
+
+function requireMapsLinkUser(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: "Unauthorized." });
+  }
+  if (req.user.role !== "vendor" && req.user.role !== "admin") {
+    return res.status(403).json({ error: "Vendor or admin access only." });
+  }
+  return next();
+}
+
+function mapsLinkRateLimit(req, res, next) {
+  const key = String(req.user._id);
+  const now = Date.now();
+  let bucket = rateLimitBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    rateLimitBuckets.set(key, bucket);
+    if (rateLimitBuckets.size > 1000) {
+      for (const [k, v] of rateLimitBuckets) {
+        if (now >= v.resetAt) rateLimitBuckets.delete(k);
+      }
+    }
+  }
+  bucket.count += 1;
+  if (bucket.count > RATE_LIMIT_MAX) {
+    return res.status(429).json({
+      error: "Too many link lookups. Please wait a minute and try again.",
+    });
+  }
+  return next();
+}
+
+function safeHost(rawUrl) {
+  try {
+    return new URL(String(rawUrl)).hostname;
+  } catch {
+    return "invalid";
+  }
+}
+
+function parseAllowedMapsUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+    return { ok: false, error: "URL is required." };
+  }
+  let url;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: "Only Google Maps links are allowed." };
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) {
+    return { ok: false, error: "Only Google Maps links are allowed." };
+  }
+
+  const host = url.hostname.toLowerCase();
+  const isMapsPath =
+    url.pathname === "/maps" || url.pathname.startsWith("/maps/");
+  const allowed =
+    (host === "www.google.com" && isMapsPath) ||
+    host === "maps.google.com" ||
+    host === "maps.app.goo.gl" ||
+    (host === "goo.gl" && isMapsPath);
+  if (!allowed) {
+    return { ok: false, error: "Only Google Maps links are allowed." };
+  }
+  return { ok: true, url };
+}
+
+function extractCoordinates(rawUrl) {
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  const pathMatch = url.pathname.match(PATH_COORD_PATTERN);
+  if (pathMatch) {
+    return { lat: Number(pathMatch[1]), lng: Number(pathMatch[2]) };
+  }
+
+  for (const [key, value] of url.searchParams) {
+    if (!QUERY_COORD_KEYS.has(key.toLowerCase())) continue;
+    const match = value.match(QUERY_COORD_PATTERN);
+    if (match) {
+      return { lat: Number(match[1]), lng: Number(match[2]) };
+    }
+  }
+  return null;
+}
+
+function validateCoordinates(lat, lng) {
+  if (!isValidShopLocation(lat, lng)) {
+    return {
+      ok: false,
+      error:
+        "Coordinates are out of range. Latitude must be between -90 and 90 and longitude between -180 and 180.",
+    };
+  }
+  return { ok: true, lat, lng };
+}
+
+async function fetchHop(url) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        const error = new Error("maps link fetch timeout");
+        error.code = "ETIMEDOUT";
+        reject(error);
+      }, fetchTimeoutMs);
+    });
+    return await Promise.race([
+      Promise.resolve(
+        mapsLinkFetch(url, { redirect: "manual", signal: controller.signal }),
+      ),
+      timeoutPromise,
+    ]);
+  } catch (error) {
+    return { error };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function resolveMapsLink(rawUrl) {
+  const parsed = parseAllowedMapsUrl(rawUrl);
+  if (!parsed.ok) return parsed;
+
+  let current = parsed.url;
+  const direct = extractCoordinates(current.href);
+  if (direct) return validateCoordinates(direct.lat, direct.lng);
+
+  for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop += 1) {
+    const response = await fetchHop(current.href);
+    if (response && response.error) {
+      const error = response.error;
+      console.warn(`[maps-link] fetch failed host=${safeHost(current.href)}`);
+      if (error?.code === "ETIMEDOUT" || error?.name === "AbortError") {
+        return {
+          ok: false,
+          error: "Google Maps link resolution timed out. Please try again.",
+        };
+      }
+      return {
+        ok: false,
+        error: "Could not fetch the Google Maps link. Check the link and try again.",
+      };
+    }
+
+    const headers = response?.headers;
+    let location = null;
+    if (headers && typeof headers.get === "function") {
+      location = headers.get("location");
+    }
+    if (!location && headers && typeof headers.location === "string") {
+      location = headers.location;
+    }
+    if (!location) break;
+
+    let nextUrl;
+    try {
+      nextUrl = new URL(location, current);
+    } catch {
+      break;
+    }
+    const nextParsed = parseAllowedMapsUrl(nextUrl.href);
+    if (!nextParsed.ok) return nextParsed;
+    current = nextParsed.url;
+
+    const coords = extractCoordinates(current.href);
+    if (coords) return validateCoordinates(coords.lat, coords.lng);
+  }
+
+  return { ok: false, error: MISSING_COORDS_ERROR };
+}
+
+mapsLinkRouter.post(
+  "/resolve-maps-link",
+  requireMapsLinkUser,
+  mapsLinkRateLimit,
+  async (req, res) => {
+    try {
+      const rawUrl = req.body?.url;
+      if (typeof rawUrl !== "string") {
+        return res.status(400).json({ error: "URL is required." });
+      }
+      const result = await resolveMapsLink(rawUrl);
+      if (!result.ok) {
+        return res.status(400).json({ error: result.error });
+      }
+      return res.json({ lat: result.lat, lng: result.lng });
+    } catch {
+      console.warn(
+        `[maps-link] unexpected failure host=${safeHost(req.body?.url)}`,
+      );
+      return res
+        .status(400)
+        .json({ error: "Could not resolve Google Maps link." });
+    }
+  },
+);

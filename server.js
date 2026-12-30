@@ -33,6 +33,7 @@ import { csrfOriginProtection } from "./middleware/csrfOriginProtection.js";
 import { authRouter } from "./routes/auth.js";
 import { assetLinksRouter } from "./routes/asset-links.js";
 import { authMeRouter } from "./routes/api/authMe.js";
+import { mapsLinkRouter } from "./routes/api/maps-link.js";
 import { shopsRouter } from "./routes/shops.js";
 import { cartRouter } from "./routes/cart.js";
 import { ordersRouter } from "./routes/orders.js";
@@ -373,6 +374,7 @@ app.get("/", async (req, res) => {
 
 app.use(authRouter);
 app.use("/api/auth", authMeRouter);
+app.use("/api", mapsLinkRouter);
 app.use(shopsRouter);
 app.use(cartRouter);
 app.use(ordersRouter);

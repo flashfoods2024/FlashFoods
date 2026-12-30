@@ -48,19 +48,29 @@
     </label>
     <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
       <legend><strong>Shop location</strong></legend>
-      <p class="muted small" style="margin:0 0 10px;">Open Google Maps &rarr; long-press the shop's spot &rarr; copy the coordinates &rarr; paste here. Or tap the button to use your phone's current location. Leave both blank to hide the Directions icon.</p>
+      <p class="muted small" style="margin:0 0 10px;">Open Google Maps &rarr; Share &rarr; Copy link and paste it here, or tap the button to use your phone's current location. Leave the location blank to hide the Directions icon.</p>
       <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;">
-        <label>
-          <span>Latitude</span>
-          <input name="shopLocationLat" type="number" step="0.000001" min="-90" max="90" placeholder="Latitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lat) ? shop.shopLocation.lat : "" %>" />
+        <label style="flex:1;min-width:220px;">
+          <span>Google Maps link</span>
+          <input id="shopLocationUrl" name="shopLocationUrl" type="url" placeholder="https://maps.app.goo.gl/..." autocomplete="off" />
         </label>
-        <label>
-          <span>Longitude</span>
-          <input name="shopLocationLng" type="number" step="0.000001" min="-180" max="180" placeholder="Longitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lng) ? shop.shopLocation.lng : "" %>" />
-        </label>
-        <button type="button" id="use-my-location-shop" class="btn btn--small btn--outline">Use my current location</button>
+        <button type="button" id="resolve-maps-link" class="btn btn--small btn--outline">Resolve link</button>
       </div>
+      <button type="button" id="use-my-location-shop" class="btn btn--small btn--outline" style="margin-top:8px;">Use my current location</button>
       <p id="shop-location-status" class="muted small" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
+      <details style="margin-top:8px;">
+        <summary>Enter coordinates manually</summary>
+        <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">
+          <label>
+            <span>Latitude</span>
+            <input name="shopLocationLat" type="number" step="0.000001" min="-90" max="90" placeholder="Latitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lat) ? shop.shopLocation.lat : "" %>" />
+          </label>
+          <label>
+            <span>Longitude</span>
+            <input name="shopLocationLng" type="number" step="0.000001" min="-180" max="180" placeholder="Longitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lng) ? shop.shopLocation.lng : "" %>" />
+          </label>
+        </div>
+      </details>
     </fieldset>
     <fieldset style="border:1px solid #ddd;border-radius:8px;padding:12px;">
       <legend><strong>Pickup slots</strong></legend>
