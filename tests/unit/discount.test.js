@@ -95,6 +95,25 @@ test("validateDiscountSettings accepts disabling and valid percentages", () => {
   });
 });
 
+test("validateDiscountSettings persists percent while disabled and rejects invalid disabled percentages", () => {
+  assert.deepEqual(validateDiscountSettings({ enabled: false, percent: "10" }), {
+    ok: true,
+    settings: { enabled: false, percent: 10 },
+  });
+  assert.deepEqual(validateDiscountSettings({ enabled: "false", percent: "25.5" }), {
+    ok: true,
+    settings: { enabled: false, percent: 25.5 },
+  });
+  for (const percent of ["101", "-5", "abc", "Infinity"]) {
+    const result = validateDiscountSettings({ enabled: false, percent });
+    assert.equal(result.ok, false, `expected reject for disabled percent ${percent}`);
+    assert.equal(
+      result.error,
+      "Discount percentage must be a number between 0 and 100.",
+    );
+  }
+});
+
 test("validateDiscountSettings rejects enabled with a bad percentage", () => {
   for (const percent of ["0", "", "101", "-5", "abc"]) {
     const result = validateDiscountSettings({ enabled: "true", percent });
@@ -254,7 +273,7 @@ test("vendor can enable and configure a discount", async () => {
   assert.equal(shop.discount.percent, 12.5);
 });
 
-test("vendor can disable a discount", async () => {
+test("vendor can disable a discount while keeping the typed percentage pending", async () => {
   const res = await request("/vendor/shop/discount", {
     method: "POST",
     user: vendorA,
@@ -263,6 +282,39 @@ test("vendor can disable a discount", async () => {
   assert.equal(res.status, 302);
   const shop = await Shop.findById(shopDiscount._id).lean();
   assert.equal(shop.discount.enabled, false);
+  assert.equal(shop.discount.percent, 12.5);
+});
+
+test("vendor can set percent while disabled then enable without reverting percent", async () => {
+  await Shop.updateOne(
+    { _id: shopDiscount._id },
+    { $set: { discount: { enabled: false, percent: 0 } } },
+  );
+
+  let res = await request("/vendor/shop/discount", {
+    method: "POST",
+    user: vendorA,
+    body: { percent: "10" },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, saved: { percent: 10 } });
+  let shop = await Shop.findById(shopDiscount._id).lean();
+  assert.deepEqual(shop.discount, { enabled: false, percent: 10 });
+
+  res = await request("/vendor/shop/discount", {
+    method: "POST",
+    user: vendorA,
+    body: { enabled: true },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, saved: { enabled: true } });
+  shop = await Shop.findById(shopDiscount._id).lean();
+  assert.deepEqual(shop.discount, { enabled: true, percent: 10 });
+
+  const orderRes = await placeMockOrder({ quantity: 1 });
+  assert.equal(orderRes.status, 302);
+  const order = await Order.findOne({ shop: shopDiscount._id }).lean();
+  assert.equal(order.discountPercent, 10);
 });
 
 test("vendor invalid discount is rejected without writing", async () => {

@@ -49,7 +49,22 @@ export function validateDiscountSettings(raw = {}) {
     raw.enabled === 1;
 
   if (!enabled) {
-    return { ok: true, settings: { enabled: false, percent: 0 } };
+    const rawPercent = raw.percent;
+    if (
+      rawPercent === undefined ||
+      rawPercent === null ||
+      String(rawPercent).trim() === ""
+    ) {
+      return { ok: true, settings: { enabled: false, percent: 0 } };
+    }
+    const percent = normalizeDiscountPercent(rawPercent);
+    if (percent === null) {
+      return {
+        ok: false,
+        error: "Discount percentage must be a number between 0 and 100.",
+      };
+    }
+    return { ok: true, settings: { enabled: false, percent } };
   }
 
   const percent = normalizeDiscountPercent(raw.percent);

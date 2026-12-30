@@ -936,3 +936,53 @@ test("browser: vendor shop settings autosave debounces delivery fee, shows Saved
     await context.close();
   }
 });
+
+test("browser: vendor discount percent persists while disabled, then enabling keeps it", async () => {
+  const { context, page } = await newContextPage();
+  try {
+    await login(page, vendor.email, VENDOR_PASSWORD);
+    await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    const form = page.locator('form[data-autosave-url="/vendor/shop/discount"]');
+    const percent = page.locator("#shop-discount-percent");
+    const enabled = page.locator(
+      'form[data-autosave-url="/vendor/shop/discount"] input[name="enabled"]',
+    );
+    const percentStatus = page.locator('[data-status-for="percent"]');
+
+    assert.equal(await enabled.isChecked(), false);
+    assert.equal(await percent.inputValue(), "0");
+
+    await percent.fill("10");
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="percent"]');
+      return el && el.textContent.includes("Saved");
+    });
+    assert.equal(await percent.inputValue(), "10");
+    assert.match(await percentStatus.innerText(), /Saved/);
+    let stored = await Shop.findById(shop._id).lean();
+    assert.equal(stored.discount.enabled, false);
+    assert.equal(stored.discount.percent, 10);
+
+    await form.locator(".shop-settings-card__toggle").click();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="enabled"]');
+      return el && el.textContent.includes("Saved");
+    });
+    assert.equal(await percent.inputValue(), "10");
+    assert.equal(await enabled.isChecked(), true);
+    stored = await Shop.findById(shop._id).lean();
+    assert.equal(stored.discount.enabled, true);
+    assert.equal(stored.discount.percent, 10);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.equal(await page.locator("#shop-discount-percent").inputValue(), "10");
+    assert.equal(
+      await page
+        .locator('form[data-autosave-url="/vendor/shop/discount"] input[name="enabled"]')
+        .isChecked(),
+      true,
+    );
+  } finally {
+    await context.close();
+  }
+});

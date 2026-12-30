@@ -392,6 +392,38 @@ test("admin autosave rejects invalid values with 400 and writes nothing", async 
   }
 });
 
+test("admin autosave persists discount percent while disabled then enables without reverting", async () => {
+  await Shop.updateOne(
+    { _id: shopA._id },
+    { $set: { discount: { enabled: false, percent: 0 } } },
+  );
+  let res = await request(`/admin/shops/${shopA._id}/autosave`, {
+    method: "POST",
+    user: admin,
+    body: { discountPercent: "10" },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    ok: true,
+    saved: { discountPercent: 10 },
+  });
+  let a = await Shop.findById(shopA._id).lean();
+  assert.deepEqual(a.discount, { enabled: false, percent: 10 });
+
+  res = await request(`/admin/shops/${shopA._id}/autosave`, {
+    method: "POST",
+    user: admin,
+    body: { discountEnabled: true },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    ok: true,
+    saved: { discountEnabled: true },
+  });
+  a = await Shop.findById(shopA._id).lean();
+  assert.deepEqual(a.discount, { enabled: true, percent: 10 });
+});
+
 test("admin JSON vs form-encoded detection: JSON returns JSON, form stays flash+redirect", async () => {
   let res = await request(`/admin/shops/${shopA._id}/edit`, {
     method: "POST",
