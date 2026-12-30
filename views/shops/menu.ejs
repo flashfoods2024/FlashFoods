@@ -7,8 +7,17 @@
   <span><%= shop.name %></span>
 </div>
 
+<% var shopLoc = shop.shopLocation; %>
+<% var hasShopLoc = shopLoc && typeof shopLoc.lat === "number" && typeof shopLoc.lng === "number" && Number.isFinite(shopLoc.lat) && Number.isFinite(shopLoc.lng) && Math.abs(shopLoc.lat) <= 90 && Math.abs(shopLoc.lng) <= 180; %>
 <section class="hero hero--compact" data-shop-availability data-shop-id="<%= shop._id %>" data-shop-available="<%= availability.available %>" data-shop-evaluated-at="<%= typeof availabilityNow !== 'undefined' ? availabilityNow : '' %>">
-  <h1 class="portal-ink"><%= shop.name %></h1>
+  <h1 class="portal-ink">
+    <%= shop.name %>
+    <% if (hasShopLoc) { %>
+      <a class="shop-directions-link" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=<%= shopLoc.lat %>,<%= shopLoc.lng %>" aria-label="Get directions to <%= shop.name %>" title="Directions">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+      </a>
+    <% } %>
+  </h1>
   <% var availability = locals.availability || { available: shop.isOpen && shop.isActive !== false, label: shop.isOpen && shop.isActive !== false ? "Open" : "Closed", configured: false, hoursLabel: "Hours not set" }; %>
   <p>
     <span data-shop-availability-label class="tag <%= availability.available ? "tag--ok" : "tag--warn" %> portal-pill<%= availability.available ? " portal-pill--ok" : "" %>">

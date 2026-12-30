@@ -37,6 +37,7 @@ import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
 import { getCategoryWindow, normalizeCategoryTimings } from "../utils/category-timings.js";
 import { validateDeliveryWindow } from "../utils/delivery.js";
+import { parseShopLocation } from "../utils/shop-location.js";
 import { verifyPickupQr } from "../utils/qr-pickup.js";
 import { dailyBusinessDateFor, formatDailyNumber } from "../utils/daily-order-number.js";
 import { cancelOrderPaid, describeError } from "../utils/order-cancel.js";
@@ -753,6 +754,15 @@ vendorRouter.post(
         return res.redirect("/vendor/menu");
       }
 
+      const locationResult = parseShopLocation(
+        req.body?.shopLocationLat,
+        req.body?.shopLocationLng,
+      );
+      if (!locationResult.ok) {
+        req.flash("error", locationResult.error);
+        return res.redirect("/vendor/menu");
+      }
+
       // Validate the delivery window first so an invalid or partial window
       // rejects the whole save without changing toggle, fee or saved times.
       const hasStartField =
@@ -783,6 +793,11 @@ vendorRouter.post(
       }
       shop.deliveryStartTime = windowResult.deliveryStartTime;
       shop.deliveryEndTime = windowResult.deliveryEndTime;
+      if (locationResult.location) {
+        shop.shopLocation = locationResult.location;
+      } else {
+        shop.shopLocation = undefined;
+      }
 
       await shop.save();
 

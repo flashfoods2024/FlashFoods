@@ -13,6 +13,12 @@ const shopSchema = new mongoose.Schema(
     },
     description: { type: String, default: "" },
     image: { type: String, default: "" },
+    // Optional coordinates for the student directions shortcut. Old shops
+    // have no location and simply hide the icon.
+    shopLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+    },
     vendor: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

@@ -41,6 +41,7 @@ import { validateOperatingHours } from "../utils/shop-hours.js";
 import { buildPagination, parsePage, PAGE_SIZE } from "../utils/pagination.js";
 import { validatePickupSlotSettings } from "../utils/pickup-slots.js";
 import { validateDiscountSettings } from "../utils/discount.js";
+import { parseShopLocation } from "../utils/shop-location.js";
 import {
   emitMenuAvailability,
   emitMenuItemDeleted,
@@ -492,6 +493,10 @@ adminRouter.post(
         enabled: req.body?.discountEnabled,
         percent: req.body?.discountPercent,
       });
+      const locationResult = parseShopLocation(
+        req.body?.shopLocationLat,
+        req.body?.shopLocationLng,
+      );
 
       if (!name) {
         req.flash("error", "Shop name is required.");
@@ -515,6 +520,10 @@ adminRouter.post(
         req.flash("error", discount.error);
         return res.redirect("/admin/shops/new");
       }
+      if (!locationResult.ok) {
+        req.flash("error", locationResult.error);
+        return res.redirect("/admin/shops/new");
+      }
 
       const existing = await Shop.findOne({ slug });
       if (existing) {
@@ -532,6 +541,7 @@ adminRouter.post(
         closingTime: hours.closingTime,
         pickupSlots: slots.settings,
         discount: discount.settings,
+        ...(locationResult.location ? { shopLocation: locationResult.location } : {}),
         isActive: true,
       });
       if (recordShopAvailability(shop)) emitShopStatus(shop);
@@ -670,6 +680,10 @@ adminRouter.post(
         enabled: req.body?.discountEnabled,
         percent: req.body?.discountPercent,
       });
+      const locationResult = parseShopLocation(
+        req.body?.shopLocationLat,
+        req.body?.shopLocationLng,
+      );
 
       if (!name) {
         req.flash("error", "Shop name is required.");
@@ -691,6 +705,10 @@ adminRouter.post(
         req.flash("error", discount.error);
         return res.redirect(`/admin/shops/${id}/edit`);
       }
+      if (!locationResult.ok) {
+        req.flash("error", locationResult.error);
+        return res.redirect(`/admin/shops/${id}/edit`);
+      }
 
       const slugConflict = await Shop.findOne({ slug, _id: { $ne: shop._id } });
       if (slugConflict) {
@@ -706,6 +724,11 @@ adminRouter.post(
       shop.closingTime = hours.closingTime;
       shop.pickupSlots = slots.settings;
       shop.discount = discount.settings;
+      if (locationResult.location) {
+        shop.shopLocation = locationResult.location;
+      } else {
+        shop.shopLocation = undefined;
+      }
       if (req.file?.path) {
         shop.image = req.file.path;
       }

@@ -4619,3 +4619,47 @@ section[aria-label="Partnered with"] .express-title {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* Shop directions: replaces the old heart on canteen cards + menu header link. */
+.canteen-card-wrap { position: relative; }
+.canteen-card__directions {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.75);
+  color: #FF6B00;
+  text-decoration: none;
+}
+.canteen-card-wrap.has-directions .canteen-card__name { padding-right: 34px; }
+.shop-directions-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 107, 0, 0.25);
+  background: rgba(255, 255, 255, 0.8);
+  color: #FF6B00;
+  text-decoration: none;
+}
+@media (min-width: 768px) {
+  body:not(.student-mobile-shell) .canteen-card__directions {
+    top: 14px;
+    right: 16px;
+  }
+}
+
+/* Shop location picker forms (admin + vendor). */
+#shop-location-status { min-height: 1.2em; }
+.canteen-card[hidden] + .canteen-card__directions { display: none; }

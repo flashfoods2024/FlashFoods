@@ -852,6 +852,25 @@
     </div>
   </div>
 
+  <div class="shop-settings-card__row" style="margin-top:12px;">
+    <div class="shop-settings-field">
+      <label for="shop-location-lat"><strong>Shop location</strong></label>
+      <p class="muted small" style="margin:4px 0 8px;">Open Google Maps &rarr; long-press the shop's spot &rarr; copy the coordinates &rarr; paste here. Or tap the button to use your phone's current location. Leave both blank to hide the Directions icon.</p>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <label>
+          <span>Latitude</span>
+          <input id="shop-location-lat" name="shopLocationLat" type="number" step="0.000001" min="-90" max="90" placeholder="Latitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lat) ? shop.shopLocation.lat : "" %>" />
+        </label>
+        <label>
+          <span>Longitude</span>
+          <input id="shop-location-lng" name="shopLocationLng" type="number" step="0.000001" min="-180" max="180" placeholder="Longitude" value="<%= shop && shop.shopLocation && Number.isFinite(shop.shopLocation.lng) ? shop.shopLocation.lng : "" %>" />
+        </label>
+      </div>
+      <button type="button" id="use-my-location-shop" class="btn btn--small btn--outline" style="margin-top:8px;">Use my current location</button>
+      <p id="shop-location-status" class="muted small" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
+    </div>
+  </div>
+
   <div class="shop-settings-info">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9"></circle>
