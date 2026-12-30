@@ -483,3 +483,61 @@ test("picker JS shows permission denied on geolocation failure without changing 
   assert.equal(latInput.value, "12.9753");
   assert.equal(lngInput.value, "77.591");
 });
+
+// ---------------------------------------------------------------------------
+// Google Maps iframe embed URLs
+// ---------------------------------------------------------------------------
+
+test("extracts coordinates from embed pb !2d(lng)!3d(lat) order", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d123!2d77.591!3d12.9753!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 12.9753, lng: 77.591 });
+});
+
+test("extracts coordinates from embed pb !3d(lat)!2d(lng) reversed order", async () => {
+  const { res, json } = await resolveRequest(
+    "https://maps.google.com/maps/embed?pb=!1m14!1m12!1m3!1d123!3d12.9753!2d77.591!2m3!1f0!2f0!3f0",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 12.9753, lng: 77.591 });
+});
+
+test("extracts coordinates from embed ll query param", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=abc123&ll=12.9753,77.591",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 12.9753, lng: 77.591 });
+});
+
+test("returns clear 400 error for embed URL without coordinates", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=abc123",
+  );
+  assert.equal(res.status, 400);
+  assert.equal(
+    json.error,
+    "Embed link has no coordinates — paste the link from the place page (Share → Copy link) or use Use my current location.",
+  );
+  assert.match(json.error, /Embed link has no coordinates/i);
+  assert.match(json.error, /place page/i);
+  assert.match(json.error, /Use my current location/i);
+});
+
+test("rejects out-of-range coordinates from embed pb", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=!1m14!2d77.591!3d91.0",
+  );
+  assert.equal(res.status, 400);
+  assert.match(json.error, /out of range/i);
+});
+
+test("rejects non-Google embed iframe src URL", async () => {
+  const { res, json } = await resolveRequest(
+    "https://example.com/maps/embed?pb=!1m14!2d77.591!3d12.9753",
+  );
+  assert.equal(res.status, 400);
+  assert.match(json.error, /Only Google Maps links are allowed/i);
+});

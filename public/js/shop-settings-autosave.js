@@ -6,6 +6,44 @@
   );
   if (!forms.length) return;
 
+  function isAllowedMapsUrl(rawUrl) {
+    var url;
+    try {
+      url = new URL(rawUrl);
+    } catch (err) {
+      return false;
+    }
+    if (url.protocol !== "https:" || url.username || url.password || url.port) {
+      return false;
+    }
+    var host = url.hostname.toLowerCase();
+    var isMapsPath =
+      url.pathname === "/maps" || url.pathname.indexOf("/maps/") === 0;
+    return (
+      (host === "www.google.com" && isMapsPath) ||
+      host === "maps.google.com" ||
+      host === "maps.app.goo.gl" ||
+      (host === "goo.gl" && isMapsPath)
+    );
+  }
+
+  function extractMapLinkInput(rawValue) {
+    var value = String(rawValue || "").trim();
+    if (!/<iframe/i.test(value)) return { ok: true, url: value };
+    var match = value.match(/<iframe[^>]+src\s*=\s*["']([^"']+)["']/i);
+    if (!match) {
+      return {
+        ok: false,
+        error: "Could not read iframe src — paste a Google Maps link instead.",
+      };
+    }
+    var src = match[1].replace(/&amp;/gi, "&").trim();
+    if (!isAllowedMapsUrl(src)) {
+      return { ok: false, error: "iframe src is not a Google Maps URL" };
+    }
+    return { ok: true, url: src };
+  }
+
   function fieldKey(field) {
     return field.name || field.id;
   }
@@ -206,11 +244,18 @@
       var built;
       var url;
       if (kind === "location-link" || name === "shopLocationUrl") {
-        var rawUrl = String(field.value || "").trim();
-        if (!rawUrl) {
+        var linkInput = String(field.value || "").trim();
+        if (!linkInput) {
           setStatus(form, name, "Paste a Google Maps link first.", "error");
           return;
         }
+        var extracted = extractMapLinkInput(linkInput);
+        if (!extracted.ok) {
+          setFieldError(field, true);
+          setStatus(form, name, extracted.error, "error");
+          return;
+        }
+        var rawUrl = extracted.url;
         url =
           form.getAttribute("data-location-url") ||
           "/api/shop/location-from-url";

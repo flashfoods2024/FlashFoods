@@ -14,6 +14,10 @@ const PATH_COORD_PATTERN = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/;
 const QUERY_COORD_PATTERN = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\b/;
 const MISSING_COORDS_ERROR =
   "Could not extract coordinates from link — try opening it in Google Maps and copying the link from the place page (the URL should contain /@lat,lng).";
+const EMBED_COORDS_ERROR =
+  "Embed link has no coordinates — paste the link from the place page (Share → Copy link) or use Use my current location.";
+const PB_LNG_LAT_PATTERN = /[!]2d(-?\d+\.\d+)[!]3d(-?\d+\.\d+)/;
+const PB_LAT_LNG_PATTERN = /[!]3d(-?\d+\.\d+)[!]2d(-?\d+\.\d+)/;
 
 const rateLimitBuckets = new Map();
 let fetchTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS;
@@ -126,6 +130,30 @@ function extractCoordinates(rawUrl) {
   return null;
 }
 
+function isEmbedUrl(url) {
+  return url.pathname === "/maps/embed" || url.pathname.startsWith("/maps/embed/");
+}
+
+function extractEmbedCoordinates(url) {
+  if (!isEmbedUrl(url)) return null;
+  const candidates = [];
+  for (const [key, value] of url.searchParams) {
+    if (key.toLowerCase() === "pb") candidates.push(value);
+  }
+  candidates.push(url.href);
+  for (const source of candidates) {
+    const lngLat = source.match(PB_LNG_LAT_PATTERN);
+    if (lngLat) {
+      return { lat: Number(lngLat[2]), lng: Number(lngLat[1]) };
+    }
+    const latLng = source.match(PB_LAT_LNG_PATTERN);
+    if (latLng) {
+      return { lat: Number(latLng[1]), lng: Number(latLng[2]) };
+    }
+  }
+  return null;
+}
+
 function validateCoordinates(lat, lng) {
   if (!isValidShopLocation(lat, lng)) {
     return {
@@ -169,6 +197,9 @@ export async function resolveMapsLink(rawUrl) {
   let current = parsed.url;
   const direct = extractCoordinates(current.href);
   if (direct) return validateCoordinates(direct.lat, direct.lng);
+  const embed = extractEmbedCoordinates(current);
+  if (embed) return validateCoordinates(embed.lat, embed.lng);
+  if (isEmbedUrl(current)) return { ok: false, error: EMBED_COORDS_ERROR };
 
   for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop += 1) {
     const response = await fetchHop(current.href);
@@ -209,6 +240,11 @@ export async function resolveMapsLink(rawUrl) {
 
     const coords = extractCoordinates(current.href);
     if (coords) return validateCoordinates(coords.lat, coords.lng);
+    const embedCoords = extractEmbedCoordinates(current);
+    if (embedCoords) {
+      return validateCoordinates(embedCoords.lat, embedCoords.lng);
+    }
+    if (isEmbedUrl(current)) return { ok: false, error: EMBED_COORDS_ERROR };
   }
 
   return { ok: false, error: MISSING_COORDS_ERROR };

@@ -21,6 +21,7 @@ import { shopsRouter } from "../../routes/shops.js";
 import { cartRouter } from "../../routes/cart.js";
 import { ordersRouter } from "../../routes/orders.js";
 import { attachUser } from "../../middleware/auth.js";
+import { mapsLinkRouter } from "../../routes/api/maps-link.js";
 import { formatTimeLabel, istMinutesOfDay } from "../../utils/shop-hours.js";
 import { categoryTimingState } from "../../utils/category-timings.js";
 import { startOfIstMonth } from "../../utils/admin.js";
@@ -89,6 +90,7 @@ before(async () => {
     next();
   });
   app.use(authRouter);
+  app.use("/api", mapsLinkRouter);
   app.use(vendorRouter);
   app.use(shopsRouter);
   app.use(cartRouter);
@@ -982,6 +984,40 @@ test("browser: vendor discount percent persists while disabled, then enabling ke
         .isChecked(),
       true,
     );
+  } finally {
+    await context.close();
+  }
+});
+
+test("browser: pasting a Google Maps iframe embed saves coordinates from iframe src", async () => {
+  const { context, page } = await newContextPage();
+  try {
+    await login(page, vendor.email, VENDOR_PASSWORD);
+    await page.goto(`${baseUrl}/vendor/menu`, { waitUntil: "domcontentloaded" });
+    const urlInput = page.locator("#shopLocationUrl");
+    const status = page.locator('[data-status-for="shopLocationUrl"]');
+
+    await urlInput.fill(
+      '<iframe src="https://example.com/maps/embed?pb=!1m14!2d77.591!3d12.9753" width="600"></iframe>',
+    );
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="shopLocationUrl"]');
+      return el && el.textContent.includes("iframe src is not a Google Maps URL");
+    });
+    assert.equal((await Shop.findById(shop._id).lean()).shopLocation, undefined);
+
+    await urlInput.fill(
+      '<iframe src="https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d123!2d77.591!3d12.9753!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1" width="600" height="450"></iframe>',
+    );
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-status-for="shopLocationUrl"]');
+      return el && el.textContent.includes("Saved");
+    });
+    assert.match(await status.innerText(), /Saved/);
+    assert.equal(await page.locator("#shop-location-lat").inputValue(), "12.9753");
+    assert.equal(await page.locator("#shop-location-lng").inputValue(), "77.591");
+    const saved = await Shop.findById(shop._id).lean();
+    assert.deepEqual(saved.shopLocation, { lat: 12.9753, lng: 77.591 });
   } finally {
     await context.close();
   }
