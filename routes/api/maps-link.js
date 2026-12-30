@@ -10,14 +10,22 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REDIRECT_HOPS = 3;
 const DEFAULT_FETCH_TIMEOUT_MS = 5000;
 const QUERY_COORD_KEYS = new Set(["q", "ll", "destination", "query"]);
-const PATH_COORD_PATTERN = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/;
+const PATH_COORD_PATTERN =
+  /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,([0-9]+(?:\.[0-9]+)?)([zm]))?/i;
 const QUERY_COORD_PATTERN = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\b/;
 const MISSING_COORDS_ERROR =
   "Could not extract coordinates from link — try opening it in Google Maps and copying the link from the place page (the URL should contain /@lat,lng).";
 const EMBED_COORDS_ERROR =
   "Embed link has no coordinates — paste the link from the place page (Share → Copy link) or use Use my current location.";
+const LOW_ZOOM_VIEWPORT_ERROR =
+  "Link resolves to a zoomed-out map view, not the shop's exact pin. Open the shop in Google Maps → tap Share → Copy link (from the place page), or use Use my current location.";
+const PIN_8M2_PATTERN = /!8m2!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/;
+const PIN_3D4D_PATTERN = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/;
 const PB_LNG_LAT_PATTERN = /[!]2d(-?\d+\.\d+)[!]3d(-?\d+\.\d+)/;
 const PB_LAT_LNG_PATTERN = /[!]3d(-?\d+\.\d+)[!]2d(-?\d+\.\d+)/;
+const EMBED_CAMERA_DISTANCE_PATTERN = /!1d([0-9]+(?:\.[0-9]+)?)/;
+const MIN_ZOOM = 15;
+const MAX_CAMERA_DISTANCE_METRES = 200;
 
 const rateLimitBuckets = new Map();
 let fetchTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS;
@@ -107,19 +115,7 @@ function parseAllowedMapsUrl(rawUrl) {
   return { ok: true, url };
 }
 
-function extractCoordinates(rawUrl) {
-  let url;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return null;
-  }
-
-  const pathMatch = url.pathname.match(PATH_COORD_PATTERN);
-  if (pathMatch) {
-    return { lat: Number(pathMatch[1]), lng: Number(pathMatch[2]) };
-  }
-
+function extractQueryCoordinates(url) {
   for (const [key, value] of url.searchParams) {
     if (!QUERY_COORD_KEYS.has(key.toLowerCase())) continue;
     const match = value.match(QUERY_COORD_PATTERN);
@@ -128,6 +124,44 @@ function extractCoordinates(rawUrl) {
     }
   }
   return null;
+}
+
+function extractDataPin(source) {
+  const marker = source.match(PIN_8M2_PATTERN);
+  if (marker) return { lat: Number(marker[1]), lng: Number(marker[2]) };
+  const pin = source.match(PIN_3D4D_PATTERN);
+  if (pin) return { lat: Number(pin[1]), lng: Number(pin[2]) };
+  return null;
+}
+
+function extractPlacePin(url) {
+  const dataPin = extractDataPin(url.href);
+  if (dataPin) return { ok: true, ...dataPin };
+
+  const queryCoords = extractQueryCoordinates(url);
+  if (queryCoords) return { ok: true, ...queryCoords };
+
+  const pathMatch = url.pathname.match(PATH_COORD_PATTERN);
+  if (!pathMatch) return null;
+  const lat = Number(pathMatch[1]);
+  const lng = Number(pathMatch[2]);
+  const amount =
+    pathMatch[3] !== undefined ? Number(pathMatch[3]) : null;
+  const unit = pathMatch[4] ? pathMatch[4].toLowerCase() : "";
+  if (!unit) return { ok: true, lat, lng };
+  if (unit === "z") {
+    if (!Number.isFinite(amount) || amount < MIN_ZOOM) {
+      return { ok: false, error: LOW_ZOOM_VIEWPORT_ERROR };
+    }
+    return { ok: true, lat, lng };
+  }
+  if (unit === "m") {
+    if (!Number.isFinite(amount) || amount > MAX_CAMERA_DISTANCE_METRES) {
+      return { ok: false, error: LOW_ZOOM_VIEWPORT_ERROR };
+    }
+    return { ok: true, lat, lng };
+  }
+  return { ok: false, error: LOW_ZOOM_VIEWPORT_ERROR };
 }
 
 function isEmbedUrl(url) {
@@ -141,17 +175,59 @@ function extractEmbedCoordinates(url) {
     if (key.toLowerCase() === "pb") candidates.push(value);
   }
   candidates.push(url.href);
+
+  for (const source of candidates) {
+    const marker = extractDataPin(source);
+    if (marker) return { ok: true, ...marker };
+  }
+
+  const queryCoords = extractQueryCoordinates(url);
+  if (queryCoords) return { ok: true, ...queryCoords };
+
+  let cameraDistance = null;
+  for (const source of candidates) {
+    const match = source.match(EMBED_CAMERA_DISTANCE_PATTERN);
+    if (match) {
+      cameraDistance = Number(match[1]);
+      break;
+    }
+  }
+
   for (const source of candidates) {
     const lngLat = source.match(PB_LNG_LAT_PATTERN);
     if (lngLat) {
-      return { lat: Number(lngLat[2]), lng: Number(lngLat[1]) };
+      if (
+        cameraDistance !== null &&
+        cameraDistance > MAX_CAMERA_DISTANCE_METRES
+      ) {
+        return { ok: false, error: LOW_ZOOM_VIEWPORT_ERROR };
+      }
+      return { ok: true, lat: Number(lngLat[2]), lng: Number(lngLat[1]) };
     }
     const latLng = source.match(PB_LAT_LNG_PATTERN);
     if (latLng) {
-      return { lat: Number(latLng[1]), lng: Number(latLng[2]) };
+      if (
+        cameraDistance !== null &&
+        cameraDistance > MAX_CAMERA_DISTANCE_METRES
+      ) {
+        return { ok: false, error: LOW_ZOOM_VIEWPORT_ERROR };
+      }
+      return { ok: true, lat: Number(latLng[1]), lng: Number(latLng[2]) };
     }
   }
   return null;
+}
+
+function extractUrlCoordinates(url) {
+  if (isEmbedUrl(url)) {
+    return (
+      extractEmbedCoordinates(url) || {
+        ok: false,
+        error: EMBED_COORDS_ERROR,
+      }
+    );
+  }
+  return extractPlacePin(url);
 }
 
 function validateCoordinates(lat, lng) {
@@ -195,11 +271,11 @@ export async function resolveMapsLink(rawUrl) {
   if (!parsed.ok) return parsed;
 
   let current = parsed.url;
-  const direct = extractCoordinates(current.href);
-  if (direct) return validateCoordinates(direct.lat, direct.lng);
-  const embed = extractEmbedCoordinates(current);
-  if (embed) return validateCoordinates(embed.lat, embed.lng);
-  if (isEmbedUrl(current)) return { ok: false, error: EMBED_COORDS_ERROR };
+  const direct = extractUrlCoordinates(current);
+  if (direct) {
+    if (!direct.ok) return { ok: false, error: direct.error };
+    return validateCoordinates(direct.lat, direct.lng);
+  }
 
   for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop += 1) {
     const response = await fetchHop(current.href);
@@ -238,13 +314,11 @@ export async function resolveMapsLink(rawUrl) {
     if (!nextParsed.ok) return nextParsed;
     current = nextParsed.url;
 
-    const coords = extractCoordinates(current.href);
-    if (coords) return validateCoordinates(coords.lat, coords.lng);
-    const embedCoords = extractEmbedCoordinates(current);
-    if (embedCoords) {
-      return validateCoordinates(embedCoords.lat, embedCoords.lng);
+    const coords = extractUrlCoordinates(current);
+    if (coords) {
+      if (!coords.ok) return { ok: false, error: coords.error };
+      return validateCoordinates(coords.lat, coords.lng);
     }
-    if (isEmbedUrl(current)) return { ok: false, error: EMBED_COORDS_ERROR };
   }
 
   return { ok: false, error: MISSING_COORDS_ERROR };

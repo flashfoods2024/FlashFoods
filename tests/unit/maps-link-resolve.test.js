@@ -541,3 +541,90 @@ test("rejects non-Google embed iframe src URL", async () => {
   assert.equal(res.status, 400);
   assert.match(json.error, /Only Google Maps links are allowed/i);
 });
+
+// ---------------------------------------------------------------------------
+// Place-pin preference + low-zoom rejection
+// ---------------------------------------------------------------------------
+
+const LOW_ZOOM_ERROR =
+  "Link resolves to a zoomed-out map view, not the shop's exact pin. Open the shop in Google Maps → tap Share → Copy link (from the place page), or use Use my current location.";
+const OWNER_PLACE_URL =
+  "https://www.google.com/maps/place/Romo+Kitchen/@13.0105669,77.3854663,55496m/data=!3m1!1e3!4m6!3m5!1s0x3bae3d0025abc5cb:0x200532eda799b00b!8m2!3d13.0368395!4d77.5034947!16s%2Fg%2F11w1q5n6g7!18m1!1e1?entry=tts";
+
+test("prefers !8m2 data-block place pin over far-away @ viewport centre", async () => {
+  const { res, json } = await resolveRequest(OWNER_PLACE_URL);
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 13.0368395, lng: 77.5034947 });
+});
+
+test("prefers generic !3d/!4d data-block pin over @ viewport centre", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/place/Shop/@13.0105669,77.3854663,55496m/data=!3m1!1e3!3d12.9753!4d77.591",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 12.9753, lng: 77.591 });
+});
+
+test("rejects low-zoom place URL with only @lat,lng,55496m and no data pin", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/place/Romo+Kitchen/@13.0105669,77.3854663,55496m",
+  );
+  assert.equal(res.status, 400);
+  assert.equal(json.error, LOW_ZOOM_ERROR);
+});
+
+test("accepts high-zoom place URL with only @lat,lng,17z and no data pin", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/place/Shop/@12.9753,77.591,17z",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 12.9753, lng: 77.591 });
+});
+
+test("accepts @lat,lng with camera distance <= 200m and rejects > 200m", async () => {
+  const near = await resolveRequest(
+    "https://www.google.com/maps/place/Shop/@12.9753,77.591,180m",
+  );
+  assert.equal(near.res.status, 200);
+  assert.deepEqual(near.json, { lat: 12.9753, lng: 77.591 });
+
+  const far = await resolveRequest(
+    "https://www.google.com/maps/place/Shop/@12.9753,77.591,300m",
+  );
+  assert.equal(far.res.status, 400);
+  assert.equal(far.json.error, LOW_ZOOM_ERROR);
+});
+
+test("owner shortlink redirect resolves and uses data-block pin, not @ viewport centre", async () => {
+  const calls = [];
+  __setMapsLinkFetchForTests(async (url, options) => {
+    calls.push({ url, options });
+    return new Response(null, {
+      status: 302,
+      headers: { location: OWNER_PLACE_URL },
+    });
+  });
+  const { res, json } = await resolveRequest(
+    "https://maps.app.goo.gl/T6kzLXSXLvZSrobz6",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 13.0368395, lng: 77.5034947 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://maps.app.goo.gl/T6kzLXSXLvZSrobz6");
+});
+
+test("rejects low-zoom embed with only !2d/!3d centre and 55km camera distance", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d55496!2d77.3854663!3d13.0105669!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1",
+  );
+  assert.equal(res.status, 400);
+  assert.equal(json.error, LOW_ZOOM_ERROR);
+});
+
+test("embed place marker !8m2!3d/!4d is preferred over low-zoom map centre", async () => {
+  const { res, json } = await resolveRequest(
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d55496!2d77.3854663!3d13.0105669!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bae3d0025abc5cb%3A0x200532eda799b00b!2sRomo+Kitchen!8m2!3d13.0368395!4d77.5034947!5e0!3m2!1sen!2sin",
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(json, { lat: 13.0368395, lng: 77.5034947 });
+});
